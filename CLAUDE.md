@@ -35,7 +35,7 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 ### Launch
 - Both views ship together at launch.
 - Each view is its own page. `/` is the interactive canvas and `/simple` is simple view. Case studies stay at `/work/<project>/`.
-- Desktop and tablets open the canvas. Screens narrower than 48rem go to `/simple`. The switcher shows on every device, so phones can open the canvas too. Only `/` redirects, and `/?view=interactive` overrides the width check.
+- Desktop and tablets open the canvas. Phones go to `/simple`. A phone is a device whose screen's short side is under 600 CSS pixels, so tablets in portrait and phones held sideways are sorted correctly. The switcher shows on every device, so phones can open the canvas too. Only `/` redirects, and `/?view=interactive` overrides the width check.
 - `/test` is a dev-only tuning page and is never built for the live site.
 
 ### Look and feel
