@@ -1,10 +1,11 @@
-# Builds the site and publishes it to GitHub Pages on every push to main.
+# Builds the site and publishes it to GitHub Pages whenever prod changes.
+# Work happens on dev. prod only moves when dev gets merged into it.
 # In the repo settings, set Pages > Source to "GitHub Actions".
 name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [prod]
   workflow_dispatch:
 
 permissions:

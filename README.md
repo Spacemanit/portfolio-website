@@ -1,13 +1,13 @@
 # Eklavya Nathani, portfolio
 
-The portfolio of Eklavya Nathani, a UI/UX designer. The whole site is a sheet of yellow-tinted notebook paper, and it has two views:
+The portfolio of Eklavya Nathani, a UI/UX designer. The whole site is a sheet of notebook paper with a very slight yellow tint, and it has two views:
 
-- **Interactive view** opens first on desktop. It is one bounded sheet torn from a spiral notebook, with the works, notes, hackathon tickets and a vinyl player laid out on it. In this first pass the sheet is static. Pan, zoom, dragging, sound and the name animation come next.
+- **Interactive view** opens first on desktop. It is one bounded sheet torn from a spiral notebook, with the works, notes, hackathon tickets and a vinyl player laid out on it. Pan and zoom live in `src/scripts/canvas.ts` and are wired up on the test page so far. Dragging, sound and the name animation come next.
 - **Simple view** opens first on phones. It is a plain list: name, about, contact, then every project as a card. Projects with a case study open their own page.
 
 A torn paper tab at the bottom of the screen switches between the views. `?view=simple` in the URL opens simple view directly, and the last choice is remembered.
 
-The plan and settled decisions are in `CLAUDE.md`. Ideas and open questions are in `idea-board.md`. Design rules are in `DESIGN.md`. What goes on the site and in what order comes from `portfolio-site-guide.md`.
+Settled decisions, the stack and the working rules are in `CLAUDE.md`. Planning notes (the idea board, the content guide and the design rules) are kept locally and aren't part of this repo.
 
 ## Running it
 
@@ -21,9 +21,12 @@ npm run preview   # serve dist/ locally
 npm run check     # type-check .astro and .ts files
 ```
 
-## Deploying
+## Branches and deploying
 
-Every push to `main` runs `.github/workflows/deploy.yml`, which builds the site and publishes it to GitHub Pages. In the repo settings, set Pages > Source to "GitHub Actions", then add the custom domain there.
+- `dev` is where all work goes. Push here.
+- `prod` is the live site. Nobody pushes to it directly. It only moves when `dev` is merged into it through a pull request.
+
+Every change to `prod` runs `.github/workflows/deploy.yml`, which builds the site and publishes it to GitHub Pages. In the repo settings, set Pages > Source to "GitHub Actions" and add the custom domain there. Under Settings > Environments > github-pages, make sure `prod` is allowed to deploy.
 
 ## Folder structure
 
@@ -32,15 +35,11 @@ Every push to `main` runs `.github/workflows/deploy.yml`, which builds the site 
 ├── .github/workflows/deploy.yml   Build and publish to GitHub Pages
 ├── astro.config.mjs               Astro config (MDX integration)
 ├── tsconfig.json                  Strict TypeScript
-├── CLAUDE.md                      Settled decisions and the stack
-├── DESIGN.md                      Design rules: colour, type, motion, accessibility, copy
-├── idea-board.md                  Ideas, reference findings, open questions
-├── portfolio-site-guide.md        Content structure and order
+├── CLAUDE.md                      Settled decisions, the stack and the working rules
 ├── public/
 │   ├── Eklavya-Nathani-Resume.pdf The résumé download
 │   ├── favicon.svg
 │   └── textures/paper.webp        Tileable paper texture
-├── scratch/                       Mockups from earlier rounds, kept for reference
 └── src/
     ├── assets/projects/           Project images, optimised at build time
     ├── components/
@@ -52,19 +51,23 @@ Every push to `main` runs `.github/workflows/deploy.yml`, which builds the site 
     │   └── Switcher.astro         The torn tab that switches views
     ├── content.config.ts          The projects collection and its fields
     ├── content/projects/          One file per project
-    ├── data/site.ts               Name, email, awards, links, credits
+    ├── data/
+    │   ├── site.ts                Name, email, awards, links, credits
+    │   └── test-fonts.json        Fonts for the test page, with their real weights and italics
+    ├── scripts/canvas.ts          Pan and zoom for the sheet
     ├── layouts/
     │   ├── Base.astro             The HTML shell, and the script that picks the view
     │   └── CaseStudy.astro        The shared case study layout
     ├── pages/
     │   ├── index.astro            Home: both views and the tab
+    │   ├── test.astro             Canvas test page for tuning fonts, paper and lines
     │   └── work/[slug].astro      One page per case study
     └── styles/
         ├── base.css               Fonts, paper, ruled lines, focus, reduced motion
         └── tokens.css             Colours, fonts and the ruled grid
 ```
 
-`research/` and `Information/` hold research notes, screenshots and the source résumé. They stay out of git.
+Planning notes, research, screenshots, scratch mockups and the source résumé stay on the local machine. `.gitignore` keeps them out of the repo.
 
 ## Adding a project
 
@@ -107,8 +110,6 @@ What happened, in a few lines.
 
 ## Before every publish
 
-From `portfolio-site-guide.md`:
-
 - No placeholder text and no lorem ipsum.
 - Every link works.
 - The same email everywhere.
@@ -125,4 +126,4 @@ grep -rnE "\[[a-zA-Z][^]]*\]|lorem" src/content src/data src/components
 ## Credits
 
 - Paper texture: [Paper001](https://ambientcg.com/view?id=Paper001) from ambientCG, CC0.
-- Fonts: [Shantell Sans](https://fonts.google.com/specimen/Shantell+Sans) and [Atkinson Hyperlegible Next](https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next), both under the SIL Open Font License.
+- Fonts: not chosen yet. The current stand-ins, Shantell Sans and Atkinson Hyperlegible Next, are under the SIL Open Font License.
