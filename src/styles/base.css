@@ -15,7 +15,8 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper) url('/textures/paper.webp');
+  background: url('/textures/paper.webp') var(--paper);
+  background-blend-mode: multiply;
   color: var(--text);
   font: 18px / var(--line) var(--font-body);
   text-rendering: optimizeLegibility;
@@ -39,13 +40,13 @@ dd {
   margin: 0;
 }
 
-/* Ruled notebook paper: margin line and blue rules drawn over the tile. */
+/* Notebook paper: faint black rules over the tinted tile. No red margin line, that's on purpose. */
 .ruled {
   background-color: var(--paper);
   background-image:
-    linear-gradient(90deg, transparent calc(var(--margin-x) - 1px), var(--margin) calc(var(--margin-x) - 1px), var(--margin) calc(var(--margin-x) + 1px), transparent calc(var(--margin-x) + 1px)),
     repeating-linear-gradient(180deg, transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line)),
     url('/textures/paper.webp');
+  background-blend-mode: normal, multiply;
 }
 
 /* Stylised text: name, headings, notes, tickets, margin notes. */

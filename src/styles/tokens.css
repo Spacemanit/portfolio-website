@@ -1,9 +1,9 @@
-/* Design tokens. DESIGN.md explains each one. */
+/* Design tokens. Change a value here and it changes across the whole site. */
 :root {
-  /* Colour, taken from real stationery */
-  --paper: #faf6e4;
-  --rule: #b9cde4;
-  --margin: #e39a9a;
+  /* Colours come from real stationery, nothing made up */
+  /* The paper tile is untinted. --paper tints it through multiply. */
+  --paper: #fdfbf3;
+  --rule: rgb(0 0 0 / 0.09);
   --graphite: #4b4b4b;
   --ink: #1e2a47;
   --text: #2b2a26;

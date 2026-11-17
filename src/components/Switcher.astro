@@ -38,14 +38,15 @@
     padding: 14px 28px 0;
     transform: translateX(-50%);
     border: 0;
-    background: var(--slip) url('/textures/paper.webp');
+    background: url('/textures/paper.webp') var(--slip);
+    background-blend-mode: multiply;
     color: var(--ink);
     font: 600 18px / 1 var(--font-hand);
     white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    /* Torn top edge */
+    /* Jagged top edge so the tab looks torn off a page */
     clip-path: polygon(0 18%, 6% 8%, 12% 16%, 19% 4%, 26% 13%, 33% 6%, 41% 15%, 48% 3%, 55% 12%, 62% 5%, 70% 14%, 77% 6%, 84% 15%, 91% 5%, 100% 13%, 100% 100%, 0 100%);
   }
 
