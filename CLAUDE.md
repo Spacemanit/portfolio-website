@@ -15,6 +15,16 @@ This is the portfolio of Eklavya Nathani, a UI/UX designer. The site has two mod
 - Eklavya writes the case studies. Use placeholders and never invent project content, numbers or wins.
 - Do not add Claude or Anthropic attribution anywhere, including commits and PRs.
 
+## Git and GitHub
+
+- There are two branches. `dev` is where all work goes. `prod` is the live site that GitHub Pages serves.
+- Never commit to `prod` and never push to it. Always push to `dev`. Changes reach `prod` only when Eklavya merges `dev` into it through a pull request.
+- Commit at human intervals: one commit per meaningful change, such as a feature, a fix or a content update. Not one giant commit at the end, and not one commit per file save.
+- Write commit messages the way a person would. A short subject in sentence case and the imperative, such as "Add pan and zoom to the canvas", plus a body only when the reason isn't obvious. No prefixes like "feat:", no emoji, and no AI attribution or Co-Authored-By lines.
+- Only the website build and `CLAUDE.md` go to GitHub. `README.md` stays too, because it documents the build. Planning notes (`idea-board.md`, `portfolio-site-guide.md`, `DESIGN.md`), `scratch/`, `research/`, `Information/` and `.claude/` are in `.gitignore` and stay local. Add anything new that isn't part of the build to `.gitignore` as well.
+- Write code comments like a person explaining why something is done, in plain sentences. Skip comments that only restate the code.
+- Stage files by explicit path, never `git add -A` or `git add .`, so local-only files can't slip in.
+
 ## Decisions
 
 Settled in the grilling on 2026-11-18 and updated in the build review the same day.
@@ -24,13 +34,14 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Desktop opens in the interactive view. Phones open in simple view.
 
 ### Look and feel
-- Paper everywhere, including case study pages. The paper has a very slight yellow tint.
+- Paper everywhere, including case study pages. The paper has a very slight yellow tint, much less yellow than the first build (`#fdfbf3` to start, tuned on `/test`).
+- Ruled lines are light black. There is no red margin line.
 - Paper is pre-rendered tileable images (fibres, tint). The ruled lines are drawn in code.
 - Graphite text is for stylised text only: the name, "UI/UX Designer", headings, sticky notes, tickets and margin annotations. It is a grain texture masked over the font. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
 - Ink is used only for the name and for handwritten annotations on case studies. A pencil stroke is the writing-in effect for graphite text.
 - Picked-up elements grow and get a slight shadow. Any other border, glow or lighting use is open, so ask.
 - The earlier dark and light mode, no-shadow and less-pixelated-type direction is dropped.
-- Starting fonts: Shantell Sans for stylised text and Atkinson Hyperlegible Next for body, from the font pitch (`research/font-pitch/specimen.jpg`). Eklavya may still swap them.
+- Fonts are not chosen. Eklavya turned down the playful handwriting pairings (Shantell Sans, Playpen Sans, Reenie Beanie, Edu, Gochi Hand). Candidates with other feels are on the `/test` page.
 - The paper tile is ambientCG Paper001 (CC0), tinted. Eklavya may replace it by hand.
 
 ### Projects
@@ -83,5 +94,5 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Images go through Astro's image pipeline for AVIF/WebP and responsive sizes. Check the Astro 7 docs for the current API before using it.
 - The de-pixelation draws the loaded image to a small canvas with image smoothing turned off, stepping up the size.
 - Fonts are self-hosted through Fontsource packages.
-- Hosting is GitHub Pages. `.github/workflows/deploy.yml` builds and deploys on every push to `main`. Eklavya connects the custom domain in the repo settings.
+- Hosting is GitHub Pages. `.github/workflows/deploy.yml` builds and deploys whenever `prod` changes. Eklavya connects the custom domain in the repo settings.
 - Eklavya doesn't write code. Claude writes all of it, and Eklavya reviews the result.
