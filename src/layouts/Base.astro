@@ -6,12 +6,15 @@ interface Props {
   description?: string;
   /** Home page only: pick simple or interactive view before first paint. */
   pickView?: boolean;
+  /** Keep test pages out of search results. */
+  noindex?: boolean;
 }
 
 const {
   title,
   description = 'Eklavya Nathani is a UI/UX designer. Product screens and brand identities.',
   pickView = false,
+  noindex = false,
 } = Astro.props;
 ---
 
@@ -20,10 +23,12 @@ const {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#faf6e4" />
+    <meta name="theme-color" content="#fdfbf3" />
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title}</title>
+    {noindex && <meta name="robots" content="noindex" />}
+    <slot name="head" />
     {
       pickView && (
         <script is:inline>
