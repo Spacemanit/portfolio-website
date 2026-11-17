@@ -5,6 +5,18 @@ import Base from '../layouts/Base.astro';
 import fonts from '../data/test-fonts.json';
 
 const groups = ['Serif', 'Sans', 'Mono', 'Handwriting'] as const;
+// Real pencil grades and inks, so colours can be checked against things that exist.
+const swatches = [
+  ['Pencil HB', '#5c5c5c'],
+  ['Pencil 2B', '#464646'],
+  ['Pencil 6B', '#2e2e2e'],
+  ['Blue-black ink', '#1e2a47'],
+  ['Black ink', '#1b1b1d'],
+  ['Blue ballpoint', '#1f3a8a'],
+  ['Fountain pen blue', '#26418f'],
+  ['Brown ink', '#4a3423'],
+];
+
 const texts = [
   { key: 'name', label: 'Name' },
   { key: 'role', label: 'Role line' },
@@ -21,12 +33,35 @@ const texts = [
   <main id="main" class="viewport" data-viewport>
     <div class="sheet" data-sheet>
       <div class="centre" data-start>
-        <h1 class="t t-name" data-text="name"></h1>
-        <p class="t t-role" data-text="role"></p>
-        <p class="t t-short" data-text="short" data-select></p>
+        <h1 class="t t-name"><span class="fx" data-text="name"></span></h1>
+        <p class="t t-role"><span class="fx" data-text="role"></span></p>
+        <p class="t t-short" data-select><span class="fx" data-text="short"></span></p>
       </div>
     </div>
   </main>
+
+  <!--
+    Ink filters, one per text so each can have its own strength. The displacement roughs up
+    the edges a touch, the blur lets them bleed, and a slow noise darkens spots where ink pools.
+  -->
+  <svg class="defs" aria-hidden="true" focusable="false">
+    {
+      texts.map(({ key }) => (
+        <filter id={`ink-${key}`} x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="4" result="grain" data-ink-grain={key} />
+          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.5" xChannelSelector="R" yChannelSelector="G" result="rough" data-ink-rough={key} />
+          <feGaussianBlur in="rough" stdDeviation="0.3" result="bleed" data-ink-bleed={key} />
+          <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="pool" />
+          <feColorMatrix in="pool" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 -0.1" result="poolAlpha" data-ink-pool={key} />
+          <feComposite in="poolAlpha" in2="bleed" operator="in" result="pooled" />
+          <feMerge>
+            <feMergeNode in="bleed" />
+            <feMergeNode in="pooled" />
+          </feMerge>
+        </filter>
+      ))
+    }
+  </svg>
 
   <aside class="tuner" data-tuner aria-label="Test controls">
     <div class="tuner-head">
@@ -96,7 +131,31 @@ const texts = [
               <input type="color" data-k={`${key}.color`} aria-label={`${label} colour`} />
               <input type="text" data-k={`${key}.color`} aria-label={`${label} colour hex`} spellcheck="false" />
             </div>
+            <div class="swatches">
+              {swatches.map(([name, hex]) => (
+                <button type="button" class="swatch" style={`--c:${hex}`} data-swatch={key} data-hex={hex} title={`${name}, ${hex}`} aria-label={`${name} (${hex})`} />
+              ))}
+            </div>
           </div>
+
+          <label class="row">
+            <span>Effect</span>
+            <select data-k={`${key}.effect`}>
+              <option value="none">None, flat colour</option>
+              <option value="graphite">Graphite</option>
+              <option value="ink">Ink</option>
+            </select>
+          </label>
+
+          <label class="row">
+            <span>Effect strength <output data-out={`${key}.fxStrength`} /></span>
+            <input type="range" min="0" max="100" step="1" data-k={`${key}.fxStrength`} data-fx-control={key} />
+          </label>
+
+          <label class="row">
+            <span>Texture size <output data-out={`${key}.fxSize`} /></span>
+            <input type="range" min="1" max="10" step="1" data-k={`${key}.fxSize`} data-fx-control={key} />
+          </label>
         </details>
       ))
     }
@@ -203,6 +262,9 @@ const texts = [
     leading: number;
     tracking: number;
     color: string;
+    effect: 'none' | 'graphite' | 'ink';
+    fxStrength: number;
+    fxSize: number;
   }
   interface State {
     name: TextStyle;
@@ -223,9 +285,9 @@ const texts = [
 
   const TEXT_KEYS: TextKey[] = ['name', 'role', 'short'];
   const DEFAULTS: State = {
-    name: { text: 'Eklavya Nathani', font: 'Instrument Serif', weight: 400, italic: false, size: 96, leading: 96, tracking: -0.01, color: '#1e2a47' },
-    role: { text: 'UI/UX Designer', font: 'Instrument Serif', weight: 400, italic: true, size: 32, leading: 48, tracking: 0, color: '#4b4b4b' },
-    short: { text: 'A short line about what I design goes here. You can select this text.', font: 'Geist', weight: 400, italic: false, size: 18, leading: 32, tracking: 0, color: '#2b2a26' },
+    name: { text: 'Eklavya Nathani', font: 'Instrument Serif', weight: 400, italic: false, size: 96, leading: 96, tracking: -0.01, color: '#1e2a47', effect: 'ink', fxStrength: 50, fxSize: 5 },
+    role: { text: 'UI/UX Designer', font: 'Instrument Serif', weight: 400, italic: true, size: 32, leading: 48, tracking: 0, color: '#464646', effect: 'graphite', fxStrength: 50, fxSize: 4 },
+    short: { text: 'A short line about what I design goes here. You can select this text.', font: 'Geist', weight: 400, italic: false, size: 18, leading: 32, tracking: 0, color: '#2b2a26', effect: 'none', fxStrength: 50, fxSize: 5 },
     paper: '#fefbf1',
     grain: 100,
     ruleColor: '#000000',
@@ -354,9 +416,46 @@ const texts = [
         [`--${k}-leading`, `${leadingOf(t)}px`],
         [`--${k}-tracking`, `${t.tracking}em`],
         [`--${k}-color`, t.color],
+        [`--${k}-effect`, t.effect],
+        [`--${k}-effect-strength`, String(t.fxStrength / 100)],
+        [`--${k}-effect-size`, String(t.fxSize)],
       );
     }
     return vars;
+  };
+
+  // Graphite: the letters are filled with the pencil colour, then three layers go on top.
+  // Flecks of paper where the graphite skipped, softer patches where the pressure eased off,
+  // and a faint sheen, because graphite catches the light a little.
+  const noise = (freq: number, octaves: number, alpha: [number, number], rgb: number[], size: number) => {
+    const [r, g, b] = rgb.map((v) => (v / 255).toFixed(3));
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='${octaves}' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} ${alpha[0]} 0 0 0 ${alpha[1]}'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>`;
+    return `url("data:image/svg+xml,${svg.replace(/"/g, "'").replace(/</g, '%3C').replace(/>/g, '%3E').replace(/#/g, '%23')}")`;
+  };
+
+  const applyEffect = (k: TextKey) => {
+    const t = state[k];
+    const el = $(`[data-text="${k}"]`);
+    const s = t.fxStrength / 100;
+    el.dataset.effect = t.effect;
+    el.style.setProperty('--fx-color', t.color);
+    if (t.effect === 'graphite') {
+      const paper = hexToRgb(state.paper);
+      // Bigger texture size means coarser grain, so a lower noise frequency.
+      const freq = (1.6 / t.fxSize).toFixed(3);
+      const flecks = noise(Number(freq), 2, [8 * s, -4.2 * s], paper, 200);
+      const pressure = noise(0.012, 2, [1.6 * s, -0.75 * s], paper, 600);
+      el.style.setProperty('--fx-flecks', flecks);
+      el.style.setProperty('--fx-pressure', pressure);
+      el.style.setProperty('--fx-sheen', String(0.22 * s));
+    }
+    if (t.effect === 'ink') {
+      document.querySelector(`[data-ink-grain="${k}"]`)?.setAttribute('baseFrequency', (2.4 / t.fxSize).toFixed(3));
+      document.querySelector(`[data-ink-rough="${k}"]`)?.setAttribute('scale', (4 * s).toFixed(2));
+      document.querySelector(`[data-ink-bleed="${k}"]`)?.setAttribute('stdDeviation', (0.6 * s).toFixed(2));
+      document.querySelector(`[data-ink-pool="${k}"]`)?.setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${(1.1 * s).toFixed(2)} ${(-0.25 * s).toFixed(2)}`);
+    }
+    for (const c of $$<HTMLInputElement>(`[data-fx-control="${k}"]`)) c.disabled = t.effect === 'none';
   };
 
   const viewport = $('[data-viewport]');
@@ -382,6 +481,7 @@ const texts = [
     for (const k of TEXT_KEYS) {
       ensureFont(fontOf(state[k].font));
       $(`[data-text="${k}"]`).textContent = state[k].text;
+      applyEffect(k);
     }
     syncControls();
     exportBox.value = exportText();
@@ -410,6 +510,8 @@ const texts = [
     width: (v) => `${v}px`,
     gap: (v) => `${v}px`,
     sheet: (v) => `${v} screens each way`,
+    fxStrength: (v) => `${v}%`,
+    fxSize: (v) => String(v),
   };
 
   const syncControls = () => {
@@ -472,6 +574,14 @@ const texts = [
     state.paper = toHex([255 - 5 * t, 255 - 15 * t, 255 - 55 * t]);
     apply();
   });
+
+  // Colour swatches for pencil grades and inks.
+  for (const b of $$<HTMLButtonElement>('[data-swatch]')) {
+    b.addEventListener('click', () => {
+      state[b.dataset.swatch as TextKey].color = b.dataset.hex!;
+      apply();
+    });
+  }
 
   // Step through fonts in list order.
   for (const b of $$<HTMLButtonElement>('[data-step]')) {
@@ -634,6 +744,52 @@ const texts = [
     cursor: text;
   }
 
+  /* The effects sit on an inline span. Vertical padding on an inline element doesn't change the
+     line height, so the span can reach past ascenders, descenders and italic overhangs without
+     moving anything, and the graphite texture still covers the whole glyph. */
+  .fx {
+    padding: 0.2em 0.15em;
+    margin-inline: -0.15em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .fx[data-effect='graphite'] {
+    background-image:
+      var(--fx-flecks),
+      var(--fx-pressure),
+      linear-gradient(115deg, transparent 35%, rgb(255 255 255 / var(--fx-sheen, 0.1)) 50%, transparent 65%),
+      linear-gradient(var(--fx-color), var(--fx-color));
+    background-size:
+      200px 200px,
+      600px 600px,
+      100% 100%,
+      100% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+
+  .t-name .fx[data-effect='ink'] {
+    filter: url('#ink-name');
+  }
+
+  .t-role .fx[data-effect='ink'] {
+    filter: url('#ink-role');
+  }
+
+  .t-short .fx[data-effect='ink'] {
+    filter: url('#ink-short');
+  }
+
+  .defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+
   /* The tuner is plain on purpose, so it doesn't colour how the paper looks. */
   .tuner {
     position: fixed;
@@ -712,6 +868,26 @@ const texts = [
     grid-template-columns: minmax(0, 1fr) 76px;
     gap: 8px;
     align-items: center;
+  }
+
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .tuner button.swatch {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  .tuner button.swatch:hover {
+    background: var(--c);
+    transform: scale(1.1);
   }
 
   .font-pick {
