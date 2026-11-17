@@ -1,0 +1,17 @@
+---
+import { site } from '../data/site';
+---
+
+<p class="contact">
+  <a href={`mailto:${site.email}`}>{site.email}</a>
+  <a href={site.resume} download>Résumé (PDF)</a>
+  {site.linkedin ? <a href={site.linkedin}>LinkedIn</a> : <span>[LinkedIn link]</span>}
+</p>
+
+<style>
+  .contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
+</style>

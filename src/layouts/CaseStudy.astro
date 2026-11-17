@@ -1,0 +1,149 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import Base from './Base.astro';
+import { site } from '../data/site';
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+}
+
+const { project } = Astro.props;
+const d = project.data;
+---
+
+<Base title={`${d.title}, a case study by ${site.name}`}>
+  <main id="main" class="case ruled">
+    <div class="page">
+      <a class="back" href="/">All work</a>
+
+      <header class="head">
+        <h1 class="hand">{d.title}</h1>
+        <dl class="meta">
+          <div><dt>Type</dt><dd>{d.type}</dd></div>
+          <div><dt>Role</dt><dd>{d.role}</dd></div>
+          <div><dt>Year</dt><dd>{d.years}</dd></div>
+        </dl>
+      </header>
+
+      <div class="layout">
+        <figure class="screen">
+          {
+            d.cover ? (
+              <Image src={d.cover} alt={d.coverAlt ?? ''} widths={[600, 1000, 1400]} sizes="(max-width: 900px) 100vw, 55vw" loading="eager" fetchpriority="high" />
+            ) : (
+              <div class="screen-empty hand">[screenshot]</div>
+            )
+          }
+        </figure>
+
+        <article class="body">
+          <slot />
+        </article>
+      </div>
+    </div>
+  </main>
+</Base>
+
+<style>
+  .case {
+    min-height: 100vh;
+  }
+
+  .page {
+    max-width: calc(1280px + var(--margin-x));
+    padding: calc(var(--line) * 2) 32px calc(var(--line) * 4) calc(var(--margin-x) + 32px);
+  }
+
+  .head {
+    margin-top: var(--line);
+  }
+
+  h1 {
+    color: var(--ink);
+    font-size: 56px;
+    line-height: calc(var(--line) * 2);
+    font-weight: 600;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 32px;
+  }
+
+  .meta div {
+    display: flex;
+    gap: 8px;
+  }
+
+  .meta dt {
+    color: var(--graphite);
+  }
+
+  .meta div:first-child dd {
+    text-transform: capitalize;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 48px;
+    margin-top: calc(var(--line) * 2);
+    align-items: start;
+  }
+
+  .screen {
+    position: sticky;
+    top: var(--line);
+    background: #fffdf6;
+    padding: 12px;
+  }
+
+  .screen :global(img) {
+    width: 100%;
+    height: auto;
+  }
+
+  .screen-empty {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    font-size: 28px;
+  }
+
+  .body {
+    max-width: var(--measure);
+  }
+
+  .body :global(h2) {
+    margin-top: calc(var(--line) * 2);
+    font-family: var(--font-hand);
+    font-weight: 500;
+    color: var(--graphite);
+    font-size: 30px;
+    line-height: calc(var(--line) * 1.5);
+  }
+
+  .body :global(h2:first-child) {
+    margin-top: 0;
+  }
+
+  .body :global(p) {
+    margin-top: var(--line);
+  }
+
+  .body :global(h2 + p) {
+    margin-top: 0;
+  }
+
+  @media (max-width: 900px) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .screen {
+      position: static;
+    }
+  }
+</style>

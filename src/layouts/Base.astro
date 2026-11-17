@@ -1,0 +1,51 @@
+---
+import '../styles/base.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Home page only: pick simple or interactive view before first paint. */
+  pickView?: boolean;
+}
+
+const {
+  title,
+  description = 'Eklavya Nathani is a UI/UX designer. Product screens and brand identities.',
+  pickView = false,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf6e4" />
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title}</title>
+    {
+      pickView && (
+        <script is:inline>
+          // Order: ?view in the URL, then the last choice, then screen width.
+          // Without JS no data-view is set and simple view shows.
+          (function () {
+            var v = null;
+            try {
+              var p = new URLSearchParams(location.search).get('view');
+              v = p === 'simple' || p === 'interactive' ? p : localStorage.getItem('view');
+            } catch (e) {}
+            if (v !== 'simple' && v !== 'interactive') {
+              v = matchMedia('(max-width: 760px)').matches ? 'simple' : 'interactive';
+            }
+            document.documentElement.dataset.view = v;
+          })();
+        </script>
+      )
+    }
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <slot />
+  </body>
+</html>

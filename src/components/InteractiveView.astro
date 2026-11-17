@@ -1,0 +1,216 @@
+---
+// First pass: a static sheet, twice the screen in each direction, centred on the name.
+// Pan, zoom, dragging, the vinyl player and sound come in the next pass.
+import { Image } from 'astro:assets';
+import { getCollection } from 'astro:content';
+import { site } from '../data/site';
+
+const projects = await getCollection('projects');
+const byId = Object.fromEntries(projects.map((p) => [p.id, p]));
+
+// Positions are % of the sheet. The opening view shows 25% to 75% on both axes,
+// so anything outside that range starts partly or fully off screen.
+const works = [
+  { id: 'lume', x: 33, y: 35, w: 17, r: -2 },
+  { id: 'udemy-redesign', x: 67, y: 35, w: 17, r: 1.5 },
+  { id: 'plenova', x: 67, y: 64, w: 15, r: -1 },
+  { id: 'morpheus', x: 33, y: 64, w: 15, r: 2 },
+  { id: 'pizzaloca', x: 13, y: 42, w: 13, r: -3 },
+  { id: 'wivme', x: 87, y: 46, w: 13, r: 2.5 },
+  { id: 'music-player', x: 20, y: 86, w: 10, r: 1 },
+  { id: 'deletion-app', x: 50, y: 89, w: 10, r: -2 },
+  { id: 'osca', x: 82, y: 87, w: 10, r: 3 },
+];
+
+const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w:${w}vw;--r:${r}deg`;
+---
+
+<section class="view-interactive" aria-labelledby="canvas-name">
+  <div class="sheet ruled">
+    <div class="obj name-block" style={pos(50, 48, 30)}>
+      <h1 id="canvas-name" class="hand name" tabindex="-1" data-view-heading="interactive">{site.name}</h1>
+      <p class="hand role">{site.role}</p>
+      <p class="short">{site.shortText}</p>
+    </div>
+
+    {
+      works.map(({ id, x, y, w, r }) => {
+        const p = byId[id];
+        if (!p) return null;
+        const d = p.data;
+        const label = d.caseStudy ? `${d.title}, read the case study` : d.title;
+        const media = d.cover ? (
+          <Image src={d.cover} alt={d.caseStudy ? '' : (d.coverAlt ?? d.title)} widths={[400, 800]} sizes={`${w}vw`} loading="lazy" />
+        ) : (
+          <div class="work-empty hand" aria-hidden={d.caseStudy ? 'true' : undefined} role={d.caseStudy ? undefined : 'img'} aria-label={d.caseStudy ? undefined : d.title}>
+            {d.title}
+          </div>
+        );
+        return d.caseStudy ? (
+          <a class="obj work" style={pos(x, y, w, r)} href={`/work/${p.id}/`} aria-label={label}>
+            {media}
+          </a>
+        ) : (
+          <div class="obj work" style={pos(x, y, w, r)}>
+            {media}
+          </div>
+        );
+      })
+    }
+
+    <div class="obj note" style={pos(15, 16, 14, -2)}>
+      <h2 class="hand">Experience</h2>
+      <ul>{site.experience.map((e) => <li>{e}</li>)}</ul>
+    </div>
+
+    <div class="obj note" style={pos(50, 13, 16, 1)}>
+      <h2 class="hand">About me</h2>
+      <p>{site.about}</p>
+    </div>
+
+    {
+      site.awards.map((a, i) => (
+        <p class="obj ticket hand" style={pos([84, 89, 12][i] ?? 50, [14, 26, 64][i] ?? 50, 10, [3, -2, 2][i] ?? 0)}>
+          {a}
+        </p>
+      ))
+    }
+
+    <div class="obj sticky hand" style={pos(27, 27, 11, -4)}>
+      <p>say hi at</p>
+      <a href={`mailto:${site.email}`}>{site.email}</a>
+    </div>
+
+    <a class="obj resume hand" style={pos(76, 75, 8, 4)} href={site.resume} download>Résumé</a>
+
+    <div class="obj placeholder" style={pos(74, 26, 6)} aria-hidden="true">[sound toggle]</div>
+    <div class="obj placeholder player" style={pos(50, 70, 12)} aria-hidden="true">[vinyl player]</div>
+    <div class="obj placeholder" style={pos(40, 80, 6, -6)} aria-hidden="true">[record sleeve]</div>
+    <div class="obj placeholder" style={pos(60, 80, 6, 5)} aria-hidden="true">[record sleeve]</div>
+  </div>
+</section>
+
+<style>
+  .view-interactive {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--edge);
+  }
+
+  .sheet {
+    position: absolute;
+    width: 200vw;
+    height: 200vh;
+    left: -50vw;
+    top: -50vh;
+  }
+
+  .obj {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--w);
+    transform: translate(-50%, -50%) rotate(var(--r));
+  }
+
+  .name-block {
+    text-align: center;
+  }
+
+  .name {
+    color: var(--ink);
+    font-size: clamp(48px, 5vw, 88px);
+    line-height: 1.1;
+    font-weight: 600;
+  }
+
+  .role {
+    font-size: 26px;
+    line-height: var(--line);
+  }
+
+  .short {
+    margin-top: 8px;
+  }
+
+  .work {
+    display: block;
+    aspect-ratio: 16 / 10;
+    background: var(--slip);
+    color: var(--graphite);
+    text-decoration: none;
+  }
+
+  .work :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .work-empty {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    font-size: 24px;
+  }
+
+  .note {
+    padding: 16px 20px;
+    background: var(--slip);
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .note h2 {
+    font-size: 22px;
+    margin-bottom: 4px;
+  }
+
+  .note ul {
+    padding-left: 18px;
+  }
+
+  .ticket {
+    padding: 12px 14px;
+    background: var(--slip);
+    font-size: 18px;
+    line-height: 1.25;
+    text-align: center;
+    /* Notched ticket ends */
+    mask: radial-gradient(circle 9px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 9px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  }
+
+  .sticky {
+    padding: 16px;
+    background: var(--note);
+    font-size: 17px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .resume {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 3 / 4;
+    background: #fffdf6;
+    color: var(--graphite);
+    font-size: 20px;
+    text-decoration: none;
+    clip-path: polygon(0 0, 78% 0, 100% 16%, 100% 100%, 0 100%);
+  }
+
+  .placeholder {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    color: var(--graphite);
+    font-size: 14px;
+    background: rgb(0 0 0 / 0.04);
+  }
+
+  .player {
+    border-radius: 50%;
+  }
+</style>

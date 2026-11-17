@@ -1,0 +1,27 @@
+---
+import Base from '../layouts/Base.astro';
+import InteractiveView from '../components/InteractiveView.astro';
+import SimpleView from '../components/SimpleView.astro';
+import Switcher from '../components/Switcher.astro';
+import { site } from '../data/site';
+---
+
+<Base title={`${site.name}, ${site.role}`} pickView>
+  <main id="main">
+    <InteractiveView />
+    <SimpleView />
+  </main>
+  <Switcher />
+</Base>
+
+<style is:global>
+  html[data-view='interactive'] .view-simple,
+  html:not([data-view='interactive']) .view-interactive {
+    display: none;
+  }
+
+  html[data-view='interactive'],
+  html[data-view='interactive'] body {
+    overflow: hidden;
+  }
+</style>

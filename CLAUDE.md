@@ -6,6 +6,7 @@ This is the portfolio of Eklavya Nathani, a UI/UX designer. The site has two mod
 
 - Before making anything, run /grilling (through the Skill tool) to settle the details with Eklavya first.
 - Always use /design-guidelines and /frontend-design:frontend-design when building or reviewing UI.
+- Follow `DESIGN.md` for colour, type, motion, interaction, accessibility and copy rules. `README.md` describes the folder structure.
 - Read `portfolio-site-guide.md` in full whenever planning the structure of the website. It sets what goes on the site and how content is ordered. Its card and labelling rules come from research on traditional portfolios, so they apply to simple view, not the interactive canvas.
 - Build nothing unless asked. Ideas go on `idea-board.md`, not into mockups.
 - Do not take Eklavya's words too literally. Understand the feel, then improvise from it.
@@ -29,6 +30,8 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Ink is used only for the name and for handwritten annotations on case studies. A pencil stroke is the writing-in effect for graphite text.
 - Picked-up elements grow and get a slight shadow. Any other border, glow or lighting use is open, so ask.
 - The earlier dark and light mode, no-shadow and less-pixelated-type direction is dropped.
+- Starting fonts: Shantell Sans for stylised text and Atkinson Hyperlegible Next for body, from the font pitch (`research/font-pitch/specimen.jpg`). Eklavya may still swap them.
+- The paper tile is ambientCG Paper001 (CC0), tinted. Eklavya may replace it by hand.
 
 ### Projects
 - Every project is a card. Only the projects with a case study open: Lume, Udemy redesign and Plenova.
@@ -79,5 +82,6 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Case studies are Markdown or MDX in Astro content collections, with components for the pinned screenshot, the decision zooms and the margin notes, so Eklavya writes text, not code.
 - Images go through Astro's image pipeline for AVIF/WebP and responsive sizes. Check the Astro 7 docs for the current API before using it.
 - The de-pixelation draws the loaded image to a small canvas with image smoothing turned off, stepping up the size.
-- Hosting is any free static host: Cloudflare Pages, Netlify or Vercel.
+- Fonts are self-hosted through Fontsource packages.
+- Hosting is GitHub Pages. `.github/workflows/deploy.yml` builds and deploys on every push to `main`. Eklavya connects the custom domain in the repo settings.
 - Eklavya doesn't write code. Claude writes all of it, and Eklavya reviews the result.

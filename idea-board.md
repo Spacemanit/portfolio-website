@@ -26,7 +26,7 @@ Points marked "(guideline)" come from Vercel's Web Interface Guidelines.
 - Two-finger scroll and mouse wheel pan. Ctrl+wheel and pinch zoom, as in Figma. Catch Ctrl+wheel only on the canvas and never set `user-scalable=no`, so browser zoom keeps working (guideline).
 - The background is realistic lined paper, built from pre-rendered tiles with the ruled lines in code.
 - The view opens centred on the name, "UI/UX Designer" and a short text. Fluff objects are around it and a few useful ones sit at corners, some partly cut off.
-- References, not opened yet: https://www.wallofportfolios.in/portfolios/himanshu-singh/, https://www.wallofportfolios.in/portfolios/rezwanul-choudhury/ and https://rezwanul.com/
+- References: https://himanshus-design.vercel.app/ and https://rezwanul.com/. Screenshots are in `research/inspo/`. What they solve is under "What the reference sites taught".
 
 ### Things on the canvas
 - There is no cap on objects. Fluff doesn't count and can be removed if the sheet feels busy.
@@ -83,7 +83,22 @@ Points marked "(guideline)" come from Vercel's Web Interface Guidelines.
 - Only the case study cards are clickable, and they are real links (`<a>`), not clickable boxes (guideline).
 - Scrolling has no scroll effect apart from de-pixelation. Each image de-pixelates once when it first comes into view. It starts as a few large pixels and sharpens in steps (66, 44, 22, 11, 4, then the real image), about 60ms per step, so the whole thing takes under half a second. Mockup of the animation only: `scratch/kept/08-attract.html`.
 - Images have explicit width and height so the page doesn't jump, and images below the first screen load lazily (guideline).
-- References, not opened yet: https://www.wallofportfolios.in/portfolios/elise-alinsug/ and https://www.wallofportfolios.in/portfolios/micah-hoang/
+- References: https://www.elise-ux.com/ and https://micahhoang.com/. Screenshots are in `research/inspo/`.
+
+## What the reference sites taught
+
+Each point is a problem one of the sites solves, and how this site solves it its own way.
+
+- Visitors need to know the canvas moves. Himanshu's site has a "drag to explore" pill. Here: a short pencil note on the paper near the name, which fades after the first pan.
+- Visitors need a way back to the middle. Himanshu's pill has a recentre button. Here: the Home key and a small control on the torn tab.
+- Objects cut off at the screen edge show there is more to find. Himanshu's site does this, and it's already in the plan.
+- Himanshu's canvas ignores the mouse wheel, so trackpad users can't scroll it. Here the wheel pans, as already planned.
+- Himanshu's drag has momentum. Here: a little momentum on pan, off under reduced motion.
+- Rezwanul's page shows the empty frames first and fills the photos in one by one, so the page never looks blank. Here: the paper, objects and frames paint at once while the name writes itself in, and the canvas can be used during it.
+- Micah's site blocks everything behind a 2-second "©MH" loading screen. Don't do this. Nothing blocks the visitor.
+- On Micah's and Elise's sites, images show as empty or grey boxes until they load. Here: build a tiny low-resolution copy of each image, so the first de-pixelation step shows right away and doubles as the loading state.
+- Elise keeps her name, role and contact in a sticky left column while the work scrolls on the right. Idea for simple view on wide screens: keep the name, about and contact line pinned on the left while the cards scroll. Not decided.
+- Elise's scroll effect: the page doesn't scroll. One wheel flick swaps the hero for the work grid, which blurs in from soft to sharp, and scrolling up swaps back. It conflicts with "no scroll effect" in simple view, so it stays out. The blur-in is close to the de-pixelation already planned.
 
 ## Look
 
@@ -137,7 +152,7 @@ These play while the name types itself in on load.
   - A buzzy tone shaped like a vowel, picked by the letter.
   - A sound on every second or third letter, so fast text doesn't turn into a buzz.
   - Pitch derived from the letter, so the name sounds the same each time.
-- Open: scroll effect from https://www.wallofportfolios.in/portfolios/elise-alinsug/ (not opened yet, so I don't know what it does). Work out what it does before deciding if it fits.
+- Shantell Sans has a bounce axis, so the bouncing letters can come from the font itself.
 
 ## Held back
 
@@ -149,7 +164,7 @@ These play while the name types itself in on load.
 
 ## Open questions
 
-- Fonts: a handwriting-style face for stylised text (maybe Eklavya's own) and a readable face for body.
+- Fonts: the build starts with Shantell Sans and Atkinson Hyperlegible Next. The other pitched pairings are in `research/font-pitch/specimen.jpg`: Playpen Sans with Literata, Reenie Beanie with Instrument Sans, Edu AU VIC WA NT Hand with Newsreader, and Gochi Hand with Literata. Eklavya's own handwriting as a font is still an option.
 - Music and sound sources, which Eklavya will choose.
 - Hackathon tickets: the résumé (`Information/Resume.pdf`) names Hexathon 2026 Best Freshers, Innohack 2.0 Winner and Equinox 2026 Winner. SIH 2026 National Round Qualifier is a qualification, not a win. Decide whether it gets a ticket.
 - Case study text is lorem ipsum until Eklavya writes it. It must all be replaced before launch.

@@ -1,0 +1,30 @@
+/* Design tokens. DESIGN.md explains each one. */
+:root {
+  /* Colour, taken from real stationery */
+  --paper: #faf6e4;
+  --rule: #b9cde4;
+  --margin: #e39a9a;
+  --graphite: #4b4b4b;
+  --ink: #1e2a47;
+  --text: #2b2a26;
+  --edge: #000000;
+  --note: #f3e27a;
+  --slip: #fffaf0;
+
+  /* Type. Swap a face by changing one line. */
+  --font-hand: 'Shantell Sans Variable', 'Segoe Print', cursive;
+  --font-body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+
+  /* Ruled grid. Text sits on multiples of --line. */
+  --line: 32px;
+  --margin-x: 88px;
+
+  --tab-height: 56px;
+  --measure: 62ch;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --margin-x: 32px;
+  }
+}
