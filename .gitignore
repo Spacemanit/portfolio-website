@@ -4,9 +4,7 @@ dist/
 .astro/
 
 # Planning notes, research and source files. These stay on the local machine.
-idea-board.md
-portfolio-site-guide.md
-DESIGN.md
+notes/
 scratch/
 research/
 Information/

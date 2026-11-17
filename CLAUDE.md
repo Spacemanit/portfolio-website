@@ -6,12 +6,15 @@ This is the portfolio of Eklavya Nathani, a UI/UX designer. The site has two mod
 
 - Before making anything, run /grilling (through the Skill tool) to settle the details with Eklavya first.
 - Always use /design-guidelines and /frontend-design:frontend-design when building or reviewing UI.
-- Follow `DESIGN.md` for colour, type, motion, interaction, accessibility and copy rules. `README.md` describes the folder structure.
-- Read `portfolio-site-guide.md` in full whenever planning the structure of the website. It sets what goes on the site and how content is ordered. Its card and labelling rules come from research on traditional portfolios, so they apply to simple view, not the interactive canvas.
-- Build nothing unless asked. Ideas go on `idea-board.md`, not into mockups.
+- Follow `notes/DESIGN.md` for colour, type, motion, interaction, accessibility and copy rules. `README.md` describes the folder structure.
+- Keep `notes/DESIGN.md` current. When Eklavya settles a design decision, such as a value picked on the `/test` page, a font, a colour or a motion rule, write it into `notes/DESIGN.md` in the same session and update `src/styles/tokens.css` to match. Replace the old rule instead of adding a second one beside it.
+- Never hardcode design values in components. Colours, fonts, type sizes, spacing, radii, shadows and durations live in `src/styles/tokens.css`, and components only use its variables. Behaviour numbers such as zoom limits live in `src/config/`.
+- Build everything responsive. Use `rem` for sizes so the site follows the browser font size, `clamp()` for headings and margins that grow with the screen, and container queries for components. Use `px` only for hairlines such as the ruled line thickness.
+- Read `notes/portfolio-site-guide.md` in full whenever planning the structure of the website. It sets what goes on the site and how content is ordered. Its card and labelling rules come from research on traditional portfolios, so they apply to simple view, not the interactive canvas.
+- Build nothing unless asked. Ideas go on the idea board, not into mockups.
 - Do not take Eklavya's words too literally. Understand the feel, then improvise from it.
 - Before writing any copy or prose, invoke the unslop skill.
-- Keep the plan and ideas in `idea-board.md`. When rewriting it, replace old text and format, because it collects repeated material.
+- Ideas go in `notes/idea-board.md`. The implementation plan for the code is `notes/PLAN.md`. When rewriting either, replace old text and format, because they collect repeated material.
 - Eklavya writes the case studies. Use placeholders and never invent project content, numbers or wins.
 - Do not add Claude or Anthropic attribution anywhere, including commits and PRs.
 
@@ -21,7 +24,7 @@ This is the portfolio of Eklavya Nathani, a UI/UX designer. The site has two mod
 - Never commit to `prod` and never push to it. Always push to `dev`. Changes reach `prod` only when Eklavya merges `dev` into it through a pull request.
 - Commit at human intervals: one commit per meaningful change, such as a feature, a fix or a content update. Not one giant commit at the end, and not one commit per file save.
 - Write commit messages the way a person would. A short subject in sentence case and the imperative, such as "Add pan and zoom to the canvas", plus a body only when the reason isn't obvious. No prefixes like "feat:", no emoji, and no AI attribution or Co-Authored-By lines.
-- Only the website build and `CLAUDE.md` go to GitHub. `README.md` stays too, because it documents the build. Planning notes (`idea-board.md`, `portfolio-site-guide.md`, `DESIGN.md`), `scratch/`, `research/`, `Information/` and `.claude/` are in `.gitignore` and stay local. Add anything new that isn't part of the build to `.gitignore` as well.
+- Only the website build and `CLAUDE.md` go to GitHub. `README.md` stays too, because it documents the build. The `notes/` folder (idea board, plan, design rules and site guide), `scratch/`, `research/`, `Information/` and `.claude/` are in `.gitignore` and stay local. Add anything new that isn't part of the build to `.gitignore` as well.
 - Write code comments like a person explaining why something is done, in plain sentences. Skip comments that only restate the code.
 - Stage files by explicit path, never `git add -A` or `git add .`, so local-only files can't slip in.
 
@@ -31,7 +34,9 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 
 ### Launch
 - Both views ship together at launch.
-- Desktop opens in the interactive view. Phones open in simple view.
+- Each view is its own page. `/` is the interactive canvas and `/simple` is simple view. Case studies stay at `/work/<project>/`.
+- Desktop and tablets open the canvas. Screens narrower than 48rem go to `/simple`. The switcher shows on every device, so phones can open the canvas too. Only `/` redirects, and `/?view=interactive` overrides the width check.
+- `/test` is a dev-only tuning page and is never built for the live site.
 
 ### Look and feel
 - Paper everywhere, including case study pages. The paper has a very slight yellow tint, much less yellow than the first build (`#fdfbf3` to start, tuned on `/test`).
@@ -81,10 +86,13 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Every drag has a click and keyboard alternative.
 - Reduced motion turns off drift, the tape peel, the music symbols, de-pixelation and the letter shake and bounce.
 - Plain readable text is the default for anything a visitor must read.
+- The target is WCAG 2.2 AA. Pages work at 200% browser zoom, simple view and case studies reflow at 400%, and Windows high contrast mode turns graphite and ink back into plain text.
 
 ### Stack
 - Astro with TypeScript, static output. `package.json` already has Astro ^7.4.7. The old repo files do not constrain anything else.
 - The canvas is real DOM moved with CSS transforms and pointer events, not a canvas element or WebGL, so text stays selectable and focus stays visible.
+- Plain CSS, not Tailwind: scoped component styles, cascade layers and native nesting. All design values come from `src/styles/tokens.css`.
+- Supported browsers are Chrome, Edge, Safari and Firefox from roughly the last two years.
 - No UI framework such as React. The canvas, dragging and the case study sheet are plain TypeScript scripts.
 - Pan, zoom and drag are written by hand with pointer events. Drag-and-drop libraries are built for reordering lists and don't fit.
 - Animation uses CSS and the Web Animations API. Add Motion (motion.dev) only if the pick-up and drop springs feel flat without it.
@@ -93,6 +101,6 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Case studies are Markdown or MDX in Astro content collections, with components for the pinned screenshot, the decision zooms and the margin notes, so Eklavya writes text, not code.
 - Images go through Astro's image pipeline for AVIF/WebP and responsive sizes. Check the Astro 7 docs for the current API before using it.
 - The de-pixelation draws the loaded image to a small canvas with image smoothing turned off, stepping up the size.
-- Fonts are self-hosted through Fontsource packages.
+- Fonts load through Astro's built-in fonts API, which self-hosts them, preloads them and builds matched fallbacks.
 - Hosting is GitHub Pages. `.github/workflows/deploy.yml` builds and deploys whenever `prod` changes. Eklavya connects the custom domain in the repo settings.
 - Eklavya doesn't write code. Claude writes all of it, and Eklavya reviews the result.
