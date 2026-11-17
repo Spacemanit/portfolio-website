@@ -1,0 +1,14 @@
+{
+  "name": "portfolio-website",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "resume": "cd resume && latexmk -pdf -interaction=nonstopmode EklavyaNathani_Resume.tex && cp EklavyaNathani_Resume.pdf ../public/EklavyaNathani_Resume.pdf"
+  },
+  "dependencies": {
+    "astro": "^7.4.7"
+  }
+}
