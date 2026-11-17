@@ -1,0 +1,83 @@
+# Portfolio website
+
+This is the portfolio of Eklavya Nathani, a UI/UX designer. The site has two modes, simple view and interactive view. The theme is paper, and the paper is a very slight yellow.
+
+## How to work here
+
+- Before making anything, run /grilling (through the Skill tool) to settle the details with Eklavya first.
+- Always use /design-guidelines and /frontend-design:frontend-design when building or reviewing UI.
+- Read `portfolio-site-guide.md` in full whenever planning the structure of the website. It sets what goes on the site and how content is ordered. Its card and labelling rules come from research on traditional portfolios, so they apply to simple view, not the interactive canvas.
+- Build nothing unless asked. Ideas go on `idea-board.md`, not into mockups.
+- Do not take Eklavya's words too literally. Understand the feel, then improvise from it.
+- Before writing any copy or prose, invoke the unslop skill.
+- Keep the plan and ideas in `idea-board.md`. When rewriting it, replace old text and format, because it collects repeated material.
+- Eklavya writes the case studies. Use placeholders and never invent project content, numbers or wins.
+- Do not add Claude or Anthropic attribution anywhere, including commits and PRs.
+
+## Decisions
+
+Settled in the grilling on 2026-11-18 and updated in the build review the same day.
+
+### Launch
+- Both views ship together at launch.
+- Desktop opens in the interactive view. Phones open in simple view.
+
+### Look and feel
+- Paper everywhere, including case study pages. The paper has a very slight yellow tint.
+- Paper is pre-rendered tileable images (fibres, tint). The ruled lines are drawn in code.
+- Graphite text is for stylised text only: the name, "UI/UX Designer", headings, sticky notes, tickets and margin annotations. It is a grain texture masked over the font. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
+- Ink is used only for the name and for handwritten annotations on case studies. A pencil stroke is the writing-in effect for graphite text.
+- Picked-up elements grow and get a slight shadow. Any other border, glow or lighting use is open, so ask.
+- The earlier dark and light mode, no-shadow and less-pixelated-type direction is dropped.
+
+### Projects
+- Every project is a card. Only the projects with a case study open: Lume, Udemy redesign and Plenova.
+- Morpheus, Wivme and Pizzaloca are cards that don't open, and more projects will be added. The earlier short sheet for Morpheus and Wivme is dropped.
+
+### Interactive view
+- One bounded sheet, like a page torn from a spiral notebook, about two screens wide and two tall at most. Smaller is fine, and the final size comes from a test build. The torn edge and holes show on a black background when the visitor pans or zooms out to the edge. Pan works in every direction.
+- Zoom out stops when the whole sheet fits the screen with a small black margin. Zoom in stops where body text reaches about 150%.
+- The view opens centred on the name, "UI/UX Designer" and a short text. On load the name writes itself in, one handwritten ink letter at a time, with the garbled voice and the letters shaking or bouncing. Fluff objects sit around it. A few useful objects sit at the corners, some fully visible and some partly cut off.
+- No cap on the number of objects. Fluff can be removed if the sheet feels busy. The works are the largest and most visible, and have no headings or card text.
+- Every work uses the same hover, a rough pencil circle drawn around it.
+- Useful objects: contact (a sticky note with the email), résumé (a folded sheet that downloads), and the sound toggle.
+- The vinyl player sits near the middle. Record sleeves are music only and are separate from the projects. The player is the one memorable effect, and other motion stays quiet.
+- Fluff objects: pencil doodles, a paperclip, torn scraps. The coffee cup is held back until Eklavya sees a version that works.
+- Hackathon tickets show only wins that are named exactly and confirmed. No "4x winner" or total count anywhere.
+- The Figma-style pointer is the cursor, with no trail. Touch screens keep the system cursor.
+
+### Simple view
+- A minimal opening with the name and an about me, then a contact line with the email and a résumé link.
+- Every project is a card with a title, type, role and one line, strongest first. Only the case study cards are clickable.
+- Each image de-pixelates once when it first comes into view, in under half a second. There is no other scroll effect.
+- The switcher is a small torn paper tab fixed at the bottom of the screen, not a canvas object.
+
+### Case studies
+- One shared layout for all three, with the result first. The screenshot stays pinned, and each decision points at a part of it by zooming in on that part, not by boxing it. Handwritten margin notes sit beside it, and screenshots look like printed sheets.
+- Each case study has its own URL. In the interactive view that URL opens as a sheet sliding over the canvas. Escape or a close tab returns to the exact spot, and the browser back button closes the sheet. Anywhere else it is a normal page.
+
+### Sound
+- Sound starts on the visitor's first click, because browsers block audio before that. A mute toggle is always visible.
+- No sound while panning. Sounds play only for single events, such as picking up, dropping and placing a record.
+- Music plays only when a record is placed on the player or the player is clicked.
+- Eklavya will choose the music and sound sources later. Credit anything Eklavya did not make.
+
+### Accessibility
+- Every canvas object is reachable with Tab and opens with Enter. Arrow keys pan and +/- zoom. Tabbing to an object pans the canvas to it.
+- Every drag has a click and keyboard alternative.
+- Reduced motion turns off drift, the tape peel, the music symbols, de-pixelation and the letter shake and bounce.
+- Plain readable text is the default for anything a visitor must read.
+
+### Stack
+- Astro with TypeScript, static output. `package.json` already has Astro ^7.4.7. The old repo files do not constrain anything else.
+- The canvas is real DOM moved with CSS transforms and pointer events, not a canvas element or WebGL, so text stays selectable and focus stays visible.
+- No UI framework such as React. The canvas, dragging and the case study sheet are plain TypeScript scripts.
+- Pan, zoom and drag are written by hand with pointer events. Drag-and-drop libraries are built for reordering lists and don't fit.
+- Animation uses CSS and the Web Animations API. Add Motion (motion.dev) only if the pick-up and drop springs feel flat without it.
+- After a zoom ends, remove `will-change` from the canvas so the browser redraws text sharply.
+- Sound uses the Web Audio API directly. The garbled voice is made with oscillators and needs no audio files. Music files load when a record first plays.
+- Case studies are Markdown or MDX in Astro content collections, with components for the pinned screenshot, the decision zooms and the margin notes, so Eklavya writes text, not code.
+- Images go through Astro's image pipeline for AVIF/WebP and responsive sizes. Check the Astro 7 docs for the current API before using it.
+- The de-pixelation draws the loaded image to a small canvas with image smoothing turned off, stepping up the size.
+- Hosting is any free static host: Cloudflare Pages, Netlify or Vercel.
+- Eklavya doesn't write code. Claude writes all of it, and Eklavya reviews the result.
