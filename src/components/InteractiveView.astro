@@ -177,7 +177,7 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
     font-size: 18px;
     line-height: 1.25;
     text-align: center;
-    /* Notched ticket ends */
+    /* Bite a half circle out of each end so it reads as a ticket stub */
     mask: radial-gradient(circle 9px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
       radial-gradient(circle 9px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
   }
