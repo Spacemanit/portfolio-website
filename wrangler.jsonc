@@ -1,0 +1,10 @@
+// Cloudflare serves the built site as static files from dist/. There's no server code.
+// The name has to match the Worker's name in the Cloudflare dashboard, or the build is rejected.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "portfolio-website",
+  "compatibility_date": "2026-11-18",
+  "assets": {
+    "directory": "./dist"
+  }
+}

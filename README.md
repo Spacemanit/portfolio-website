@@ -28,15 +28,18 @@ npm run check     # token check, then type-check .astro and .ts files
 - `dev` is where all work goes. Push here.
 - `prod` is the live site. Nobody pushes to it directly. It only moves when `dev` is merged into it through a pull request.
 
-`.github/workflows/check.yml` runs the check and the build on every push to `dev` and on pull requests. Every change to `prod` runs `.github/workflows/deploy.yml`, which builds the site and publishes it to GitHub Pages. In the repo settings, set Pages > Source to "GitHub Actions" and add the custom domain there. Under Settings > Environments > github-pages, make sure `prod` is allowed to deploy.
+`.github/workflows/check.yml` runs the check and the build on every push to `dev` and on pull requests.
+
+Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds every push with `npm run build`, then uploads `dist/` as static files. `wrangler.jsonc` tells it where the files are, and `.node-version` sets the Node version for the build. In the Worker's settings, under Build > Branch control, the production branch is `prod`. A push to `prod` goes live with `npx wrangler deploy`. A push to `dev` gets its own preview address from `npx wrangler versions upload`. The custom domain goes under the Worker's Domains & Routes.
 
 ## Folder structure
 
 ```
 .
 ├── .github/workflows/
-│   ├── check.yml                  Check and build on pushes to dev and on pull requests
-│   └── deploy.yml                 Build and publish to GitHub Pages when prod changes
+│   └── check.yml                  Check and build on pushes to dev and on pull requests
+├── .node-version                  The Node version Cloudflare builds with
+├── wrangler.jsonc                 Cloudflare config: serve dist/ as static files
 ├── astro.config.mjs               Astro config, MDX and the fonts API
 ├── postcss.config.mjs             Shares the @custom-media breakpoints in tokens.css
 ├── scripts/check-tokens.mjs       The token check in npm run check

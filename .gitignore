@@ -2,6 +2,7 @@
 node_modules/
 dist/
 .astro/
+.wrangler/
 
 # Planning notes, research and source files. These stay on the local machine.
 notes/
