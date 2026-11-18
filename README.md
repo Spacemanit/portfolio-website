@@ -54,7 +54,7 @@ npm run check     # token check, then type-check .astro and .ts files
     │   └── simple/                Intro, ContactLine, ProjectList, ProjectCard
     ├── config/
     │   ├── canvas.ts              Canvas behaviour: the 85% scale, the touch zoom limit, momentum, card lift and springs
-    │   ├── canvas-layout.ts       Where the work areas and every card sit on the sheet
+    │   ├── canvas-layout.ts       The rules for where the work sections and prints sit
     │   └── site.ts                The phone threshold, CANVAS_ONLY and the theme colour
     ├── content.config.ts          The projects collection and its fields
     ├── content/projects/          One file per project. Case studies are .mdx
@@ -105,7 +105,7 @@ npm run check     # token check, then type-check .astro and .ts files
    ---
    ```
 
-3. To put it on the canvas, add it to an area in `src/config/canvas-layout.ts` with its position, width and angle.
+3. To put it on the canvas, add it to a row in `src/config/canvas-layout.ts`. Its position and width are worked out from the image. Extra prints beside the cover go under `prints` in the front matter.
 
 ## Writing a case study
 

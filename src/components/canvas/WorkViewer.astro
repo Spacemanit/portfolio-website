@@ -5,16 +5,33 @@
 //
 // It sits outside the canvas viewport on purpose: the canvas catches wheel, drag and keys to
 // pan the sheet, and the dialog needs all of those to scroll.
+//
+// The layout matches a case study page: the title and covers line, the cover, then the rest of
+// the designs. Phone screens sit side by side at a readable size instead of each filling the width.
 import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import { getCollection } from 'astro:content';
-import { CANVAS_AREAS } from '../../config/canvas-layout';
+import { CANVAS_AREAS, STAND_IN_RATIO } from '../../config/canvas-layout';
+import WorkHead from '../shared/WorkHead.astro';
 
 const projects = await getCollection('projects');
-const onCanvas = new Map(CANVAS_AREAS.flatMap((a) => a.works).map((w) => [w.slug, w]));
+const onCanvas = new Set(CANVAS_AREAS.flatMap((a) => a.rows.flat()).map((p) => p.slug));
 const works = projects.filter((p) => onCanvas.has(p.id) && !p.data.caseStudy);
 
-// Until Eklavya's full designs arrive, two grey stand-ins of different shapes show how the view scrolls.
-const standInRatios = [3 / 4, 16 / 10];
+type Shot = { src: ImageMetadata; alt: string; print?: number };
+// Runs of portrait images (phone screens) become one row. Everything wider gets the full width.
+const group = (shots: Shot[]) => {
+  const out: Shot[][] = [];
+  for (const s of shots) {
+    const tall = s.src.height > s.src.width;
+    const last = out.at(-1);
+    if (tall && last && last[0].src.height > last[0].src.width) last.push(s);
+    else out.push([s]);
+  }
+  return out;
+};
+const wide = { widths: [800, 1600, 2400], sizes: '(min-width: 70rem) 64rem, 100vw' };
+const tall = { widths: [400, 800, 1200], sizes: '(min-width: 70rem) 20rem, 33vw' };
 ---
 
 <dialog class="viewer" data-viewer aria-labelledby="viewer-title">
@@ -26,31 +43,40 @@ const standInRatios = [3 / 4, 16 / 10];
 {
   works.map((p) => {
     const d = p.data;
-    const place = onCanvas.get(p.id)!;
+    // A figure that shows one of the work's canvas prints is marked with its number, so the print
+    // that was clicked can grow into it.
+    const printOf = (src: ImageMetadata) => {
+      const i = d.prints.findIndex((pr) => pr.src.src === src.src);
+      return i < 0 ? undefined : i + 1;
+    };
+    const rows = group(d.full.map((f) => ({ ...f, print: printOf(f.src) })));
     return (
       <template data-viewer-for={p.id}>
-        <header class="head" data-viewer-fade>
-          <h2 id="viewer-title" class="title">{d.title}</h2>
-          {d.covers && <p class="covers">{d.covers}</p>}
-        </header>
-        <figure class="shot" data-viewer-lead>
+        <div data-viewer-fade>
+          <WorkHead title={d.title} covers={d.covers} level="h2" id="viewer-title" />
+        </div>
+        <figure class="shot" data-viewer-lead data-print="0">
           {d.cover ? (
-            <Image src={d.cover} alt={d.coverAlt ?? ''} widths={[800, 1600, 2400]} sizes="(min-width: 70rem) 64rem, 100vw" loading="eager" class="image" />
+            <Image src={d.cover} alt={d.coverAlt ?? ''} {...wide} loading="eager" class="image" />
           ) : (
-            <div class="image stand-in" style={`--ratio: ${place.ratio}`} />
+            <div class="image stand-in" style={`--ratio: ${STAND_IN_RATIO}`} />
           )}
         </figure>
-        {d.full.length
-          ? d.full.map((f) => (
-              <figure class="shot" data-viewer-fade>
-                <Image src={f.src} alt={f.alt} widths={[800, 1600, 2400]} sizes="(min-width: 70rem) 64rem, 100vw" class="image" />
-              </figure>
-            ))
-          : standInRatios.map((r) => (
-              <figure class="shot" data-viewer-fade>
-                <div class="image stand-in" style={`--ratio: ${r}`} />
-              </figure>
-            ))}
+        {rows.map((row) =>
+          row.length > 1 || row[0].src.height > row[0].src.width ? (
+            <div class="screens" data-viewer-fade>
+              {row.map((s) => (
+                <figure data-print={s.print}>
+                  <Image src={s.src} alt={s.alt} {...tall} class="image" />
+                </figure>
+              ))}
+            </div>
+          ) : (
+            <figure class="shot" data-print={row[0].print} data-viewer-fade>
+              <Image src={row[0].src} alt={row[0].alt} {...wide} class="image" />
+            </figure>
+          ),
+        )}
       </template>
     );
   })
@@ -114,34 +140,26 @@ const standInRatios = [3 / 4, 16 / 10];
     .body {
       width: min(100% - var(--margin-x) * 2, var(--viewer-width));
       margin-inline: auto;
-      padding-block: calc(var(--line) * 2.5) calc(var(--line) * 3);
+      padding-block: var(--viewer-top) var(--viewer-bottom);
     }
 
-    .body :global(.title) {
-      font-family: var(--font-display);
-      font-style: var(--name-style);
-      font-weight: var(--name-weight);
-      font-size: var(--step-title);
-      line-height: 1;
-      color: var(--color-name);
-      text-wrap: balance;
-    }
-
-    .body :global(.covers) {
-      margin-top: calc(var(--line) * 0.5);
-      font: var(--step-small) / 1.4 var(--font-ui);
-      color: var(--color-muted);
-    }
-
-    .body :global(.shot) {
+    .body :global(.shot),
+    .body :global(.screens) {
       margin-top: var(--viewer-gap);
+    }
+
+    .body :global(.screens) {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--viewer-screen-min)), 1fr));
+      gap: var(--viewer-gap);
+      align-items: start;
     }
 
     .body :global(.image) {
       display: block;
       width: 100%;
       height: auto;
-      border-radius: var(--radius-card);
+      border-radius: var(--radius-print);
     }
 
     .body :global(.stand-in) {

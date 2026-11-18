@@ -1,9 +1,11 @@
 ---
-// One group of work on the canvas: a heading, a short line under it, and its cards.
-// The section itself isn't positioned, so the heading and every card are placed on the sheet.
+// One section of work on the canvas: a heading, a short line under it, and rows of prints.
+// The rules for where things go are in src/config/canvas-layout.ts. This file turns them into
+// positions: every print is the same height, so its width comes from the image's shape, and each
+// row is packed from the edge that faces the name.
 import { getCollection } from 'astro:content';
 import WorkCard from './WorkCard.astro';
-import type { AreaPlace } from '../../config/canvas-layout';
+import { HEADING_TO_ROW, PRINT_GAP, PRINT_HEIGHT, ROW_PITCH, STAND_IN_RATIO, type AreaPlace } from '../../config/canvas-layout';
 import { site } from '../../data/site';
 
 interface Props {
@@ -15,20 +17,35 @@ const words = site.areas[area.id];
 const projects = await getCollection('projects');
 const bySlug = new Map(projects.map((p) => [p.id, p]));
 const headingId = `area-${area.id}`;
+const round = (n: number) => Math.round(n * 100) / 100;
+
+const prints = area.rows.flatMap((row, r) => {
+  const items = row.map((place) => {
+    const project = bySlug.get(place.slug);
+    if (!project) throw new Error(`canvas-layout.ts lists "${place.slug}", but src/content/projects has no such file.`);
+    const print = place.print ?? 0;
+    const image = print === 0 ? project.data.cover : project.data.prints[print - 1]?.src;
+    if (print > 0 && !image) throw new Error(`canvas-layout.ts asks for print ${print} of "${place.slug}", but it has no such print.`);
+    const ratio = image ? image.width / image.height : STAND_IN_RATIO;
+    return { project, print, image, rotate: place.rotate ?? 0, width: round(PRINT_HEIGHT * ratio) };
+  });
+  const total = items.reduce((sum, it) => sum + it.width, 0) + PRINT_GAP * (items.length - 1);
+  const y = area.top + HEADING_TO_ROW + r * ROW_PITCH;
+  let x = area.side === 'left' ? area.edge - total : area.edge;
+  return items.map((it) => {
+    const placed = { ...it, x: round(x), y };
+    x += it.width + PRINT_GAP;
+    return placed;
+  });
+});
 ---
 
 <section class="area" aria-labelledby={headingId}>
-  <header class="head" style={`--x: ${area.heading.x}; --y: ${area.heading.y}`}>
+  <header class:list={['head', `head--${area.side}`]} style={`--x: ${area.edge}; --y: ${area.top}`}>
     <h2 id={headingId} class="heading">{words.heading}</h2>
     <p class="line">{words.line}</p>
   </header>
-  {
-    area.works.map((place) => {
-      const project = bySlug.get(place.slug);
-      if (!project) throw new Error(`canvas-layout.ts lists "${place.slug}", but src/content/projects has no such file.`);
-      return <WorkCard project={project} place={place} />;
-    })
-  }
+  {prints.map((p) => <WorkCard project={p.project} print={p.print} image={p.image} x={p.x} y={p.y} width={p.width} rotate={p.rotate} />)}
 </section>
 
 <style>
@@ -38,9 +55,13 @@ const headingId = `area-${area.id}`;
       left: calc(var(--x) * 1rem);
       top: calc(var(--y) * 1rem);
       z-index: 2;
-      transform: translateX(-50%);
-      text-align: center;
       white-space: nowrap;
+    }
+
+    /* The left section lines up on its right edge, facing the name, and so does its heading. */
+    .head--left {
+      transform: translateX(-100%);
+      text-align: end;
     }
 
     .heading {
@@ -53,7 +74,7 @@ const headingId = `area-${area.id}`;
 
     .line {
       margin-top: var(--area-line-gap);
-      font: var(--step-small) / 1.4 var(--font-ui);
+      font: var(--work-meta-size) / var(--work-caption-leading) var(--font-ui);
       color: var(--color-muted);
     }
   }

@@ -1,58 +1,69 @@
 ---
-// One work lying on the canvas. Case studies are links to their page. The other works are
-// buttons that open the full-screen view. Either way the card can be picked up and moved;
+// One print lying on the canvas. Case studies are links to their page. The other works are
+// buttons that open the full-screen view. Either way the print can be picked up and moved;
 // src/scripts/interactive/cards.ts tells a drag from a click.
+//
+// A work's cover carries the caption and is the one keyboard stop. Its extra prints (a logo
+// beside its business cards) open the same work with a click, but stay out of the tab order and
+// out of screen readers, so the work is only announced once.
 import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import type { CollectionEntry } from 'astro:content';
-import type { WorkPlace } from '../../config/canvas-layout';
+import { STAND_IN_RATIO } from '../../config/canvas-layout';
 
 interface Props {
   project: CollectionEntry<'projects'>;
-  place: WorkPlace;
+  print: number;
+  image?: ImageMetadata;
+  x: number;
+  y: number;
+  width: number;
+  rotate: number;
 }
 
-const { project, place } = Astro.props;
+const { project, print, image, x, y, width, rotate } = Astro.props;
 const d = project.data;
 const isCase = d.caseStudy;
+const isCover = print === 0;
 const Tag = isCase ? 'a' : 'button';
 const attrs: Record<string, string> = isCase
   ? { href: `/work/${project.id}/` }
   : { type: 'button', 'aria-haspopup': 'dialog', 'data-opens': project.id };
-const style = `--x: ${place.x}; --y: ${place.y}; --w: ${place.width}; --r: ${place.rotate}deg; --ratio: ${place.ratio}`;
+if (!isCover) Object.assign(attrs, { tabindex: '-1', 'aria-hidden': 'true' });
+const key = isCover ? project.id : `${project.id}-${print}`;
+const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: ${STAND_IN_RATIO}`;
 ---
 
 <Tag
   class:list={['work', { 'work--case': isCase }]}
-  data-card={project.id}
-  data-rotate={place.rotate}
+  data-card={key}
+  data-work={project.id}
+  data-print={print}
+  data-rotate={rotate}
   draggable="false"
   style={style}
   {...attrs}
 >
   <span class="art" data-card-art>
     {
-      isCase && (
-        <>
-          <span class="page page--far" aria-hidden="true" />
-          <span class="page page--near" aria-hidden="true" />
-        </>
-      )
-    }
-    {
-      d.cover ? (
-        // The title next to it already names the work, so the image is left out of the link's name.
-        // The full-screen view shows it again with its real alt text.
-        <Image src={d.cover} alt="" widths={[480, 960, 1600]} sizes={`${place.width}rem`} draggable="false" class="image" />
+      image ? (
+        // The caption already names the work, so the image is left out of the link's name.
+        // The full-screen view and the case study show it again with its real alt text.
+        <Image src={image} alt="" widths={[480, 960, 1440]} sizes={`${width}rem`} loading="eager" draggable="false" class="image" />
       ) : (
         <span class="image stand-in" />
       )
     }
   </span>
-  <span class="caption">
-    <span class="title">{d.title}</span>
-    {d.covers && <span class="covers">{d.covers}</span>}
-    {isCase && <span class="more">Read the case study</span>}
-  </span>
+  {
+    isCover && (
+      <span class="caption">
+        <span class="title">{d.title}</span>
+        {d.covers && <span class="meta">{d.covers}</span>}
+        {isCase && <span class="more">Read the case study</span>}
+      </span>
+    )
+  }
 </Tag>
 
 <style>
@@ -72,7 +83,7 @@ const style = `--x: ${place.x}; --y: ${place.y}; --w: ${place.width}; --r: ${pla
       text-align: start;
       text-decoration: none;
       transform: rotate(var(--r));
-      /* A press-and-hold lifts the card on touch screens, so the system's own long-press menu,
+      /* A press-and-hold lifts the print on touch screens, so the system's own long-press menu,
          link preview and text selection have to stay out of the way. */
       user-select: none;
       -webkit-user-select: none;
@@ -92,17 +103,14 @@ const style = `--x: ${place.x}; --y: ${place.y}; --w: ${place.width}; --r: ${pla
     .art {
       position: relative;
       display: block;
-      isolation: isolate;
     }
 
     /* The one shadow on the site. It's drawn once and only its opacity changes, which the script
-       sets from how far the card is lifted. */
+       sets from how far the print is lifted: a little on hover, fully when picked up. */
     .art::after {
       content: '';
       position: absolute;
       inset: 0;
-      z-index: -1;
-      border-radius: var(--radius-card);
       box-shadow: var(--shadow-lifted);
       opacity: var(--lift, 0);
       pointer-events: none;
@@ -112,67 +120,13 @@ const style = `--x: ${place.x}; --y: ${place.y}; --w: ${place.width}; --r: ${pla
       display: block;
       width: 100%;
       height: auto;
-      border-radius: var(--radius-card);
+      border-radius: var(--radius-print);
       -webkit-user-drag: none;
     }
 
     .stand-in {
       aspect-ratio: var(--ratio);
       background: var(--color-stand-in);
-    }
-
-    /* The pages of a case study, tucked under the image. */
-    .page {
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      border-radius: var(--radius-card);
-      transition-property: transform;
-      transition-duration: var(--duration-turn);
-      transition-timing-function: var(--ease-out);
-    }
-
-    .page--near {
-      background: var(--fan-page-near);
-      transform: translate(var(--fan-shift-rest), calc(var(--fan-shift-rest) * -0.5)) rotate(var(--fan-angle-rest));
-    }
-
-    .page--far {
-      background: var(--fan-page-far);
-      transform: translate(calc(var(--fan-shift-rest) * -1), var(--fan-shift-rest)) rotate(calc(var(--fan-angle-rest) * -1));
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .work--case:hover .page--near,
-      .work--case:global(.is-held) .page--near {
-        transform: translate(var(--fan-shift-open), calc(var(--fan-shift-open) * -0.5)) rotate(var(--fan-angle-open));
-      }
-
-      .work--case:hover .page--far,
-      .work--case:global(.is-held) .page--far {
-        transform: translate(calc(var(--fan-shift-open) * -1), calc(var(--fan-shift-open) * 0.4)) rotate(calc(var(--fan-angle-open) * -1));
-      }
-
-      .work--case:hover .more {
-        text-decoration-thickness: 2px;
-      }
-
-      /* Works that open full screen have no pages to fan, so their title underlines instead,
-         the same way every link on the site answers a hover. */
-      .work:not(.work--case):hover .title {
-        text-decoration: underline;
-        text-decoration-thickness: 1px;
-        text-underline-offset: var(--underline-offset);
-      }
-    }
-
-    /* Keyboard focus fans the pages too, so the cue doesn't depend on a mouse. */
-    .work--case:focus-visible .page--near {
-      transform: translate(var(--fan-shift-open), calc(var(--fan-shift-open) * -0.5)) rotate(var(--fan-angle-open));
-    }
-
-    .work--case:focus-visible .page--far {
-      transform: translate(calc(var(--fan-shift-open) * -1), calc(var(--fan-shift-open) * 0.4)) rotate(calc(var(--fan-angle-open) * -1));
     }
 
     .caption {
@@ -186,16 +140,22 @@ const style = `--x: ${place.x}; --y: ${place.y}; --w: ${place.width}; --r: ${pla
       font-family: var(--font-text);
       font-weight: var(--heading-weight);
       font-size: var(--work-title-size);
+      line-height: var(--work-title-leading);
       color: var(--color-heading);
+      text-decoration-line: underline;
+      text-decoration-color: transparent;
+      text-decoration-thickness: 1px;
+      text-underline-offset: var(--underline-offset);
+      transition: text-decoration-color var(--duration-quick) ease-out;
     }
 
-    .covers,
+    .meta,
     .more {
       display: block;
-      font: var(--step-small) / var(--work-caption-leading) var(--font-ui);
+      font: var(--work-meta-size) / var(--work-caption-leading) var(--font-ui);
     }
 
-    .covers {
+    .meta {
       color: var(--color-muted);
     }
 
@@ -207,10 +167,21 @@ const style = `--x: ${place.x}; --y: ${place.y}; --w: ${place.width}; --r: ${pla
       text-underline-offset: var(--underline-offset);
     }
 
-    @media (forced-colors: active) {
-      .page {
-        border: 1px solid CanvasText;
+    /* Every print answers a hover the same way: it lifts a little (cards.ts) and its title
+       underlines. A case study's "Read the case study" line thickens too. */
+    @media (hover: hover) and (pointer: fine) {
+      .work:hover .title,
+      .work:global(.is-hover) .title {
+        text-decoration-color: currentColor;
       }
+
+      .work--case:global(.is-hover) .more {
+        text-decoration-thickness: 2px;
+      }
+    }
+
+    .work:focus-visible .title {
+      text-decoration-color: currentColor;
     }
   }
 </style>

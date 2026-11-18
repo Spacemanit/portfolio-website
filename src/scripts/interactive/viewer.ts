@@ -1,6 +1,7 @@
-// Opens a work that isn't a case study full screen. The card's image grows out of the canvas to
-// the top of the view while the paper fades in behind it, then the title and the rest of the
-// designs fade in. Closing runs it backwards, so the image shrinks back into its card.
+// Opens a work that isn't a case study full screen. The clicked print grows out of the canvas to
+// its place in the view while the paper fades in behind it, then the title and the rest of the
+// designs fade in. Closing runs it backwards, so the image shrinks back into its print. A work
+// with two prints on the canvas grows from whichever one was clicked.
 //
 // Each open work gets an address (#wivme), so the back button closes it and a shared link opens
 // it. Escape and the close button go back too.
@@ -22,12 +23,17 @@ export function createViewer(cards: CardLookup) {
   const templateFor = (slug: string) => document.querySelector<HTMLTemplateElement>(`template[data-viewer-for="${CSS.escape(slug)}"]`);
 
   let openSlug: string | null = null;
+  // The print the view grew out of. It's hidden while the view is open.
+  let source: HTMLElement | null = null;
   // Whether opening added a history entry. If the page loaded on the address, there's nothing to go back to.
   let pushed = false;
   let closing = false;
 
   const cardImage = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-card-art] .image');
   const fading = () => [...dialog.querySelectorAll<HTMLElement>('[data-viewer-fade]')];
+  /** Where in the view the print lands: the figure showing the same image, or else the cover. */
+  const landing = (card: HTMLElement) =>
+    body.querySelector<HTMLElement>(`[data-print="${card.dataset.print ?? 0}"]`) ?? body.querySelector<HTMLElement>('[data-viewer-lead]');
 
   /** The transform that puts `el` (laid out at `to`) over the rectangle `from`, turned by `angle`. */
   const placeOver = (from: DOMRect, to: DOMRect, angle: number) => {
@@ -36,7 +42,7 @@ export function createViewer(cards: CardLookup) {
     return `translate(${dx}px, ${dy}px) rotate(${angle}deg) scale(${from.width / to.width})`;
   };
 
-  const open = (slug: string, { animate = true, push = true } = {}) => {
+  const open = (slug: string, { animate = true, push = true, from = null as HTMLElement | null } = {}) => {
     const template = templateFor(slug);
     if (!template || openSlug) return;
     body.replaceChildren(template.content.cloneNode(true));
@@ -47,20 +53,24 @@ export function createViewer(cards: CardLookup) {
     if (push) history.pushState({ viewer: slug }, '', `#${slug}`);
     pushed = push;
 
-    const card = cards.cardFor(slug);
-    const from = card && cardImage(card);
-    const lead = body.querySelector<HTMLElement>('[data-viewer-lead]');
-    if (!card || !from || !lead) return;
+    const card = from ?? cards.cardFor(slug);
+    const image = card && cardImage(card);
+    const lead = card && landing(card);
+    source = card;
+    if (!card || !image || !lead) return;
+    // A second print (Pizzaloca's logo) lands further down the view, so start the view there.
+    if (!lead.matches('[data-viewer-lead]')) lead.scrollIntoView({ block: 'center' });
     const duration = readTime('--duration-open');
     const angle = Number(card.dataset.rotate) || 0;
-    const start = from.getBoundingClientRect();
-    // The card has turned into the view, so it leaves the canvas until the view closes.
+    const start = image.getBoundingClientRect();
+    // The print has turned into the view, so it leaves the canvas until the view closes.
     card.style.visibility = 'hidden';
     if (!animate || reduceMotion.matches) return;
 
     lead.animate([{ transform: placeOver(start, lead.getBoundingClientRect(), angle) }, { transform: 'none' }], { duration, easing: ease });
     paper.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration * 0.7, easing: 'ease-out' });
     for (const el of fading()) {
+      if (el.contains(lead)) continue;
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration * 0.6, delay: duration * 0.5, easing: 'ease-out', fill: 'backwards' });
     }
   };
@@ -68,23 +78,24 @@ export function createViewer(cards: CardLookup) {
   // Put the card back and close. Showing the card first matters: the dialog hands focus back
   // to the card as it closes, and a hidden card can't take it.
   const finish = () => {
-    const card = openSlug ? cards.cardFor(openSlug) : null;
-    if (card) card.style.visibility = '';
+    if (source) source.style.visibility = '';
     if (dialog.open) dialog.close();
   };
 
   const animateClose = () => {
     if (!openSlug || closing) return;
     closing = true;
-    const card = cards.cardFor(openSlug);
+    const card = source;
     const to = card && cardImage(card);
-    const lead = body.querySelector<HTMLElement>('[data-viewer-lead]');
+    const lead = card && landing(card);
     if (reduceMotion.matches || !card || !to || !lead) return finish();
 
     const duration = readTime('--duration-open');
     const now = lead.getBoundingClientRect();
     const onScreen = now.bottom > 0 && now.top < innerHeight;
-    for (const el of fading()) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.3, easing: 'ease-in', fill: 'forwards' });
+    for (const el of fading()) {
+      if (!el.contains(lead)) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.3, easing: 'ease-in', fill: 'forwards' });
+    }
     const fadePaper = paper.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.8, delay: duration * 0.2, easing: 'ease-in', fill: 'forwards' });
 
     if (onScreen) {
@@ -116,8 +127,8 @@ export function createViewer(cards: CardLookup) {
   dialog.addEventListener('close', () => {
     const slug = openSlug;
     if (!slug) return;
-    const card = cards.cardFor(slug);
-    if (card) card.style.visibility = '';
+    if (source) source.style.visibility = '';
+    source = null;
     openSlug = null;
     closing = false;
     body.replaceChildren();
@@ -134,8 +145,33 @@ export function createViewer(cards: CardLookup) {
   });
 
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-opens]')) {
-    button.addEventListener('click', () => open(button.dataset.opens!));
+    button.addEventListener('click', () => open(button.dataset.opens!, { from: button }));
   }
+
+  // Case studies are their own pages. The print that was clicked gets a view-transition name, so
+  // the browser grows it into the case study's cover (which has the same name). Coming back, the
+  // cover shrinks into the print again. The name comes off afterwards, because two prints with
+  // the same name on one page would cancel the transition.
+  const name = (slug: string) => `work-${slug}`;
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-card]')) {
+    link.addEventListener('click', (e) => {
+      const image = cardImage(link);
+      if (!e.defaultPrevented && image) image.style.viewTransitionName = name(link.dataset.work!);
+    });
+  }
+  window.addEventListener('pagereveal', (e) => {
+    const vt = (e as Event & { viewTransition?: ViewTransition | null }).viewTransition;
+    const from = (window as Window & { navigation?: { activation?: { from?: { url: string } } } }).navigation?.activation?.from?.url;
+    const slug = from?.match(/\/work\/([^/]+)/)?.[1];
+    const named = [...document.querySelectorAll<HTMLElement>('[data-card-art] .image')].filter((i) => i.style.viewTransitionName);
+    const clear = () => named.concat(card ? [card] : []).forEach((i) => (i.style.viewTransitionName = ''));
+    const cover = slug ? cards.cardFor(slug) : null;
+    const card = cover && cardImage(cover);
+    if (!vt) return clear();
+    // Back from a case study: if the page was rebuilt rather than restored, name the print again.
+    if (card && !named.length) card.style.viewTransitionName = name(slug!);
+    vt.finished.finally(clear);
+  });
 
   // A link to #wivme opens Wivme straight away. Other hashes, like the skip link's #main, are left alone.
   const initial = location.hash.slice(1);

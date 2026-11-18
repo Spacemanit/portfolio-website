@@ -5,6 +5,7 @@
 //   mouse or pen   press and move a few px and the card lifts. Let go without moving and it's a click.
 //   finger         hold still for CARD_HOLD_DELAY and the card lifts. A quick tap is a click, and a
 //                  swipe pans the sheet as usual.
+// Hovering with a mouse lifts a card a little, the start of the same movement as picking it up.
 // A lifted card grows a little and casts the site's one shadow, tilts with its speed while it's
 // dragged, and settles back down on a spring when dropped. It stays where it was dropped for the
 // rest of the visit, and the last card touched is always on top.
@@ -38,9 +39,10 @@ interface Card {
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKey = 'card-positions') {
+export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKey = 'card-positions-v2') {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const liftScale = readNumber('--card-lift-scale') || 1;
+  const hoverScale = readNumber('--card-hover-scale') || 1;
   const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
   let saved: Record<string, { dx: number; dy: number; z: number }> = {};
@@ -130,7 +132,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
 
   const drop = (c: Card) => {
     c.el.classList.remove('is-held');
-    c.size.target = 1;
+    c.size.target = c.el.matches(':hover') ? hoverScale : 1;
     c.angle.target = c.rest;
     animate(c);
     save();
@@ -139,8 +141,27 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   // A click that ends a drag or a hold mustn't open the work.
   let swallowClickUntil = 0;
 
+  // A work's prints answer a hover together, so pointing at Pizzaloca's logo underlines the
+  // Pizzaloca caption beside its business cards.
+  const prints = (el: HTMLElement) => sheet.querySelectorAll<HTMLElement>(`[data-work="${el.dataset.work}"]`);
+
   for (const c of cards) {
     const { el } = c;
+
+    el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      prints(el).forEach((p) => p.classList.add('is-hover'));
+      if (el.classList.contains('is-held')) return;
+      c.size.target = hoverScale;
+      animate(c);
+    });
+    el.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      prints(el).forEach((p) => p.classList.remove('is-hover'));
+      if (el.classList.contains('is-held')) return;
+      c.size.target = 1;
+      animate(c);
+    });
 
     el.addEventListener('dragstart', (e) => e.preventDefault());
     // Long-pressing a link opens the system menu on Android. The hold lifts the card instead.

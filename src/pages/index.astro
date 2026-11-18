@@ -7,7 +7,7 @@ import Switcher from '../components/shared/Switcher.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 import { CANVAS_ONLY } from '../config/site';
-import { CANVAS_AREAS } from '../config/canvas-layout';
+import { CANVAS_AREAS, CANVAS_START } from '../config/canvas-layout';
 import WorkArea from '../components/canvas/WorkArea.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
 
@@ -18,7 +18,7 @@ const inks = ['name', 'role', 'intro'] as const;
 <Base title={`${site.name}, ${site.role}`} chooseView>
   <main id="main" class="viewport" data-viewport>
     <div class="sheet" data-sheet>
-      <div class="centre" data-start>
+      <div class="centre" data-start style={`--start-x: ${CANVAS_START.x}; --start-y: ${CANVAS_START.y}`}>
         <h1 class="t t-name"><span class="fx">{site.name}</span></h1>
         <p class="t t-role"><span class="fx"><RoleText /></span></p>
         <p class="t t-intro"><span class="fx">{site.shortText}</span></p>
@@ -104,7 +104,8 @@ const inks = ['name', 'role', 'intro'] as const;
     }
 
     /* The recycled board texture multiplied into the paper colour, with a wash of paper on top
-       to soften it. It's all one background, painted once into the sheet's GPU layer. A separate
+       to soften it, and a dot grid printed over that. The dots are the layout's own grid, so the
+       prints visibly sit on it. It's all one background, painted once into the sheet's GPU layer. A separate
        blended layer the size of the sheet made every repaint expensive. */
     .sheet {
       position: absolute;
@@ -113,17 +114,19 @@ const inks = ['name', 'role', 'intro'] as const;
       width: var(--sheet-width);
       height: var(--sheet-height);
       background:
+        radial-gradient(circle, var(--grid-dot) var(--grid-dot-size), transparent calc(var(--grid-dot-size) + 0.5px))
+          calc(var(--grid-size) / -2) calc(var(--grid-size) / -2) / var(--grid-size) var(--grid-size),
         linear-gradient(var(--paper-wash), var(--paper-wash)),
         var(--paper-tile) var(--color-page);
-      background-blend-mode: normal, multiply;
+      background-blend-mode: normal, normal, multiply;
       will-change: transform;
     }
 
     .centre {
       position: absolute;
       z-index: 2;
-      left: 50%;
-      top: 50%;
+      left: calc(var(--start-x) * 1rem);
+      top: calc(var(--start-y) * 1rem);
       width: min(var(--intro-width), 90vw);
       transform: translate(-50%, -50%);
       text-align: var(--text-align);

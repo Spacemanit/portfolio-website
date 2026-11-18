@@ -1,0 +1,42 @@
+---
+// The top of an opened work: its title in the name's face, then what it covers. The full-screen
+// view on the canvas and the case study pages both start with it, so opening any work looks the same.
+interface Props {
+  title: string;
+  covers?: string;
+  /** The full-screen view sits inside the canvas page, which already has an h1. */
+  level?: 'h1' | 'h2';
+  id?: string;
+}
+
+const { title, covers, level = 'h1', id } = Astro.props;
+const Heading = level;
+---
+
+<header class="work-head">
+  <Heading class="title" id={id}>{title}</Heading>
+  {covers && <p class="covers">{covers}</p>}
+  <slot />
+</header>
+
+<style>
+  @layer components {
+    .title {
+      font-family: var(--font-display);
+      font-style: var(--name-style);
+      font-weight: var(--name-weight);
+      font-size: var(--step-title);
+      line-height: 1;
+      letter-spacing: var(--name-tracking);
+      color: var(--color-name);
+      text-wrap: balance;
+    }
+
+    .covers,
+    .work-head :global(.meta) {
+      margin-top: var(--work-head-gap);
+      font: var(--step-small) / 1.4 var(--font-ui);
+      color: var(--color-muted);
+    }
+  }
+</style>

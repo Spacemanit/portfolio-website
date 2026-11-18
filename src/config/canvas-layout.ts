@@ -1,51 +1,87 @@
-// Where everything sits on the canvas sheet. All numbers are in rem, measured from the sheet's
-// top-left corner, so the layout keeps its shape at every screen size and follows the browser
-// font size. The sheet itself is --sheet-width by --sheet-height in tokens.css (180rem by 110rem),
-// and the name block sits in its middle.
+// Where everything sits on the canvas sheet. Numbers are in rem from the sheet's top-left corner,
+// so the layout keeps its shape at every screen size and follows the browser font size. The sheet
+// is --sheet-width by --sheet-height in tokens.css.
+//
+// Everything lands on the 2rem grid the dots on the paper show (--grid-size), apart from print
+// widths, which follow the images.
+//
+// The work isn't placed card by card. Each section is rows of prints that all share one height,
+// so their tops and bottoms line up, with the same gap between every print. Widths follow each
+// image's own shape, which is why the prints come in different sizes but still read as one set.
+// WorkArea.astro works out the x positions from these rules.
+//
+// The two sections mirror each other around the name: UI/UX to the left, its rows lined up on
+// their right edge, and Branding to the right, lined up on their left edge. When the page opens
+// on the name, the row nearest it shows half cut off in the top corners of the screen, so there
+// is clearly more to find.
 //
 // The words for each section are in src/data/site.ts. The works come from the projects collection.
 
-export interface WorkPlace {
+/** The middle of the name block, where the canvas opens. */
+export const CANVAS_START = { x: 120, y: 72 };
+
+/** Every print on the canvas is this tall. */
+export const PRINT_HEIGHT = 12;
+/** The gap between prints in a row. */
+export const PRINT_GAP = 4;
+/** From the top of one row of prints to the top of the next, so there's room for the captions. */
+export const ROW_PITCH = 20;
+/** From the top of a section's heading to the top of its first row. */
+export const HEADING_TO_ROW = 8;
+/** The shape stand-ins take while a work has no image yet. */
+export const STAND_IN_RATIO = 4 / 3;
+
+export interface PrintPlace {
   /** The project's file name in src/content/projects. */
   slug: string;
-  /** Top-left corner of the card. */
-  x: number;
-  y: number;
-  /** Width of the image. Its height follows the image's own shape. */
-  width: number;
-  /** How the card lies on the paper when nobody has moved it, in degrees. */
-  rotate: number;
-  /** Width over height of the grey stand-in, used only until the real image arrives. */
-  ratio: number;
+  /** 0 is the cover, which carries the caption. 1 and up are the project's `prints`, in order. */
+  print?: number;
+  /** How the print lies on the paper when nobody has moved it, in degrees. Kept small. */
+  rotate?: number;
 }
 
 export interface AreaPlace {
   id: 'product' | 'brand';
-  /** Where the middle of the heading's top edge sits. */
-  heading: { x: number; y: number };
-  works: WorkPlace[];
+  /** Which side of the name the section sits on. Its rows line up on the edge facing the name. */
+  side: 'left' | 'right';
+  /** The x of that edge. */
+  edge: number;
+  /** The top of the heading. */
+  top: number;
+  rows: PrintPlace[][];
 }
 
-// UI/UX on the left of the name, branding on the right. The cards lie loosely rather than on a
-// grid, at slightly different angles, the way prints left on a desk do. The space under the
-// branding cards is kept free for Morpheus and OSCA later.
 export const CANVAS_AREAS: AreaPlace[] = [
   {
     id: 'product',
-    heading: { x: 37, y: 16 },
-    works: [
-      { slug: 'udemy-redesign', x: 9, y: 29, width: 31, rotate: -1.5, ratio: 16 / 10 },
-      { slug: 'lume', x: 45, y: 26, width: 19, rotate: 2, ratio: 4 / 5 },
-      { slug: 'wivme', x: 12, y: 52, width: 24, rotate: 1.25, ratio: 4 / 3 },
-      { slug: 'music-player', x: 42, y: 63, width: 20, rotate: -2.5, ratio: 1 },
+    side: 'left',
+    edge: CANVAS_START.x - 36,
+    top: 6,
+    rows: [
+      [
+        { slug: 'udemy-redesign', rotate: -0.6 },
+        { slug: 'lume', rotate: 0.8 },
+      ],
+      [
+        { slug: 'wivme', rotate: 0.5 },
+        { slug: 'music-player', rotate: -0.9 },
+      ],
     ],
   },
   {
     id: 'brand',
-    heading: { x: 143, y: 16 },
-    works: [
-      { slug: 'plenova', x: 116, y: 31, width: 28, rotate: -1, ratio: 4 / 3 },
-      { slug: 'pizzaloca', x: 150, y: 51, width: 20, rotate: 2.5, ratio: 1 },
+    side: 'right',
+    edge: CANVAS_START.x + 36,
+    top: 6,
+    rows: [
+      [
+        { slug: 'plenova', rotate: -0.8 },
+        { slug: 'plenova', print: 1, rotate: 0.5 },
+      ],
+      [
+        { slug: 'pizzaloca', rotate: 0.9 },
+        { slug: 'pizzaloca', print: 1, rotate: -0.4 },
+      ],
     ],
   },
 ];

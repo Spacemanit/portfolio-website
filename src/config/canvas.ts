@@ -33,5 +33,5 @@ export const CARD_HOLD_DELAY = 300;
 export const CARD_SPRING = { stiffness: 420, damping: 24 };
 
 /** While dragged, a card tilts with its speed: this many degrees per CSS px per ms, up to the limit. */
-export const CARD_TILT_PER_SPEED = 3;
-export const CARD_TILT_MAX = 7;
+export const CARD_TILT_PER_SPEED = 2;
+export const CARD_TILT_MAX = 4;
