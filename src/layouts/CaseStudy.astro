@@ -1,4 +1,7 @@
 ---
+// A plain reading page for each case study, in the same fonts as the rest of the site.
+// The earlier layout (pinned screenshot, decision zooms, margin notes) was scrapped on 2026-11-18,
+// and this stands in until the new one is designed.
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import Base from './Base.astro';
@@ -13,117 +16,98 @@ const d = project.data;
 ---
 
 <Base title={`${d.title}, a case study by ${site.name}`}>
-  <main id="main" class="case paper">
-    <div class="page">
-      <a class="back" href="/">All work</a>
+  <main id="main" class="page">
+    <a class="back" href="/">All work</a>
 
-      <header class="head">
-        <h1 class="hand">{d.title}</h1>
-        <dl class="meta">
-          <div><dt>Type</dt><dd>{d.type}</dd></div>
-          <div><dt>Role</dt><dd>{d.role}</dd></div>
-          <div><dt>Year</dt><dd>{d.years}</dd></div>
-        </dl>
-      </header>
+    <header class="head">
+      <h1 class="title">{d.title}</h1>
+      <p class="meta">
+        <span>{d.type}</span>
+        <span>{d.role}</span>
+        <span>{d.years}</span>
+      </p>
+    </header>
 
-      <div class="layout">
-        <figure class="screen">
-          {
-            d.cover ? (
-              <Image src={d.cover} alt={d.coverAlt ?? ''} widths={[600, 1000, 1400]} sizes="(max-width: 900px) 100vw, 55vw" loading="eager" fetchpriority="high" />
-            ) : (
-              <div class="screen-empty hand">[screenshot]</div>
-            )
-          }
-        </figure>
+    {
+      d.cover && (
+        <Image
+          class="cover"
+          src={d.cover}
+          alt={d.coverAlt ?? ''}
+          widths={[600, 1000, 1400]}
+          sizes="(max-width: 60rem) 100vw, 60rem"
+          loading="eager"
+          fetchpriority="high"
+        />
+      )
+    }
 
-        <article class="body">
-          <slot />
-        </article>
-      </div>
-    </div>
+    <article class="body">
+      <slot />
+    </article>
   </main>
 </Base>
 
 <style>
   @layer components {
-    .case {
-      min-height: 100vh;
+    .page {
+      min-height: 100dvh;
+      max-width: calc(var(--page-width) + var(--margin-x) * 2);
+      margin-inline: auto;
+      padding: calc(var(--line) * 2) var(--margin-x) calc(var(--line) * 4);
     }
 
-    .page {
-      max-width: calc(80rem + var(--margin-x));
-      padding: calc(var(--line) * 2) 2rem calc(var(--line) * 4) calc(var(--margin-x) + 2rem);
+    .back {
+      font: var(--step-small) / var(--line) var(--font-ui);
     }
 
     .head {
-      margin-top: var(--line);
+      margin-top: var(--space-section);
     }
 
-    h1 {
-      color: var(--color-link);
-      font-size: 3.5rem;
-      line-height: calc(var(--line) * 2);
-      font-weight: 600;
+    .title {
+      font-family: var(--font-display);
+      font-style: var(--name-style);
+      font-weight: var(--name-weight);
+      font-size: var(--step-title);
+      line-height: 1;
+      letter-spacing: var(--name-tracking);
+      color: var(--color-name);
     }
 
     .meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0 2rem;
-    }
-
-    .meta div {
-      display: flex;
-      gap: 0.5rem;
-    }
-
-    .meta dt {
+      gap: 0 var(--space-inline);
+      margin-top: var(--line);
+      font: var(--step-small) / var(--line) var(--font-ui);
       color: var(--color-muted);
     }
 
-    .meta div:first-child dd {
+    .meta span:first-child {
       text-transform: capitalize;
     }
 
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-      gap: 3rem;
-      margin-top: calc(var(--line) * 2);
-      align-items: start;
-    }
-
-    .screen {
-      position: sticky;
-      top: var(--line);
-      background: var(--color-surface);
-      padding: 0.75rem;
-    }
-
-    .screen :global(img) {
+    .cover {
+      display: block;
       width: 100%;
       height: auto;
-    }
-
-    .screen-empty {
-      display: grid;
-      place-items: center;
-      aspect-ratio: 16 / 10;
-      font-size: 1.75rem;
+      margin-top: calc(var(--line) * 2);
+      border-radius: var(--radius-card);
     }
 
     .body {
       max-width: var(--measure);
+      margin-top: calc(var(--line) * 2);
     }
 
     .body :global(h2) {
       margin-top: calc(var(--line) * 2);
-      font-family: var(--font-hand);
-      font-weight: 500;
-      color: var(--color-muted);
-      font-size: 1.875rem;
-      line-height: calc(var(--line) * 1.5);
+      font-family: var(--font-text);
+      font-weight: var(--heading-weight);
+      font-size: var(--step-intro);
+      line-height: var(--line);
+      color: var(--color-heading);
     }
 
     .body :global(h2:first-child) {
@@ -135,17 +119,7 @@ const d = project.data;
     }
 
     .body :global(h2 + p) {
-      margin-top: 0;
-    }
-
-    @media (--narrow) {
-      .layout {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .screen {
-        position: static;
-      }
+      margin-top: calc(var(--line) / 2);
     }
   }
 </style>
