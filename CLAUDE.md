@@ -7,7 +7,7 @@ This is the portfolio of Eklavya Nathani, a UI/UX designer. The site has two mod
 Eklavya designs this site by hand. If it reads as an AI-generated website, it fails as a designer's portfolio. This rule outranks every other style choice in this file, and it applies to every colour, font, layout and copy decision.
 
 - The site already has two of the three parts of the most common AI look: yellowish paper and a serif name (Libre Baskerville italic). Never add the third part, a terracotta, clay, brick, rust or burnt-orange accent, anywhere on the site. That includes hover states, links, highlights and illustrations.
-- The teacher's-pen accent is either green or a true ballpoint red, which is a pure, saturated red with no orange in it, like a Reynolds or Cello red refill. Compare both side by side on `/test` before picking. If a red drifts warm or orange in any light, use green.
+- There is no accent pen and no highlighter. Eklavya dropped both because they risk the same look. Check any new colour against this section before proposing it.
 - Avoid the other generated defaults too: tracked all-caps eyebrow labels, middle-dot separators, "Word — fragment" labels, monospace data labels, arrows after link text, identical rounded cards with one soft grey shadow, gradient washes, a near-black page with one acid accent, and broadsheet hairline-rule layouts.
 - Before proposing or building any visual change, check it against this list. If a choice is one you would make for any portfolio rather than for this paper notebook, change it and say why.
 
@@ -45,19 +45,19 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Both views ship together at launch.
 - Each view is its own page. `/` is the interactive canvas and `/simple` is simple view. Case studies stay at `/work/<project>/`.
 - Desktop and tablets open the canvas. Phones go to `/simple`. A phone is a device whose screen's short side is under 600 CSS pixels, so tablets in portrait and phones held sideways are sorted correctly. The switcher shows on every device, so phones can open the canvas too. Only `/` redirects, and `/?view=interactive` overrides the width check.
-- `/test` is a dev-only tuning page and is never built for the live site.
+- `/test` is a tuning page. It stays, and it ships with the site, because Eklavya may change values later.
 
 ### Look and feel
 - Paper everywhere, including case study pages. The paper has a very slight yellow tint (`#fefcf5`, picked on `/test`).
 - Ruled lines are pale blue, like a school notebook. There is no red margin line.
 - Paper is pre-rendered tileable images (fibres, tint). The ruled lines are drawn in code.
-- Graphite text is for stylised text only: headings, tickets and labels. It is a grain texture masked over the font. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
-- Ink is used for the name, the role line and handwritten annotations on case studies. A pencil stroke is the writing-in effect for graphite text.
+- The graphite effect is scrapped, because it didn't look like graphite. Pencil is gone from the site: no pencil doodles, pencil circle or pencil strokes. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
+- Ink is used for the name, the role line and handwritten annotations on case studies.
 - Picked-up elements grow and get a slight shadow. Any other border, glow or lighting use is open, so ask.
 - The earlier dark and light mode, no-shadow and less-pixelated-type direction is dropped.
 - Fonts, picked on `/test` on 2026-11-18: Libre Baskerville italic for the name, Homemade Apple for the role line, DM Sans for everything a visitor reads. The face for section headings and tickets is open.
-- The accent is a teacher's marking pen with highlighters: the pen for marks, highlighter colours for the work cards. Red or green is not picked. Work cards are not cream.
-- Keep the `/test` page. Eklavya may change values later.
+- Buttons, links and labels are always in DM Sans, never the handwriting face, so they stay readable.
+- Work cards are not cream. Their colours are open.
 - The paper tile is ambientCG Paper001 (CC0), tinted. Eklavya may replace it by hand.
 
 ### Projects
@@ -70,7 +70,7 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - The view opens centred on the name, "UI/UX Designer" and a short text. On load the name writes itself in, one handwritten ink letter at a time, with the garbled voice and the letters shaking or bouncing.
 - Under the name, links move the view to clearly divided areas of the sheet: work, about and contact, and résumé, as on Himanshu's site. The layout is symmetrical.
 - The works are the largest and most visible objects. Each has plain text below it: title, type and role. How the works look is open, with a proposal on the idea board.
-- Every work uses the same hover, a rough pencil circle drawn around it.
+- Every work uses the same hover. The pencil circle is scrapped, and what replaces it is open.
 - Contact lives in an about area with links, laid out like Rezwanul's. Eklavya's CodeChef club ID card sits there, with a shiny laminated plastic look. The résumé is a folded sheet that downloads, and the sound toggle is always visible.
 - The vinyl player sits near the middle. Record sleeves are music only and are separate from the projects. The player is the one memorable effect, and other motion stays quiet.
 - No generic fluff: the sticky note, pencil doodles, paperclip and torn scraps are removed. The coffee cup is held back until Eklavya sees a version that works.
@@ -98,7 +98,7 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Every drag has a click and keyboard alternative.
 - Reduced motion turns off drift, the tape peel, the music symbols, de-pixelation and the letter shake and bounce.
 - Plain readable text is the default for anything a visitor must read.
-- The target is WCAG 2.2 AA. Pages work at 200% browser zoom, simple view and case studies reflow at 400%, and Windows high contrast mode turns graphite and ink back into plain text.
+- The target is WCAG 2.2 AA. Pages work at 200% browser zoom, simple view and case studies reflow at 400%, and Windows high contrast mode turns ink back into plain text.
 
 ### Stack
 - Astro with TypeScript, static output. `package.json` already has Astro ^7.4.7. The old repo files do not constrain anything else.
