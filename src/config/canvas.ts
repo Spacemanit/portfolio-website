@@ -21,6 +21,14 @@ export const CANVAS_MOMENTUM_DECAY = 0.92;
 export const CANVAS_TOUCH_MAX_SCALE = 1.5;
 
 /**
+ * How many image pixels a print gets for each screen pixel it covers. Every print is turned a
+ * little, and turning an image resamples it, so twice the pixels keeps the small text in the
+ * boards crisp. Much more than that only adds weight: shrinking a big file down that far
+ * softens it again.
+ */
+export const PRINT_IMAGE_DENSITY = 2;
+
+/**
  * How far a finger may move, in CSS px, and still count as holding still. Past this the touch
  * is a pan: it can no longer tap or lift a card.
  */
