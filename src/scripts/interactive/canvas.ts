@@ -32,6 +32,8 @@ export interface CanvasOptions {
    * lands in the right place if the window has been resized.
    */
   restoreKey?: string;
+  /** The saved spot is only used when this returns true. Anything else opens on the start element. */
+  restoreWhen?: () => boolean;
 }
 
 export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options: CanvasOptions = {}) {
@@ -87,7 +89,8 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     if (!frame) frame = requestAnimationFrame(render);
   };
 
-  // The sheet stays on its own GPU layer for good (will-change in the page CSS), so panning only
+  // The sheet stays on its own GPU layer for good (will-change in the CSS of every page that uses
+  // this, so index.astro and test.astro), so panning only
   // moves a picture that was drawn once. Switching the layer off between pans, as this used to,
   // made the browser redraw the whole sheet at the start of every pan, which is what stuttered.
   // The one time it must be redrawn is after a pinch changes the scale, or the text stays blurry
@@ -328,7 +331,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   if (options.restoreKey) {
     const key = options.restoreKey;
     try {
-      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+      const saved = options.restoreWhen && !options.restoreWhen() ? null : JSON.parse(sessionStorage.getItem(key) ?? 'null');
       if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) centreOn(saved.x, saved.y);
     } catch {
       // A missing or broken saved spot just means the opening view.

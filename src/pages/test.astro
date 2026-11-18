@@ -822,6 +822,9 @@ const texts = [
     top: 0;
     background: var(--paper);
     isolation: isolate;
+    /* Its own GPU layer for good, as on the home page, so panning moves a picture drawn once
+       instead of repainting the textured paper every frame. canvas.ts relies on this. */
+    will-change: transform;
   }
 
   .sheet::before,
