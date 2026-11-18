@@ -196,6 +196,9 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   viewport.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Any press stops a glide, even one on a card or a button. Otherwise the sheet keeps sliding
+    // under a card that's being dragged, and the card drifts away from the pointer.
+    stopMomentum();
     // A mouse or pen on a card drags the card. A finger on a card pans, unless it holds still.
     const blocker = (e.target as Element).closest(noPan);
     const fingerOnCard = e.pointerType === 'touch' && !!blocker?.matches('[data-card]');
@@ -209,7 +212,6 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
       startY: e.clientY,
       captured: !fingerOnCard,
     });
-    stopMomentum();
     samples = [];
     viewport.classList.add('is-panning');
   });
