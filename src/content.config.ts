@@ -17,8 +17,12 @@ const projects = defineCollection({
       order: z.number(),
       size: z.enum(['feature', 'standard', 'small']),
       caseStudy: z.boolean().default(false),
+      // What the work covers, shown under its title on the canvas, such as "App design, Prototyping".
+      covers: z.string().optional(),
       cover: image().optional(),
       coverAlt: z.string().optional(),
+      // Works that aren't case studies open full screen on the canvas and show these, in order.
+      full: z.array(z.object({ src: image(), alt: z.string() })).default([]),
     }),
 });
 
