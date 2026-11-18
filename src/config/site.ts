@@ -4,11 +4,12 @@
 export const PHONE_SHORT_SIDE = 600;
 
 /**
- * Whether the canvas shows the "Simple view" link. It's off while work is on the canvas only.
- * While it's off, the canvas also ignores a saved choice of simple view, because a visitor who
- * once picked it would have no link back.
+ * While work is on the canvas only, every visitor stays on it, phones included, and the canvas
+ * hides its "Simple view" link. A saved choice of simple view is ignored too, because a visitor
+ * who once picked it would have no link back. Set it to false to bring back the phone redirect
+ * and the link.
  */
-export const CANVAS_SWITCHER = false;
+export const CANVAS_ONLY = true;
 
 /** The browser bar colour in the HTML head. It has to be a plain colour, and it must match --paper in tokens.css. The check script compares the two. */
 export const THEME_COLOR = '#fefbef';
