@@ -12,9 +12,9 @@
 //
 // The two sections mirror each other either side of the name: UI/UX to the left, its rows lined
 // up on their right edge, and Branding to the right, lined up on their left edge. Their two rows
-// straddle the name, one above its middle and one below, so when the page opens on the name the
-// nearest prints show about half cut off at all four corners of a laptop screen, and there is
-// clearly more to find.
+// straddle the name, one above its middle and one below, so when the page opens on the name,
+// prints show half cut off at the left and right edges of the screen and there is clearly more
+// to find. On a 1280 to 1440 laptop those are the inner prints, and on wider screens the outer ones.
 //
 // The words for each section are in src/data/site.ts. The works come from the projects collection.
 
