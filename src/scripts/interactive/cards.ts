@@ -89,7 +89,9 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   let frame = 0;
   let last = 0;
   const tick = (now: number) => {
-    const dt = Math.min(0.032, (now - last) / 1000);
+    // The first frame's timestamp can be a touch earlier than the performance.now() that
+    // started the loop. A negative step would push the springs the wrong way for a frame.
+    const dt = Math.max(0, Math.min(0.032, (now - last) / 1000));
     last = now;
     for (const c of moving) {
       // When the pointer stops, the tilt eases back, as if the card swings level under the hand.

@@ -150,7 +150,8 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     if (reduceMotion.matches) return;
     let last = performance.now();
     const step = (now: number) => {
-      const dt = Math.min(32, now - last);
+      // Same as in cards.ts: the first frame can be stamped slightly before `last`.
+      const dt = Math.max(0, Math.min(32, now - last));
       last = now;
       const decay = Math.pow(CANVAS_MOMENTUM_DECAY, dt / 16);
       vx *= decay;
