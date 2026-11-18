@@ -1,9 +1,9 @@
 ---
 title: Morpheus
 type: brand
-role: Head of Design
+role: '[role]'
 line: '[one line on the problem or result]'
-years: '2023'
+years: '[year]'
 order: 4
 size: standard
 ---
