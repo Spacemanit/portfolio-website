@@ -48,6 +48,9 @@ export function createViewer(cards: CardLookup) {
   const open = (slug: string, { animate = true, push = true, from = null as HTMLElement | null } = {}) => {
     const template = templateFor(slug);
     if (!template || openSlug) return;
+    // The last close's fades hold their final frame, and the paper and the Close button aren't
+    // rebuilt between opens, so they'd stay invisible. Clear them before anything new starts.
+    for (const animation of dialog.getAnimations({ subtree: true })) animation.cancel();
     body.replaceChildren(template.content.cloneNode(true));
     dialog.showModal();
     dialog.scrollTop = 0;
@@ -144,10 +147,6 @@ export function createViewer(cards: CardLookup) {
     source = null;
     openSlug = null;
     closing = false;
-    // The closing fades hold their last frame, so the paper and the Close button would stay
-    // invisible the next time the view opens. Neither is rebuilt between opens, so clear them now,
-    // while the dialog is already hidden.
-    for (const animation of dialog.getAnimations({ subtree: true })) animation.cancel();
     body.replaceChildren();
     // If a close was already asked for, going back is under way, so don't go back twice.
     if (location.hash === `#${slug}` && !closeRequested) {
