@@ -120,18 +120,24 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
 
   .name {
     color: var(--ink);
-    font-size: clamp(48px, 5vw, 88px);
-    line-height: 1.1;
-    font-weight: 600;
+    font-family: var(--font-name);
+    font-style: italic;
+    font-weight: 400;
+    font-size: var(--name-size);
+    line-height: var(--name-leading);
+    letter-spacing: var(--name-tracking);
   }
 
   .role {
-    font-size: 26px;
-    line-height: var(--line);
+    color: var(--ink);
+    font-size: var(--role-size);
+    line-height: var(--role-leading);
   }
 
   .short {
-    margin-top: 8px;
+    max-width: var(--intro-width);
+    margin-inline: auto;
+    font-size: var(--intro-size);
   }
 
   .work {

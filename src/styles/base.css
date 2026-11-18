@@ -1,5 +1,6 @@
-@import '@fontsource-variable/shantell-sans/full.css';
-@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/libre-baskerville/wght-italic.css';
+@import '@fontsource/homemade-apple';
+@import '@fontsource-variable/dm-sans';
 @import './tokens.css';
 
 *,
@@ -40,11 +41,11 @@ dd {
   margin: 0;
 }
 
-/* Notebook paper: faint black rules over the tinted tile. No red margin line, that's on purpose. */
+/* Notebook paper: pale blue rules over the tinted tile. No red margin line, that's on purpose. */
 .ruled {
   background-color: var(--paper);
   background-image:
-    repeating-linear-gradient(180deg, transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line)),
+    repeating-linear-gradient(180deg, transparent 0 calc(var(--line) - var(--rule-width)), var(--rule) calc(var(--line) - var(--rule-width)) var(--line)),
     url('/textures/paper.webp');
   background-blend-mode: normal, multiply;
 }

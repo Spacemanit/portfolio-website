@@ -2,18 +2,37 @@
 :root {
   /* Colours come from real stationery, nothing made up */
   /* The paper tile is untinted. --paper tints it through multiply. */
-  --paper: #fdfbf3;
-  --rule: rgb(0 0 0 / 0.09);
+  --paper: #fefcf5;
+  --rule: rgb(153 193 241 / 0.4);
+  --rule-width: 1px;
   --graphite: #4b4b4b;
-  --ink: #1e2a47;
+  --ink: #2e2e2e;
   --text: #2b2a26;
   --edge: #000000;
+  /* Goes away with the sticky note in the next build pass. */
   --note: #f3e27a;
   --slip: #fffaf0;
 
   /* Type. Swap a face by changing one line. */
-  --font-hand: 'Shantell Sans Variable', 'Segoe Print', cursive;
-  --font-body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --font-name: 'Libre Baskerville Variable', Georgia, serif;
+  --font-hand: 'Homemade Apple', 'Segoe Script', cursive;
+  --font-body: 'DM Sans Variable', system-ui, sans-serif;
+
+  /* The name block, as tuned on /test. Line heights round up to whole ruled
+     lines, so at full size each line of the name and the role takes three. */
+  --name-size: clamp(3rem, 2rem + 4vw, 6rem);
+  --name-leading: round(up, var(--name-size), var(--line));
+  --name-tracking: -0.01em;
+  --role-size: clamp(1.75rem, 1.25rem + 2vw, 3rem);
+  --role-leading: round(up, var(--role-size) * 2, var(--line));
+  --intro-size: 1.25rem;
+  --intro-width: 46rem;
+
+  /* Ink on the name and the role. Strength runs 0 to 1, size 1 to 10, as on /test. */
+  --name-ink-strength: 1;
+  --name-ink-size: 6;
+  --role-ink-strength: 1;
+  --role-ink-size: 10;
 
   /* Ruled grid. Text sits on multiples of --line. */
   --line: 32px;
