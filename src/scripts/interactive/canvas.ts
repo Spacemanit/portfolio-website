@@ -350,6 +350,9 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
       }
     });
   }
+  // Draw the opening spot now, not on the next frame. Centring only schedules a frame, and the
+  // browser could paint the page in between with the sheet still at its corner.
+  render();
 
   return {
     recentre,

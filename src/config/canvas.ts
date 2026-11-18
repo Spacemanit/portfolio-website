@@ -4,6 +4,12 @@
 /** The sheet opens at this scale, 85% of its natural size. With a mouse or trackpad it stays there. */
 export const CANVAS_SCALE = 0.85;
 
+/**
+ * Where the home page keeps the visitor's spot on the sheet in sessionStorage, so coming back
+ * from a case study lands on the print they opened.
+ */
+export const CANVAS_RESTORE_KEY = 'canvas-position';
+
 /** How quickly a flick slows down. Closer to 1 glides further. */
 export const CANVAS_MOMENTUM_DECAY = 0.92;
 
