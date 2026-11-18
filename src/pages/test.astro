@@ -4,6 +4,9 @@
 import Base from '../layouts/Base.astro';
 import fonts from '../data/test-fonts.json';
 import papers from '../data/test-papers.json';
+import { Image } from 'astro:assets';
+import lumeCover from '../assets/projects/lume/cover.webp';
+import playerCover from '../assets/projects/music-player/cover.webp';
 
 const groups = ['Serif', 'Sans', 'Mono', 'Handwriting'] as const;
 // Real pencil grades and inks, so colours can be checked against things that exist.
@@ -35,6 +38,20 @@ const texts = [
     <div class="sheet" data-sheet>
       <div class="folds" data-folds aria-hidden="true"></div>
       <div class="age" data-age aria-hidden="true"></div>
+      <!-- Paper extras. Each one is switched by a data attribute on the sheet, set from the tuner. -->
+      <div class="formation" aria-hidden="true"></div>
+      <div class="fibres" aria-hidden="true"></div>
+      <div class="place watermark" aria-hidden="true">EN</div>
+      <div class="place emboss emboss-mono" aria-hidden="true">EN</div>
+      <div class="place emboss emboss-left" aria-hidden="true">UI/UX</div>
+      <div class="place emboss emboss-right" aria-hidden="true">Branding</div>
+      <div class="rest" aria-hidden="true">
+        <div class="place mark" data-mark="0" style="--x: -14vw"></div>
+        <div class="place mark" data-mark="1" style="--x: 10vw"></div>
+        <div class="place print" data-print="0" data-no-pan style="--x: -14vw"><Image src={lumeCover} alt="" widths={[480, 960]} sizes="16rem" draggable="false" /></div>
+        <div class="place print" data-print="1" data-no-pan style="--x: 10vw"><Image src={playerCover} alt="" widths={[480, 960]} sizes="16rem" draggable="false" /></div>
+      </div>
+      <div class="deckle" aria-hidden="true"></div>
       <div class="centre" data-start>
         <h1 class="t t-name"><span class="fx" data-text="name"></span></h1>
         <p class="t t-role"><span class="fx" data-text="role"></span></p>
@@ -49,6 +66,42 @@ const texts = [
     the edges a touch, the blur lets them bleed, and a slow noise darkens spots where ink pools.
   -->
   <svg class="defs" aria-hidden="true" focusable="false">
+    <!-- Watermark: thinner paper where the wire mark sat, so it's paler with soft, fibrous edges. -->
+    <filter id="watermark" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="3" seed="3" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d" />
+      <feGaussianBlur in="d" stdDeviation="2.2" />
+    </filter>
+    <!--
+      Blind emboss, pressed in: a dark sliver along the top and left inside each letter, where the
+      light can't reach, and a pale sliver along the bottom and right. The letter itself has no ink.
+    -->
+    <filter id="press" x="-5%" y="-5%" width="110%" height="110%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="0.8" result="a" />
+      <feOffset in="a" dx="2" dy="2" result="down" />
+      <feComposite in="a" in2="down" operator="out" result="topEdge" />
+      <feFlood flood-color="#2b2a26" flood-opacity="0.32" />
+      <feComposite in2="topEdge" operator="in" result="shade" />
+      <feOffset in="a" dx="-2" dy="-2" result="up" />
+      <feComposite in="a" in2="up" operator="out" result="bottomEdge" />
+      <feFlood flood-color="#ffffff" flood-opacity="0.95" />
+      <feComposite in2="bottomEdge" operator="in" result="light" />
+      <feFlood flood-color="#2b2a26" flood-opacity="0.035" />
+      <feComposite in2="a" operator="in" result="floor" />
+      <feMerge>
+        <feMergeNode in="floor" />
+        <feMergeNode in="shade" />
+        <feMergeNode in="light" />
+      </feMerge>
+    </filter>
+    <!-- Deckle: the black past the edge, its inner edge waved gently by a slow noise and frayed by a fine one. -->
+    <filter id="deckle" x="-2%" y="-2%" width="104%" height="104%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="9" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="18" xChannelSelector="R" yChannelSelector="G" result="d" />
+      <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="2" result="fine" />
+      <feDisplacementMap in="d" in2="fine" scale="7" xChannelSelector="R" yChannelSelector="G" result="d2" />
+      <feGaussianBlur in="d2" stdDeviation="1.4" />
+    </filter>
     {
       texts.map(({ key }) => (
         <filter id={`ink-${key}`} x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
@@ -215,6 +268,43 @@ const texts = [
       </label>
     </details>
 
+    <details class="group" open>
+      <summary>Paper extras</summary>
+      <button type="button" class="ghost wide" data-extras-all>Turn them all on</button>
+      <label class="row">
+        <span>Cloudy fibres <output data-out="formation" /></span>
+        <input type="range" min="0" max="100" step="1" data-k="formation" />
+      </label>
+      <label class="row">
+        <span>Watermark</span>
+        <select data-k="watermark">
+          <option value="off">Off</option>
+          <option value="near">Beside the name, to judge it</option>
+          <option value="far">Off the opening screen, found by panning right</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>Blind emboss</span>
+        <select data-k="emboss">
+          <option value="off">Off</option>
+          <option value="mono">Initials above the name</option>
+          <option value="titles">Section titles</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>Loose fibres <output data-out="fibres" /></span>
+        <input type="range" min="0" max="100" step="1" data-k="fibres" />
+      </label>
+      <label class="row check">
+        <input type="checkbox" data-k="deckle" />
+        <span>Feathered edge (pan to the edge to see it)</span>
+      </label>
+      <label class="row check">
+        <input type="checkbox" data-k="rest" />
+        <span>Rest marks (drag the two prints below the name)</span>
+      </label>
+    </details>
+
     <details class="group">
       <summary>Ink on paper</summary>
       <label class="row">
@@ -339,6 +429,12 @@ const texts = [
     grain: number;
     folds: 'none' | 'halves' | 'thirds' | 'quarters' | 'eighths';
     age: 'none' | 'edges' | 'spots';
+    formation: number;
+    watermark: 'off' | 'near' | 'far';
+    emboss: 'off' | 'mono' | 'titles';
+    fibres: number;
+    deckle: boolean;
+    rest: boolean;
     rules: boolean;
     inkBlend: string;
     inkLift: number;
@@ -364,6 +460,12 @@ const texts = [
     grain: 100,
     folds: 'none',
     age: 'none',
+    formation: 0,
+    watermark: 'off',
+    emboss: 'off',
+    fibres: 0,
+    deckle: false,
+    rest: false,
     rules: false,
     inkBlend: 'multiply',
     inkLift: 0,
@@ -594,6 +696,12 @@ const texts = [
     $('[data-folds]').style.backgroundImage = layers.join(', ') || 'none';
     const age = $('[data-age]');
     age.dataset.age = state.age;
+    sheet.style.setProperty('--formation', String(state.formation / 100));
+    sheet.style.setProperty('--fibres', String(state.fibres / 100));
+    sheet.dataset.watermark = state.watermark;
+    sheet.dataset.emboss = state.emboss;
+    sheet.dataset.deckle = state.deckle ? 'on' : 'off';
+    sheet.dataset.rest = state.rest ? 'on' : 'off';
   };
 
   const sizeSheet = () => {
@@ -639,6 +747,8 @@ const texts = [
     weight: (v) => String(v),
     tracking: (v) => `${Number(v).toFixed(3)}em`,
     grain: (v) => `${v}%`,
+    formation: (v) => `${v}%`,
+    fibres: (v) => `${v}%`,
     ruleOpacity: (v) => `${v}%`,
     ruleWidth: (v) => `${v}px`,
     line: (v) => `${v}px`,
@@ -785,6 +895,42 @@ const texts = [
     if (e.key === 'h' || e.key === 'H') setHidden(!tuner.hidden);
   });
 
+  $('[data-extras-all]').addEventListener('click', () => {
+    Object.assign(state, { formation: 35, watermark: 'near', emboss: 'mono', fibres: 50, deckle: true, rest: true });
+    apply();
+  });
+
+  // The two prints for rest marks. Drag one and the spot it lay on stays paler and pressed.
+  // The mark appears once the print has really moved, so a click leaves nothing behind.
+  for (const print of $$('[data-print]')) {
+    const mark = $(`[data-mark="${print.dataset.print}"]`);
+    let start: { x: number; y: number; dx: number; dy: number } | null = null;
+    let dx = 0;
+    let dy = 0;
+    print.addEventListener('pointerdown', (e) => {
+      print.setPointerCapture(e.pointerId);
+      start = { x: e.clientX, y: e.clientY, dx, dy };
+      print.classList.add('is-lifted');
+    });
+    print.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const scale = canvas.state().scale;
+      dx = start.dx + (e.clientX - start.x) / scale;
+      dy = start.dy + (e.clientY - start.y) / scale;
+      print.style.translate = `${dx}px ${dy}px`;
+      if (Math.hypot(dx, dy) > 6 && !mark.classList.contains('is-shown')) {
+        mark.style.height = `${print.offsetHeight}px`;
+        mark.classList.add('is-shown');
+      }
+    });
+    const drop = () => {
+      start = null;
+      print.classList.remove('is-lifted');
+    };
+    print.addEventListener('pointerup', drop);
+    print.addEventListener('pointercancel', drop);
+  }
+
   sizeSheet();
   apply();
   const canvas = createCanvas(viewport, sheet, {
@@ -882,6 +1028,143 @@ const texts = [
     filter: grayscale(1) brightness(var(--lift-b, 0.54)) contrast(3);
     mix-blend-mode: soft-light;
     opacity: var(--ink-lift, 0.6);
+  }
+
+  /* Paper extras. Formation and fibres are tiles, sized so they never line up with the paper tile. */
+  .formation,
+  .fibres,
+  .rest,
+  .deckle {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .formation {
+    background: url('/textures/paper-formation.webp') 0 0 / 61rem 61rem;
+    mix-blend-mode: multiply;
+    opacity: var(--formation, 0);
+  }
+
+  /* Denser towards the edges, where the pulp is thinner and the strands show. */
+  .fibres {
+    background: url('/textures/paper-fibres.webp') 0 0 / 47rem 47rem;
+    opacity: var(--fibres, 0);
+    mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, rgb(0 0 0 / 0.35), #000 100%);
+  }
+
+  .place {
+    position: absolute;
+    left: calc(50% + var(--x, 0px));
+    top: calc(50% + var(--y, 0px));
+    translate: -50% -50%;
+    z-index: 1;
+    pointer-events: none;
+    display: none;
+  }
+
+  .watermark {
+    --x: -34vw;
+    --y: 26vh;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 12rem;
+    line-height: 1;
+    color: #fff;
+    opacity: 0.45;
+    filter: url('#watermark');
+  }
+
+  .sheet[data-watermark='far'] .watermark {
+    --x: min(78vw, 50% - 12rem);
+    --y: -6vh;
+  }
+
+  .sheet[data-watermark='near'] .watermark,
+  .sheet[data-watermark='far'] .watermark {
+    display: block;
+  }
+
+  .emboss {
+    font-family: var(--font-display);
+    font-style: italic;
+    line-height: 1;
+    color: #000;
+    filter: url('#press');
+  }
+
+  .emboss-mono {
+    --y: -33vh;
+    font-size: 7rem;
+  }
+
+  .emboss-left,
+  .emboss-right {
+    --y: -30vh;
+    font-size: 4.5rem;
+  }
+
+  .emboss-left {
+    --x: -34vw;
+  }
+
+  .emboss-right {
+    --x: 34vw;
+  }
+
+  .sheet[data-emboss='mono'] .emboss-mono,
+  .sheet[data-emboss='titles'] .emboss-left,
+  .sheet[data-emboss='titles'] .emboss-right {
+    display: block;
+  }
+
+  .rest {
+    z-index: 2;
+  }
+
+  .sheet[data-rest='on'] .print {
+    --y: 34vh;
+    display: block;
+    width: 16rem;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .print :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    user-select: none;
+  }
+
+  .print.is-lifted {
+    cursor: grabbing;
+    box-shadow: var(--shadow-lifted);
+  }
+
+  /* Where a print lay: kept from the light, so a touch paler, and pressed in a hair at its edges. */
+  .sheet[data-rest='on'] .mark.is-shown {
+    --y: 34vh;
+    display: block;
+    width: 16rem;
+    background: rgb(255 255 252 / 0.4);
+    box-shadow:
+      inset 1px 1px 2px rgb(43 42 38 / 0.12),
+      inset -1px -1px 1px rgb(255 255 255 / 0.7);
+  }
+
+  .deckle {
+    inset: -8rem;
+    z-index: 4;
+    border: 9rem solid var(--color-edge);
+    filter: url('#deckle');
+    display: none;
+  }
+
+  .sheet[data-deckle='on'] .deckle {
+    display: block;
   }
 
   .age[data-age='edges'] {
