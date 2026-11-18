@@ -4,10 +4,6 @@ import ContactLine from './ContactLine.astro';
 import RoleText from '../shared/RoleText.astro';
 ---
 
-<div class="bar">
-  <a class="button" href={site.resume} download>Résumé<span class="visually-hidden"> (PDF)</span></a>
-</div>
-
 <header class="intro">
   <h1 class="name">{site.name}</h1>
   <p class="role"><RoleText /></p>
@@ -18,28 +14,6 @@ import RoleText from '../shared/RoleText.astro';
 
 <style>
   @layer components {
-    .bar {
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .button {
-      display: grid;
-      place-items: center;
-      min-height: var(--target-min);
-      padding-inline: 1.5rem;
-      border-radius: var(--radius-button);
-      background: var(--color-text);
-      color: var(--color-page);
-      font: 600 1rem / 1 var(--font-ui);
-      text-decoration: none;
-    }
-
-    .button:focus-visible {
-      outline-color: var(--color-text);
-      outline-offset: 0.25rem;
-    }
-
     .intro {
       max-width: var(--intro-width);
       padding-block: var(--space-section) 0;

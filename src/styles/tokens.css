@@ -106,7 +106,7 @@
     --space-gutter: 2rem;
     --measure: 62ch;
     --target-min: 2.75rem;
-    --radius-button: 0.75rem;
+    --radius-patch: 0.75rem;
     --radius-card: 0.75rem;
     --color-placeholder: color-mix(in srgb, var(--color-text) 8%, var(--color-page));
 
@@ -168,6 +168,9 @@
     --canvas-key-step: 6rem;
     --canvas-key-step-large: 18rem;
 
-    --tab-height: 3.5rem;
+    /* The view switcher, fixed in the bottom corner. Its height is the minimum touch target. */
+    --switcher-height: var(--target-min);
+    --switcher-inset: 1rem;
+    --switcher-padding: 1rem;
   }
 }

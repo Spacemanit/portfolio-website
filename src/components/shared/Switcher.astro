@@ -1,5 +1,7 @@
 ---
 // A real link, so it works without JavaScript. It names the view it switches to.
+// It's a plain DM Sans link on a patch of paper colour, so it stays readable when it floats over
+// an image or the black past the canvas edge, without turning into a filled button.
 interface Props {
   to: 'simple' | 'interactive';
 }
@@ -22,27 +24,20 @@ const label = to === 'simple' ? 'Simple view' : 'Interactive view';
   @layer components {
     .switcher {
       position: fixed;
-      left: 50%;
-      bottom: max(1rem, env(safe-area-inset-bottom));
+      inset-inline-end: max(var(--switcher-inset), env(safe-area-inset-right));
+      inset-block-end: max(var(--switcher-inset), env(safe-area-inset-bottom));
       z-index: 50;
       display: grid;
       place-items: center;
-      min-height: var(--target-min);
-      padding-inline: 1.5rem;
-      transform: translateX(-50%);
-      border-radius: var(--radius-button);
-      background: var(--color-text);
-      color: var(--color-page);
-      font: 600 1rem / 1 var(--font-ui);
-      text-decoration: none;
+      min-height: var(--switcher-height);
+      padding-inline: var(--switcher-padding);
+      border-radius: var(--radius-patch);
+      background: var(--color-page);
+      color: var(--color-link);
+      font: var(--step-small) / 1 var(--font-ui);
       white-space: nowrap;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
-    }
-
-    .switcher:focus-visible {
-      outline-color: var(--color-text);
-      outline-offset: 0.25rem;
     }
   }
 </style>
