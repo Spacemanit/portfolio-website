@@ -19,6 +19,8 @@ const bySlug = new Map(projects.map((p) => [p.id, p]));
 const headingId = `area-${area.id}`;
 const round = (n: number) => Math.round(n * 100) / 100;
 
+// The heading sits over the middle of the widest row, not on the edge facing the name.
+let widest = 0;
 const prints = area.rows.flatMap((row, r) => {
   const items = row.map((place) => {
     const project = bySlug.get(place.slug);
@@ -30,6 +32,7 @@ const prints = area.rows.flatMap((row, r) => {
     return { project, print, image, rotate: place.rotate ?? 0, width: round(PRINT_HEIGHT * ratio) };
   });
   const total = items.reduce((sum, it) => sum + it.width, 0) + PRINT_GAP * (items.length - 1);
+  widest = Math.max(widest, total);
   const y = area.top + HEADING_TO_ROW + r * ROW_PITCH;
   let x = area.side === 'left' ? area.edge - total : area.edge;
   return items.map((it) => {
@@ -38,10 +41,11 @@ const prints = area.rows.flatMap((row, r) => {
     return placed;
   });
 });
+const middle = round(area.side === 'left' ? area.edge - widest / 2 : area.edge + widest / 2);
 ---
 
 <section class="area" aria-labelledby={headingId}>
-  <header class:list={['head', `head--${area.side}`]} style={`--x: ${area.edge}; --y: ${area.top}`}>
+  <header class="head" style={`--x: ${middle}; --y: ${area.top}`}>
     <h2 id={headingId} class="heading">{words.heading}</h2>
     <p class="line">{words.line}</p>
   </header>
@@ -56,12 +60,8 @@ const prints = area.rows.flatMap((row, r) => {
       top: calc(var(--y) * 1rem);
       z-index: 2;
       white-space: nowrap;
-    }
-
-    /* The left section lines up on its right edge, facing the name, and so does its heading. */
-    .head--left {
-      transform: translateX(-100%);
-      text-align: end;
+      transform: translateX(-50%);
+      text-align: center;
     }
 
     .heading {
