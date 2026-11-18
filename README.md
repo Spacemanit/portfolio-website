@@ -1,11 +1,11 @@
 # Eklavya Nathani, portfolio
 
-The portfolio of Eklavya Nathani, a UI/UX designer. The whole site is a sheet of notebook paper with a very slight yellow tint, and it has two views:
+The portfolio of Eklavya Nathani, a UI/UX designer. The whole site is printed on flecked recycled paper with a very slight yellow tint, and it has two views:
 
-- **Interactive view** opens first on desktop. It is one bounded sheet torn from a spiral notebook, with the works, notes, hackathon tickets and a vinyl player laid out on it. Pan and zoom live in `src/scripts/canvas.ts` and are wired up on the test page so far. Dragging, sound and the name animation come next.
+- **Interactive view** opens first on desktop and tablets. It is one bounded sheet torn from a spiral notebook, with the works, an about and contact area, the résumé and a vinyl player laid out on it. The sheet shows at 85% of its size and visitors pan it. Only touch screens can pinch it larger, up to 150%. Panning lives in `src/scripts/canvas.ts` and is wired up on the test page so far. Dragging, sound and the opening pen animation come next.
 - **Simple view** opens first on phones. It is a plain list: name, about, contact, then every project as a card. Projects with a case study open their own page.
 
-A torn paper tab at the bottom of the screen switches between the views. `?view=simple` in the URL opens simple view directly, and the last choice is remembered.
+A small switcher at the bottom of the screen moves between the views. `?view=simple` in the URL opens simple view directly, and the last choice is remembered.
 
 Settled decisions, the stack and the working rules are in `CLAUDE.md`. Planning notes (the idea board, the content guide and the design rules) are kept locally and aren't part of this repo.
 
@@ -39,7 +39,8 @@ Every change to `prod` runs `.github/workflows/deploy.yml`, which builds the sit
 ├── public/
 │   ├── Eklavya-Nathani-Resume.pdf The résumé download
 │   ├── favicon.svg
-│   └── textures/paper.webp        Tileable paper texture
+│   └── textures/                  Paper textures: recycled board (the live one), fine, mottled,
+│                                  cold-press, and brown spots for the test page
 └── src/
     ├── assets/projects/           Project images, optimised at build time
     ├── components/
@@ -48,23 +49,25 @@ Every change to `prod` runs `.github/workflows/deploy.yml`, which builds the sit
     │   ├── InteractiveView.astro  The paper sheet and everything on it
     │   ├── ProjectCard.astro      One card in simple view
     │   ├── SimpleView.astro       The plain list view
-    │   └── Switcher.astro         The torn tab that switches views
+    │   └── Switcher.astro         The switcher between the two views
+    ├── config/canvas.ts           Canvas behaviour: the 85% scale, the touch zoom limit, pan steps
     ├── content.config.ts          The projects collection and its fields
     ├── content/projects/          One file per project
     ├── data/
     │   ├── site.ts                Name, email, awards, links, credits
-    │   └── test-fonts.json        Fonts for the test page, with their real weights and italics
-    ├── scripts/canvas.ts          Pan and zoom for the sheet
+    │   ├── test-fonts.json        Fonts for the test page, with their real weights and italics
+    │   └── test-papers.json       Paper colours and textures for the test page
+    ├── scripts/canvas.ts          Panning for the sheet, plus pinch zoom on touch screens
     ├── layouts/
     │   ├── Base.astro             The HTML shell, and the script that picks the view
     │   └── CaseStudy.astro        The shared case study layout
     ├── pages/
     │   ├── index.astro            Home: both views and the tab
-    │   ├── test.astro             Canvas test page for tuning fonts, paper and lines
+    │   ├── test.astro             Canvas test page for tuning fonts, paper and ink. It ships with the site
     │   └── work/[slug].astro      One page per case study
     └── styles/
-        ├── base.css               Fonts, paper, ruled lines, focus, reduced motion
-        └── tokens.css             Colours, fonts and the ruled grid
+        ├── base.css               Fonts, paper, focus, reduced motion
+        └── tokens.css             Colours, fonts, type sizes and spacing
 ```
 
 Planning notes, research, screenshots, scratch mockups and the source résumé stay on the local machine. `.gitignore` keeps them out of the repo.
@@ -125,5 +128,5 @@ grep -rnE "\[[a-zA-Z][^]]*\]|lorem" src/content src/data src/components
 
 ## Credits
 
-- Paper texture: [Paper001](https://ambientcg.com/view?id=Paper001) from ambientCG, CC0.
-- Fonts: not chosen yet. The current stand-ins, Shantell Sans and Atkinson Hyperlegible Next, are under the SIL Open Font License.
+- Paper textures: [Paper002](https://ambientcg.com/view?id=Paper002) (recycled board, used on the site), [Paper001](https://ambientcg.com/view?id=Paper001) and [Paper006](https://ambientcg.com/view?id=Paper006) from ambientCG, CC0.
+- Fonts: EB Garamond and DM Sans under the SIL Open Font License, and Homemade Apple under the Apache License 2.0. All are self-hosted through Fontsource.

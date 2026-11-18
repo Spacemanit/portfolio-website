@@ -48,13 +48,13 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - `/test` is a tuning page. It stays, and it ships with the site, because Eklavya may change values later.
 
 ### Look and feel
-- Paper everywhere, including case study pages. The paper is a very slight yellow (`#fefbef`) with the recycled board texture (flecked, ambientCG Paper002), picked on `/test`. No ruled lines and no red margin line. Eklavya likes the pale blue of the old rules and may use it for body sections that have headings.
+- Paper everywhere, including case study pages. The paper is a very slight yellow (`#fefbef`) with the recycled board texture (flecked, ambientCG Paper002), picked on `/test`. No ruled lines and no red margin line. Section headings are a deep blue (`#26418f`).
 - Paper is pre-rendered tileable images (fibres, tint). The ruled lines are drawn in code.
 - The graphite effect is scrapped, because it didn't look like graphite. Pencil is gone from the site: no pencil doodles, pencil circle or pencil strokes. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
-- Ink is used for the name, the role line and handwritten annotations on case studies.
+- Ink is used for the name, the role line, the short intro (kept light) and handwritten annotations on case studies. Don't overuse it: no ink on paragraphs, the about text or case study copy.
 - Picked-up elements grow and get a slight shadow. Any other border, glow or lighting use is open, so ask.
 - The earlier dark and light mode, no-shadow and less-pixelated-type direction is dropped.
-- Fonts, picked on `/test` on 2026-11-18: EB Garamond italic for the name, Homemade Apple for the role line, EB Garamond for the short intro, and DM Sans for buttons and labels. The name and role line are soft grey (`#5c5c5c`), the intro near-black. Open: the face for section headings, and whether paragraphs and case study copy use EB Garamond or DM Sans.
+- Fonts, picked on `/test` on 2026-11-18: EB Garamond italic for the name, Homemade Apple for the role line, EB Garamond for everything a visitor reads (the intro, paragraphs, case study copy), and DM Sans for buttons and labels. The name and role line are soft grey (`#5c5c5c`), reading text near-black, and section headings deep blue (`#26418f`). The face for section headings is open.
 - Buttons, links and labels are always in DM Sans, never the handwriting face, so they stay readable.
 - Work cards are not cream. Their colours are open.
 - The paper tile is ambientCG Paper001 (CC0), tinted. Eklavya may replace it by hand.
@@ -97,7 +97,7 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Every canvas object is reachable with Tab and opens with Enter. Arrow keys pan, and Home goes back to the middle. Tabbing to an object pans the canvas to it.
 - Every drag has a click and keyboard alternative.
 - Reduced motion turns off drift, the music symbols and de-pixelation, and shows the pen writing and the ink blot already finished.
-- Plain readable text is the default for anything a visitor must read.
+- Plain readable text is the default for anything a visitor must read. Ink stays light or off on it.
 - The target is WCAG 2.2 AA. Pages work at 200% browser zoom, simple view and case studies reflow at 400%, and Windows high contrast mode turns ink back into plain text.
 
 ### Stack
