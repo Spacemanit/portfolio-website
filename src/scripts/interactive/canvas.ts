@@ -227,6 +227,9 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     }
 
     if (pointers.size === 1) {
+      // A finger on a card that hasn't moved past the slop may still be a tap or a hold, so the
+      // sheet stays put. Once it does pan, the first step catches the sheet up to the finger.
+      if (!prev.captured) return;
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
