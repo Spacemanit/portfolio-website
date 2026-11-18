@@ -1,0 +1,1203 @@
+---
+// Test page: the real panning canvas with the paper and the name in the middle,
+// and a tuner to set every type and paper value, then copy the exact variables.
+import Base from '../layouts/Base.astro';
+import fonts from '../data/test-fonts.json';
+import papers from '../data/test-papers.json';
+
+const groups = ['Serif', 'Sans', 'Mono', 'Handwriting'] as const;
+// Real pencil grades and inks, so colours can be checked against things that exist.
+const swatches = [
+  ['Pencil HB', '#5c5c5c'],
+  ['Pencil 2B', '#464646'],
+  ['Pencil 6B', '#2e2e2e'],
+  ['Blue-black ink', '#1e2a47'],
+  ['Black ink', '#1b1b1d'],
+  ['Blue ballpoint', '#1f3a8a'],
+  ['Fountain pen blue', '#26418f'],
+  ['Brown ink', '#4a3423'],
+];
+
+const texts = [
+  { key: 'name', label: 'Name' },
+  { key: 'role', label: 'Role line' },
+  { key: 'short', label: 'Short text' },
+] as const;
+---
+
+<Base title="Canvas test" noindex>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  </Fragment>
+
+  <main id="main" class="viewport" data-viewport>
+    <div class="sheet" data-sheet>
+      <div class="folds" data-folds aria-hidden="true"></div>
+      <div class="age" data-age aria-hidden="true"></div>
+      <div class="centre" data-start>
+        <h1 class="t t-name"><span class="fx" data-text="name"></span></h1>
+        <p class="t t-role"><span class="fx" data-text="role"></span></p>
+        <p class="t t-short" data-select><span class="fx" data-text="short"></span></p>
+      </div>
+      <div class="lift" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <!--
+    Ink filters, one per text so each can have its own strength. The displacement roughs up
+    the edges a touch, the blur lets them bleed, and a slow noise darkens spots where ink pools.
+  -->
+  <svg class="defs" aria-hidden="true" focusable="false">
+    {
+      texts.map(({ key }) => (
+        <filter id={`ink-${key}`} x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="4" result="grain" data-ink-grain={key} />
+          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.5" xChannelSelector="R" yChannelSelector="G" result="rough" data-ink-rough={key} />
+          <feGaussianBlur in="rough" stdDeviation="0.3" result="bleed" data-ink-bleed={key} />
+          <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="pool" />
+          <feColorMatrix in="pool" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 -0.1" result="poolAlpha" data-ink-pool={key} />
+          <feComposite in="poolAlpha" in2="bleed" operator="in" result="pooled" />
+          <feMerge>
+            <feMergeNode in="bleed" />
+            <feMergeNode in="pooled" />
+          </feMerge>
+        </filter>
+      ))
+    }
+  </svg>
+
+  <aside class="tuner" data-tuner aria-label="Test controls">
+    <div class="tuner-head">
+      <p class="zoom">Zoom <output data-zoom>100%</output></p>
+      <button type="button" class="ghost" data-hide>Hide controls</button>
+    </div>
+
+    {
+      texts.map(({ key, label }, i) => (
+        <details class="group" open={i === 0}>
+          <summary>{label}</summary>
+
+          <label class="row">
+            <span>Text</span>
+            <input type="text" data-k={`${key}.text`} />
+          </label>
+
+          <div class="row">
+            <span id={`${key}-font-label`}>Font</span>
+            <div class="font-pick">
+              <button type="button" class="step" data-step={key} data-dir="-1" aria-label={`Previous font for ${label.toLowerCase()}`}>‹</button>
+              <select data-k={`${key}.font`} aria-labelledby={`${key}-font-label`}>
+                {groups.map((g) => (
+                  <optgroup label={g}>
+                    {fonts.filter((f) => f.group === g).map((f) => <option value={f.family}>{f.family}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+              <button type="button" class="step" data-step={key} data-dir="1" aria-label={`Next font for ${label.toLowerCase()}`}>›</button>
+            </div>
+          </div>
+
+          <label class="row">
+            <span>Weight <output data-out={`${key}.weight`} /></span>
+            <input type="range" data-k={`${key}.weight`} data-weight={key} />
+          </label>
+
+          <label class="row check">
+            <input type="checkbox" data-k={`${key}.italic`} data-italic={key} />
+            <span>Italic <small data-italic-note={key} /></span>
+          </label>
+
+          <div class="row">
+            <span>Size</span>
+            <div class="pair">
+              <input type="range" min="10" max="200" step="1" data-k={`${key}.size`} aria-label={`${label} size`} />
+              <input type="number" min="6" max="400" step="1" data-k={`${key}.size`} aria-label={`${label} size in px`} />
+            </div>
+          </div>
+
+          <div class="row">
+            <span>Line height</span>
+            <div class="pair">
+              <input type="range" min="10" max="260" step="1" data-k={`${key}.leading`} aria-label={`${label} line height`} />
+              <input type="number" min="6" max="400" step="1" data-k={`${key}.leading`} aria-label={`${label} line height in px`} />
+            </div>
+          </div>
+
+          <label class="row">
+            <span>Letter spacing <output data-out={`${key}.tracking`} /></span>
+            <input type="range" min="-0.1" max="0.3" step="0.005" data-k={`${key}.tracking`} />
+          </label>
+
+          <div class="row">
+            <span>Colour</span>
+            <div class="pair">
+              <input type="color" data-k={`${key}.color`} aria-label={`${label} colour`} />
+              <input type="text" data-k={`${key}.color`} aria-label={`${label} colour hex`} spellcheck="false" />
+            </div>
+            <div class="swatches">
+              {swatches.map(([name, hex]) => (
+                <button type="button" class="swatch" style={`--c:${hex}`} data-swatch={key} data-hex={hex} title={`${name}, ${hex}`} aria-label={`${name} (${hex})`} />
+              ))}
+            </div>
+          </div>
+
+          <label class="row">
+            <span>Effect</span>
+            <select data-k={`${key}.effect`}>
+              <option value="none">None, flat colour</option>
+              <option value="graphite">Graphite</option>
+              <option value="ink">Ink</option>
+            </select>
+          </label>
+
+          <label class="row">
+            <span>Effect strength <output data-out={`${key}.fxStrength`} /></span>
+            <input type="range" min="0" max="100" step="1" data-k={`${key}.fxStrength`} data-fx-control={key} />
+          </label>
+
+          <label class="row">
+            <span>Texture size <output data-out={`${key}.fxSize`} /></span>
+            <input type="range" min="1" max="10" step="1" data-k={`${key}.fxSize`} data-fx-control={key} />
+          </label>
+        </details>
+      ))
+    }
+
+    <details class="group">
+      <summary>Paper</summary>
+      <div class="row">
+        <span>Colour</span>
+        <div class="pair">
+          <input type="color" data-k="paper" aria-label="Paper colour" />
+          <input type="text" data-k="paper" aria-label="Paper colour hex" spellcheck="false" />
+        </div>
+      </div>
+      <label class="row">
+        <span>Yellow, from white</span>
+        <input type="range" min="0" max="100" step="1" data-yellow />
+      </label>
+      <div class="row">
+        <span>Colour presets</span>
+        <div class="swatches">
+          {papers.colours.map(({ label, hex }) => (
+            <button type="button" class="swatch" style={`--c:${hex}`} data-paper-preset={hex} title={`${label}, ${hex}`} aria-label={`${label} (${hex})`} />
+          ))}
+        </div>
+      </div>
+      <label class="row">
+        <span>Texture</span>
+        <select data-k="texture">
+          {papers.textures.map(({ id, label }) => <option value={id}>{label}</option>)}
+        </select>
+      </label>
+      <label class="row">
+        <span>Texture strength <output data-out="grain" /></span>
+        <input type="range" min="0" max="100" step="1" data-k="grain" />
+      </label>
+      <label class="row">
+        <span>Fold lines</span>
+        <select data-k="folds">
+          <option value="none">None</option>
+          <option value="halves">Folded in half</option>
+          <option value="thirds">Folded in thirds, like a letter</option>
+          <option value="quarters">Folded in quarters</option>
+          <option value="eighths">Folded in eighths, like a map</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>Age</span>
+        <select data-k="age">
+          <option value="none">New</option>
+          <option value="edges">Yellowed edges</option>
+          <option value="spots">Yellowed edges and brown spots</option>
+        </select>
+      </label>
+    </details>
+
+    <details class="group">
+      <summary>Ink on paper</summary>
+      <label class="row">
+        <span>Text blend mode</span>
+        <select data-k="inkBlend">
+          <option value="normal">Normal, sits on top</option>
+          <option value="multiply">Multiply</option>
+          <option value="darken">Darken</option>
+          <option value="color-burn">Colour burn</option>
+          <option value="linear-burn">Linear burn</option>
+          <option value="luminosity">Luminosity</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>Paper texture through the ink <output data-out="inkLift" /></span>
+        <input type="range" min="0" max="100" step="1" data-k="inkLift" />
+      </label>
+      <label class="row check">
+        <input type="checkbox" data-k="inkUnder" />
+        <span>Folds, yellowing and spots go over the text</span>
+      </label>
+    </details>
+
+    <details class="group">
+      <summary>Ruled lines</summary>
+      <label class="row check">
+        <input type="checkbox" data-k="rules" />
+        <span>Show ruled lines</span>
+      </label>
+      <div class="row">
+        <span>Colour</span>
+        <div class="pair">
+          <input type="color" data-k="ruleColor" aria-label="Line colour" />
+          <input type="text" data-k="ruleColor" aria-label="Line colour hex" spellcheck="false" />
+        </div>
+      </div>
+      <label class="row">
+        <span>Strength <output data-out="ruleOpacity" /></span>
+        <input type="range" min="0" max="40" step="1" data-k="ruleOpacity" />
+      </label>
+      <label class="row">
+        <span>Thickness <output data-out="ruleWidth" /></span>
+        <input type="range" min="0.5" max="3" step="0.5" data-k="ruleWidth" />
+      </label>
+      <label class="row">
+        <span>Spacing <output data-out="line" /></span>
+        <input type="range" min="16" max="64" step="1" data-k="line" />
+      </label>
+      <label class="row check">
+        <input type="checkbox" data-k="snap" />
+        <span>Snap line heights to the lines</span>
+      </label>
+    </details>
+
+    <details class="group">
+      <summary>Layout</summary>
+      <label class="row">
+        <span>Text alignment</span>
+        <select data-k="align">
+          <option value="center">Centre</option>
+          <option value="left">Left</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>Text block width <output data-out="width" /></span>
+        <input type="range" min="280" max="1200" step="10" data-k="width" />
+      </label>
+      <label class="row">
+        <span>Gap above short text <output data-out="gap" /></span>
+        <input type="range" min="0" max="128" step="1" data-k="gap" />
+      </label>
+      <label class="row">
+        <span>Sheet size <output data-out="sheet" /></span>
+        <input type="range" min="1.2" max="3" step="0.1" data-k="sheet" />
+      </label>
+      <button type="button" class="ghost wide" data-recentre>Back to the middle</button>
+    </details>
+
+    <details class="group" open>
+      <summary>Variables</summary>
+      <textarea readonly rows="14" data-export aria-label="CSS variables for the current settings"></textarea>
+      <div class="actions">
+        <button type="button" data-copy>Copy variables</button>
+        <button type="button" data-copy-link>Copy link</button>
+        <button type="button" class="ghost" data-reset>Reset</button>
+      </div>
+      <p class="status" role="status" aria-live="polite" data-status></p>
+    </details>
+
+    <p class="hint">Drag or scroll to pan. Arrow keys pan, 0 goes back to the middle, H hides these controls. The canvas doesn't zoom.</p>
+  </aside>
+
+  <button type="button" class="show" data-show hidden>Show controls</button>
+</Base>
+
+<script>
+  import { createCanvas } from '../scripts/canvas';
+  import fontList from '../data/test-fonts.json';
+  import paperList from '../data/test-papers.json';
+
+  type Font = (typeof fontList)[number];
+  type TextKey = 'name' | 'role' | 'short';
+  interface TextStyle {
+    text: string;
+    font: string;
+    weight: number;
+    italic: boolean;
+    size: number;
+    leading: number;
+    tracking: number;
+    color: string;
+    effect: 'none' | 'graphite' | 'ink';
+    fxStrength: number;
+    fxSize: number;
+  }
+  interface State {
+    name: TextStyle;
+    role: TextStyle;
+    short: TextStyle;
+    paper: string;
+    texture: string;
+    grain: number;
+    folds: 'none' | 'halves' | 'thirds' | 'quarters' | 'eighths';
+    age: 'none' | 'edges' | 'spots';
+    rules: boolean;
+    inkBlend: string;
+    inkLift: number;
+    inkUnder: boolean;
+    ruleColor: string;
+    ruleOpacity: number;
+    ruleWidth: number;
+    line: number;
+    snap: boolean;
+    align: 'center' | 'left';
+    width: number;
+    gap: number;
+    sheet: number;
+  }
+
+  const TEXT_KEYS: TextKey[] = ['name', 'role', 'short'];
+  const DEFAULTS: State = {
+    name: { text: 'Eklavya Nathani', font: 'EB Garamond', weight: 400, italic: true, size: 112, leading: 93, tracking: -0.01, color: '#5c5c5c', effect: 'ink', fxStrength: 100, fxSize: 4 },
+    role: { text: 'UI/UX Designer', font: 'Homemade Apple', weight: 400, italic: false, size: 38, leading: 96, tracking: 0, color: '#5c5c5c', effect: 'ink', fxStrength: 100, fxSize: 10 },
+    short: { text: 'A short line about what I design goes here. You can select this text.', font: 'EB Garamond', weight: 400, italic: false, size: 24, leading: 31, tracking: 0, color: '#2e2e2e', effect: 'ink', fxStrength: 31, fxSize: 6 },
+    paper: '#fefbef',
+    texture: 'recycled',
+    grain: 100,
+    folds: 'none',
+    age: 'none',
+    rules: false,
+    inkBlend: 'multiply',
+    inkLift: 0,
+    inkUnder: true,
+    ruleColor: '#99c1f1',
+    ruleOpacity: 40,
+    ruleWidth: 1,
+    line: 32,
+    snap: false,
+    align: 'center',
+    width: 610,
+    gap: 20,
+    sheet: 2,
+  };
+  const STORE = 'test-tuner';
+
+  const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
+  const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
+  const fontByName = new Map(fontList.map((f) => [f.family, f]));
+  const fontOf = (name: string): Font => fontByName.get(name) ?? fontList[0];
+
+  // Load state: link in the URL first, then the last session, then defaults.
+  const load = (): State => {
+    const merge = (raw: Partial<State>) => {
+      const s = { ...clone(DEFAULTS), ...raw } as State;
+      for (const k of TEXT_KEYS) s[k] = { ...DEFAULTS[k], ...(raw[k] ?? {}) };
+      return s;
+    };
+    try {
+      if (location.hash.length > 1) return merge(JSON.parse(decodeURIComponent(location.hash.slice(1))));
+      const saved = localStorage.getItem(STORE);
+      if (saved) return merge(JSON.parse(saved));
+    } catch {
+      // A broken link or old saved value falls back to the defaults.
+    }
+    return clone(DEFAULTS);
+  };
+  let state = load();
+
+  // Only fetch a font from Google when someone picks it. Loading all 71 up front would be slow.
+  const loaded = new Set<string>();
+  const familySpec = (f: Font) => {
+    const fam = f.family.replace(/ /g, '+');
+    const range = (list: number[]) => (f.variable ? `${Math.min(...list)}..${Math.max(...list)}` : '');
+    if (f.variable) {
+      const up = `${f.min}..${f.max}`;
+      return f.italics.length ? `${fam}:ital,wght@0,${up};1,${range(f.italics)}` : `${fam}:wght@${up}`;
+    }
+    if (!f.italics.length) return `${fam}:wght@${f.weights.join(';')}`;
+    const tuples = [...f.weights.map((w) => `0,${w}`), ...f.italics.map((w) => `1,${w}`)];
+    return `${fam}:ital,wght@${tuples.join(';')}`;
+  };
+  const cssUrl = (families: Font[]) =>
+    `https://fonts.googleapis.com/css2?${families.map((f) => `family=${familySpec(f)}`).join('&')}&display=swap`;
+  const ensureFont = (f: Font) => {
+    if (loaded.has(f.family)) return;
+    loaded.add(f.family);
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = cssUrl([f]);
+    document.head.append(link);
+  };
+
+  // Weights a font really has, for upright or italic.
+  const weightsFor = (f: Font, italic: boolean) => {
+    const useItalic = (italic && f.italics.length > 0) || !f.weights.length;
+    const list = useItalic ? f.italics : f.weights;
+    if (f.variable) {
+      return useItalic
+        ? { min: Math.min(...list), max: Math.max(...list), step: 1, list }
+        : { min: f.min, max: f.max, step: 1, list };
+    }
+    return { min: Math.min(...list), max: Math.max(...list), step: 100, list };
+  };
+  const snapWeight = (f: Font, italic: boolean, w: number) => {
+    const r = weightsFor(f, italic);
+    if (f.variable) return Math.min(r.max, Math.max(r.min, Math.round(w)));
+    return r.list.reduce((best, v) => (Math.abs(v - w) < Math.abs(best - w) ? v : best), r.list[0]);
+  };
+
+  // Keep each text style valid for its font: real weights, italic only where it exists.
+  const normalise = () => {
+    for (const k of TEXT_KEYS) {
+      const t = state[k];
+      const f = fontOf(t.font);
+      t.font = f.family;
+      if (!f.italics.length) t.italic = false;
+      if (!f.weights.length) t.italic = true;
+      t.weight = snapWeight(f, t.italic, t.weight);
+    }
+  };
+
+  const hexToRgb = (hex: string) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+    const n = parseInt(m ? m[1] : '000000', 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const toHex = (c: number[]) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  const validHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v.trim());
+
+  const leadingOf = (t: TextStyle) => (state.snap ? Math.max(state.line, Math.round(t.leading / state.line) * state.line) : t.leading);
+  const FALLBACKS: Record<string, string> = { Serif: 'serif', Sans: 'sans-serif', Mono: 'monospace', Handwriting: 'cursive' };
+  const fallback = (f: Font) => FALLBACKS[f.group] ?? 'serif';
+
+  // The variables, in the order they are exported.
+  const variables = () => {
+    const [r, g, b] = hexToRgb(state.ruleColor);
+    const vars: [string, string][] = [
+      ['--paper', state.paper],
+      ['--paper-texture', state.texture],
+      ['--grain', String(state.grain / 100)],
+      ['--paper-folds', state.folds],
+      ['--paper-age', state.age],
+      ['--rules', state.rules ? 'on' : 'off'],
+      ['--ink-blend', state.inkBlend],
+      ['--ink-lift', String(state.inkLift / 100)],
+      ['--ink-under', state.inkUnder ? 'on' : 'off'],
+      ['--rule', `rgb(${r} ${g} ${b} / ${state.ruleOpacity / 100})`],
+      ['--rule-width', `${state.ruleWidth}px`],
+      ['--line', `${state.line}px`],
+      ['--text-align', state.align],
+      ['--text-width', `${state.width}px`],
+      ['--short-gap', `${state.gap}px`],
+    ];
+    for (const k of TEXT_KEYS) {
+      const t = state[k];
+      const f = fontOf(t.font);
+      vars.push(
+        [`--${k}-font`, `'${f.family}', ${fallback(f)}`],
+        [`--${k}-weight`, String(t.weight)],
+        [`--${k}-style`, t.italic ? 'italic' : 'normal'],
+        [`--${k}-size`, `${t.size}px`],
+        [`--${k}-leading`, `${leadingOf(t)}px`],
+        [`--${k}-tracking`, `${t.tracking}em`],
+        [`--${k}-color`, t.color],
+        [`--${k}-effect`, t.effect],
+        [`--${k}-effect-strength`, String(t.fxStrength / 100)],
+        [`--${k}-effect-size`, String(t.fxSize)],
+      );
+    }
+    return vars;
+  };
+
+  // Graphite: the letters are filled with the pencil colour, then three layers go on top.
+  // Flecks of paper where the graphite skipped, softer patches where the pressure eased off,
+  // and a faint sheen, because graphite catches the light a little.
+  const noise = (freq: number, octaves: number, alpha: [number, number], rgb: number[], size: number) => {
+    const [r, g, b] = rgb.map((v) => (v / 255).toFixed(3));
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='${octaves}' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} ${alpha[0]} 0 0 0 ${alpha[1]}'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>`;
+    return `url("data:image/svg+xml,${svg.replace(/"/g, "'").replace(/</g, '%3C').replace(/>/g, '%3E').replace(/#/g, '%23')}")`;
+  };
+
+  const applyEffect = (k: TextKey) => {
+    const t = state[k];
+    const el = $(`[data-text="${k}"]`);
+    const s = t.fxStrength / 100;
+    el.dataset.effect = t.effect;
+    el.style.setProperty('--fx-color', t.color);
+    if (t.effect === 'graphite') {
+      const paper = hexToRgb(state.paper);
+      // Bigger texture size means coarser grain, so a lower noise frequency.
+      const freq = (1.6 / t.fxSize).toFixed(3);
+      const flecks = noise(Number(freq), 2, [8 * s, -4.2 * s], paper, 200);
+      const pressure = noise(0.012, 2, [1.6 * s, -0.75 * s], paper, 600);
+      el.style.setProperty('--fx-flecks', flecks);
+      el.style.setProperty('--fx-pressure', pressure);
+      el.style.setProperty('--fx-sheen', String(0.22 * s));
+    }
+    if (t.effect === 'ink') {
+      document.querySelector(`[data-ink-grain="${k}"]`)?.setAttribute('baseFrequency', (2.4 / t.fxSize).toFixed(3));
+      document.querySelector(`[data-ink-rough="${k}"]`)?.setAttribute('scale', (4 * s).toFixed(2));
+      document.querySelector(`[data-ink-bleed="${k}"]`)?.setAttribute('stdDeviation', (0.6 * s).toFixed(2));
+      document.querySelector(`[data-ink-pool="${k}"]`)?.setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${(1.1 * s).toFixed(2)} ${(-0.25 * s).toFixed(2)}`);
+    }
+    for (const c of $$<HTMLInputElement>(`[data-fx-control="${k}"]`)) c.disabled = t.effect === 'none';
+  };
+
+  const viewport = $('[data-viewport]');
+  const sheet = $('[data-sheet]');
+  const exportBox = $<HTMLTextAreaElement>('[data-export]');
+
+  // Paper texture, folds and age. A texture file is only requested once it's picked,
+  // because the browser fetches a background image when it's first used.
+  const textureOf = (id: string) => paperList.textures.find((t) => t.id === id) ?? paperList.textures[0];
+  const FOLDS: Record<State['folds'], { x: number[]; y: number[] }> = {
+    none: { x: [], y: [] },
+    halves: { x: [50], y: [] },
+    thirds: { x: [], y: [100 / 3, 200 / 3] },
+    quarters: { x: [50], y: [50] },
+    eighths: { x: [25, 50, 75], y: [50] },
+  };
+  // A crease is a thin shadow with a highlight beside it. The panels between creases tilt
+  // in turn, so each one catches a little more or less light, like a sheet that was folded.
+  const crease = (dir: string, at: number) =>
+    `linear-gradient(${dir}, transparent calc(${at}% - 6px), rgb(0 0 0 / 0.06) calc(${at}% - 1px), rgb(0 0 0 / 0.16) ${at}%, rgb(255 255 255 / 0.6) calc(${at}% + 1px), transparent calc(${at}% + 5px))`;
+  const panels = (dir: string, at: number[]) => {
+    const stops = [0, ...at, 100].map((p, i) => `rgb(0 0 0 / ${i % 2 ? 0.05 : 0}) ${p}%`);
+    return `linear-gradient(${dir}, ${stops.join(', ')})`;
+  };
+  const applyPaper = () => {
+    const t = textureOf(state.texture);
+    state.texture = t.id;
+    sheet.style.setProperty('--tex-image', t.file ? `url('${t.file}')` : 'none');
+    sheet.style.setProperty('--tex-size', t.sheet ? '100% 100%' : 'auto');
+    sheet.style.setProperty('--tex-repeat', t.sheet ? 'no-repeat' : 'repeat');
+    // Photos that keep their own colours sit on white, so the paper colour doesn't tint them.
+    sheet.style.backgroundColor = t.own ? '#ffffff' : '';
+    // Lift each texture to mid grey before it goes over the ink, whatever its own brightness.
+    sheet.style.setProperty('--lift-b', (128 / t.median).toFixed(3));
+    sheet.dataset.rules = state.rules ? 'on' : 'off';
+    sheet.dataset.inkUnder = state.inkUnder ? 'on' : 'off';
+    const f = FOLDS[state.folds] ?? FOLDS.none;
+    const layers = [
+      ...f.x.map((x) => crease('90deg', x)),
+      ...f.y.map((y) => crease('180deg', y)),
+      ...(f.x.length ? [panels('90deg', f.x)] : []),
+      ...(f.y.length ? [panels('180deg', f.y)] : []),
+    ];
+    $('[data-folds]').style.backgroundImage = layers.join(', ') || 'none';
+    const age = $('[data-age]');
+    age.dataset.age = state.age;
+  };
+
+  const sizeSheet = () => {
+    sheet.style.width = `${Math.round(innerWidth * state.sheet)}px`;
+    sheet.style.height = `${Math.round(innerHeight * state.sheet)}px`;
+  };
+
+  const exportText = () => {
+    const used = [...new Map(TEXT_KEYS.map((k) => [state[k].font, fontOf(state[k].font)])).values()];
+    const lines = variables().map(([n, v]) => `  ${n}: ${v};`);
+    const texts = TEXT_KEYS.map((k) => `  ${k}: "${state[k].text}"`);
+    return `/* Fonts */\n@import url('${cssUrl(used)}');\n\n:root {\n${lines.join('\n')}\n}\n\n/* Text used\n${texts.join('\n')}\n*/`;
+  };
+
+  // Write state to the page and the controls.
+  const apply = () => {
+    normalise();
+    for (const [n, v] of variables()) sheet.style.setProperty(n, v);
+    applyPaper();
+    for (const k of TEXT_KEYS) {
+      ensureFont(fontOf(state[k].font));
+      $(`[data-text="${k}"]`).textContent = state[k].text;
+      applyEffect(k);
+    }
+    syncControls();
+    exportBox.value = exportText();
+    try {
+      localStorage.setItem(STORE, JSON.stringify(state));
+    } catch {
+      // Storage can be blocked. The link still carries the settings.
+    }
+  };
+
+  const get = (path: string): unknown => path.split('.').reduce<any>((o, k) => o?.[k], state);
+  const setPath = (path: string, value: unknown) => {
+    const keys = path.split('.');
+    const last = keys.pop()!;
+    const target = keys.reduce<any>((o, k) => o[k], state);
+    target[last] = value;
+  };
+
+  const outputs: Record<string, (v: any) => string> = {
+    weight: (v) => String(v),
+    tracking: (v) => `${Number(v).toFixed(3)}em`,
+    grain: (v) => `${v}%`,
+    ruleOpacity: (v) => `${v}%`,
+    ruleWidth: (v) => `${v}px`,
+    line: (v) => `${v}px`,
+    width: (v) => `${v}px`,
+    gap: (v) => `${v}px`,
+    inkLift: (v) => `${v}%`,
+    sheet: (v) => `${v} screens each way`,
+    fxStrength: (v) => `${v}%`,
+    fxSize: (v) => String(v),
+  };
+
+  const syncControls = () => {
+    for (const k of TEXT_KEYS) {
+      const t = state[k];
+      const f = fontOf(t.font);
+      const w = weightsFor(f, t.italic);
+      const range = $<HTMLInputElement>(`[data-weight="${k}"]`);
+      range.min = String(w.min);
+      range.max = String(w.max);
+      range.step = String(w.step);
+      range.disabled = w.min === w.max;
+      const italic = $<HTMLInputElement>(`[data-italic="${k}"]`);
+      italic.disabled = !f.italics.length || !f.weights.length;
+      $(`[data-italic-note="${k}"]`).textContent = !f.italics.length ? '(this font has none)' : !f.weights.length ? '(italic only)' : '';
+    }
+    for (const el of $$<HTMLInputElement | HTMLSelectElement>('[data-k]')) {
+      if (el === document.activeElement && el instanceof HTMLInputElement && (el.type === 'text' || el.type === 'number')) continue;
+      const v = get(el.dataset.k!);
+      if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = Boolean(v);
+      else el.value = String(v);
+    }
+    for (const out of $$('[data-out]')) {
+      const path = out.dataset.out!;
+      const key = path.split('.').pop()!;
+      out.textContent = (outputs[key] ?? String)(get(path));
+    }
+    const p = hexToRgb(state.paper);
+    $<HTMLInputElement>('[data-yellow]').value = String(Math.round(((255 - p[2]) / 55) * 100));
+  };
+
+  // Controls write to state by their data-k path.
+  for (const el of $$<HTMLInputElement | HTMLSelectElement>('[data-k]')) {
+    const handler = () => {
+      const path = el.dataset.k!;
+      const current = get(path);
+      let value: unknown;
+      if (el instanceof HTMLInputElement && el.type === 'checkbox') value = el.checked;
+      else if (typeof current === 'number') value = Number(el.value);
+      else value = el.value;
+      if (el instanceof HTMLInputElement && el.type === 'text' && typeof current === 'string' && current.startsWith('#')) {
+        if (!validHex(el.value)) return;
+        value = el.value.trim().toLowerCase();
+      }
+      if (typeof value === 'number' && Number.isNaN(value)) return;
+      setPath(path, value);
+      if (path === 'sheet') {
+        sizeSheet();
+        canvas.remeasure();
+        canvas.recentre();
+      }
+      apply();
+    };
+    el.addEventListener(el instanceof HTMLSelectElement || (el as HTMLInputElement).type === 'checkbox' ? 'change' : 'input', handler);
+  }
+
+  // Yellow slider: mixes white towards a clear yellow and writes the paper colour.
+  $<HTMLInputElement>('[data-yellow]').addEventListener('input', (e) => {
+    const t = Number((e.target as HTMLInputElement).value) / 100;
+    state.paper = toHex([255 - 5 * t, 255 - 15 * t, 255 - 55 * t]);
+    apply();
+  });
+
+  // Paper colour presets. The novel page also yellows the edges and adds spots.
+  for (const b of $$<HTMLButtonElement>('[data-paper-preset]')) {
+    b.addEventListener('click', () => {
+      const preset = paperList.colours.find((c) => c.hex === b.dataset.paperPreset);
+      state.paper = b.dataset.paperPreset!;
+      if (preset && 'age' in preset) state.age = preset.age as State['age'];
+      apply();
+    });
+  }
+
+  // Colour swatches for pencil grades and inks.
+  for (const b of $$<HTMLButtonElement>('[data-swatch]')) {
+    b.addEventListener('click', () => {
+      state[b.dataset.swatch as TextKey].color = b.dataset.hex!;
+      apply();
+    });
+  }
+
+  // Step through fonts in list order.
+  for (const b of $$<HTMLButtonElement>('[data-step]')) {
+    b.addEventListener('click', () => {
+      const k = b.dataset.step as TextKey;
+      const i = fontList.findIndex((f) => f.family === state[k].font);
+      const next = fontList[(i + Number(b.dataset.dir) + fontList.length) % fontList.length];
+      state[k].font = next.family;
+      apply();
+    });
+  }
+
+  const status = $('[data-status]');
+  const say = (msg: string) => {
+    status.textContent = msg;
+    setTimeout(() => (status.textContent = ''), 2500);
+  };
+  const copy = async (text: string, done: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      exportBox.select();
+      document.execCommand('copy');
+    }
+    say(done);
+  };
+  $('[data-copy]').addEventListener('click', () => copy(exportBox.value, 'Variables copied'));
+  $('[data-copy-link]').addEventListener('click', () => {
+    const url = `${location.origin}${location.pathname}#${encodeURIComponent(JSON.stringify(state))}`;
+    history.replaceState(null, '', url);
+    copy(url, 'Link copied');
+  });
+  $('[data-reset]').addEventListener('click', () => {
+    state = clone(DEFAULTS);
+    history.replaceState(null, '', location.pathname);
+    sizeSheet();
+    canvas.remeasure();
+    canvas.recentre();
+    apply();
+    say('Reset to the defaults');
+  });
+
+  // Hide and show the tuner.
+  const tuner = $('[data-tuner]');
+  const show = $<HTMLButtonElement>('[data-show]');
+  const setHidden = (hidden: boolean) => {
+    tuner.hidden = hidden;
+    show.hidden = !hidden;
+    (hidden ? show : $<HTMLButtonElement>('[data-hide]')).focus();
+  };
+  $('[data-hide]').addEventListener('click', () => setHidden(true));
+  show.addEventListener('click', () => setHidden(false));
+  window.addEventListener('keydown', (e) => {
+    if ((e.target as HTMLElement).closest('input, select, textarea')) return;
+    if (e.key === 'h' || e.key === 'H') setHidden(!tuner.hidden);
+  });
+
+  sizeSheet();
+  apply();
+  const canvas = createCanvas(viewport, sheet, {
+    start: $('[data-start]'),
+    onChange: ({ scale }) => ($('[data-zoom]').textContent = `${Math.round(scale * 100)}%`),
+  });
+  $('[data-recentre]').addEventListener('click', () => canvas.recentre());
+</script>
+
+<style>
+  :global(html),
+  :global(body) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--edge);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .viewport:global(.is-panning) {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  /* Paper colour, then the grain tile at --grain strength, then the rules on top. */
+  .sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background: var(--paper);
+    isolation: isolate;
+  }
+
+  .sheet::before,
+  .sheet::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .sheet::before {
+    background-image: var(--tex-image, url('/textures/paper.webp'));
+    background-size: var(--tex-size, auto);
+    background-repeat: var(--tex-repeat, repeat);
+    mix-blend-mode: multiply;
+    opacity: var(--grain, 1);
+  }
+
+  .sheet[data-rules='off']::after {
+    display: none;
+  }
+
+  /* Folds sit over the rules, because a crease runs through whatever is printed on the paper. */
+  .folds,
+  .age {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .age {
+    mix-blend-mode: multiply;
+  }
+
+  /* With "go over the text" on, creases, yellowing and spots mark the ink as well as the paper. */
+  .sheet[data-ink-under='on'] .folds,
+  .sheet[data-ink-under='on'] .age {
+    z-index: 3;
+  }
+
+  /*
+    The paper's texture again, lifted to mid grey and laid over everything with soft light.
+    Brighter fibres lighten the ink and darker ones deepen it, so the paper's tooth shows
+    through the letters the way it does with real ink.
+  */
+  .lift {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background-image: var(--tex-image, none);
+    background-size: var(--tex-size, auto);
+    background-repeat: var(--tex-repeat, repeat);
+    filter: grayscale(1) brightness(var(--lift-b, 0.54)) contrast(3);
+    mix-blend-mode: soft-light;
+    opacity: var(--ink-lift, 0.6);
+  }
+
+  .age[data-age='edges'] {
+    background: radial-gradient(ellipse 75% 75% at 50% 50%, transparent 55%, rgb(196 160 100 / 0.3) 100%);
+  }
+
+  .age[data-age='spots'] {
+    background:
+      radial-gradient(ellipse 75% 75% at 50% 50%, transparent 55%, rgb(196 160 100 / 0.3) 100%),
+      url('/textures/paper-foxing.webp') center / 100% 100% no-repeat;
+  }
+
+  .sheet::after {
+    background: repeating-linear-gradient(180deg, transparent 0 calc(var(--line) - var(--rule-width, 1px)), var(--rule) calc(var(--line) - var(--rule-width, 1px)) var(--line));
+  }
+
+  .centre {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    top: 50%;
+    width: min(var(--text-width, 720px), 90vw);
+    transform: translate(-50%, -50%);
+    text-align: var(--text-align, center);
+    /* Blend with the paper underneath, like ink soaked into it rather than laid on top. */
+    mix-blend-mode: var(--ink-blend, multiply);
+  }
+
+  .t {
+    margin: 0;
+    font-synthesis: none;
+    overflow-wrap: anywhere;
+  }
+
+  .t-name {
+    font-family: var(--name-font);
+    font-weight: var(--name-weight);
+    font-style: var(--name-style);
+    font-size: var(--name-size);
+    line-height: var(--name-leading);
+    letter-spacing: var(--name-tracking);
+    color: var(--name-color);
+  }
+
+  .t-role {
+    font-family: var(--role-font);
+    font-weight: var(--role-weight);
+    font-style: var(--role-style);
+    font-size: var(--role-size);
+    line-height: var(--role-leading);
+    letter-spacing: var(--role-tracking);
+    color: var(--role-color);
+  }
+
+  .t-short {
+    margin-top: var(--short-gap, 32px);
+    font-family: var(--short-font);
+    font-weight: var(--short-weight);
+    font-style: var(--short-style);
+    font-size: var(--short-size);
+    line-height: var(--short-leading);
+    letter-spacing: var(--short-tracking);
+    color: var(--short-color);
+    cursor: text;
+  }
+
+  /* The effects sit on an inline span. Vertical padding on an inline element doesn't change the
+     line height, so the span can reach past ascenders, descenders and italic overhangs without
+     moving anything, and the graphite texture still covers the whole glyph. */
+  .fx {
+    padding: 0.2em 0.15em;
+    margin-inline: -0.15em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .fx[data-effect='graphite'] {
+    background-image:
+      var(--fx-flecks),
+      var(--fx-pressure),
+      linear-gradient(115deg, transparent 35%, rgb(255 255 255 / var(--fx-sheen, 0.1)) 50%, transparent 65%),
+      linear-gradient(var(--fx-color), var(--fx-color));
+    background-size:
+      200px 200px,
+      600px 600px,
+      100% 100%,
+      100% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+
+  .t-name .fx[data-effect='ink'] {
+    filter: url('#ink-name');
+  }
+
+  .t-role .fx[data-effect='ink'] {
+    filter: url('#ink-role');
+  }
+
+  .t-short .fx[data-effect='ink'] {
+    filter: url('#ink-short');
+  }
+
+  .defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+
+  /* The tuner is plain on purpose, so it doesn't colour how the paper looks. */
+  .tuner {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 10;
+    width: 320px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 14px 16px;
+    background: #ffffff;
+    color: #1f1f1f;
+    font: 13px / 1.4 system-ui, sans-serif;
+    border-radius: 14px;
+  }
+
+  .tuner[hidden] {
+    display: none;
+  }
+
+  .tuner-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .zoom {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .zoom output {
+    font-weight: 400;
+    color: #666;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .group {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #ececec;
+  }
+
+  .group summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  .row {
+    display: grid;
+    gap: 4px;
+    margin-top: 10px;
+  }
+
+  .row > span {
+    color: #444;
+  }
+
+  .row output,
+  .row small {
+    color: #777;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .row.check {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 76px;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .tuner button.swatch {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  .tuner button.swatch:hover {
+    background: var(--c);
+    transform: scale(1.1);
+  }
+
+  .font-pick {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) 32px;
+    gap: 6px;
+  }
+
+  .tuner input[type='text'],
+  .tuner input[type='number'],
+  .tuner select,
+  .tuner textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    font: inherit;
+    color: inherit;
+    background: #f6f6f6;
+    border: 1px solid #e2e2e2;
+    border-radius: 8px;
+  }
+
+  .tuner input[type='range'] {
+    width: 100%;
+    accent-color: #1f1f1f;
+  }
+
+  .tuner input[type='color'] {
+    width: 100%;
+    height: 32px;
+    padding: 0;
+    border: 1px solid #e2e2e2;
+    border-radius: 8px;
+    background: none;
+  }
+
+  .tuner textarea {
+    margin-top: 10px;
+    font: 12px / 1.45 ui-monospace, monospace;
+    resize: vertical;
+  }
+
+  .tuner button,
+  .show {
+    padding: 7px 10px;
+    font: inherit;
+    color: #1f1f1f;
+    background: #ececec;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .tuner button:hover,
+  .show:hover {
+    background: #e0e0e0;
+  }
+
+  .tuner button.ghost {
+    background: none;
+  }
+
+  .tuner button.ghost:hover {
+    background: #f1f1f1;
+  }
+
+  .tuner button.step {
+    padding: 0;
+    font-size: 18px;
+  }
+
+  .tuner button.wide {
+    width: 100%;
+    margin-top: 12px;
+    background: #ececec;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .status {
+    min-height: 18px;
+    margin: 6px 0 0;
+    color: #2c6e3f;
+  }
+
+  .hint {
+    margin: 14px 0 0;
+    color: #777;
+  }
+
+  .show {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+  }
+
+  .tuner :focus-visible,
+  .show:focus-visible {
+    outline: 2px solid #1f1f1f;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 640px) {
+    .tuner {
+      top: auto;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      width: auto;
+      max-height: 55vh;
+    }
+  }
+</style>

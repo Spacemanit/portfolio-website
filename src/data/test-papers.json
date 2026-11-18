@@ -1,0 +1,79 @@
+{
+  "textures": [
+    {
+      "id": "fine",
+      "label": "Fine paper (current)",
+      "file": "/textures/paper.webp",
+      "sheet": false,
+      "own": false,
+      "median": 251
+    },
+    {
+      "id": "recycled",
+      "label": "Recycled board, flecked",
+      "file": "/textures/paper-recycled.webp",
+      "sheet": false,
+      "own": false,
+      "median": 238
+    },
+    {
+      "id": "mottled",
+      "label": "Mottled",
+      "file": "/textures/paper-mottled.webp",
+      "sheet": false,
+      "own": false,
+      "median": 238
+    },
+    {
+      "id": "coldpress",
+      "label": "Cold-press watercolour",
+      "file": "/textures/paper-coldpress.webp",
+      "sheet": false,
+      "own": false,
+      "median": 238
+    }
+  ],
+  "colours": [
+    {
+      "label": "Current",
+      "hex": "#fefcf5"
+    },
+    {
+      "label": "Bright white",
+      "hex": "#ffffff"
+    },
+    {
+      "label": "Cool white",
+      "hex": "#f4f6f8"
+    },
+    {
+      "label": "Recycled grey",
+      "hex": "#e7e6e2"
+    },
+    {
+      "label": "Newsprint",
+      "hex": "#e2dfd6"
+    },
+    {
+      "label": "Novel page",
+      "hex": "#f3ead7",
+      "age": "spots"
+    },
+    {
+      "label": "Airmail blue",
+      "hex": "#e1e8ef"
+    },
+    {
+      "label": "Ledger green",
+      "hex": "#e4ede1"
+    },
+    {
+      "label": "Carbon pink",
+      "hex": "#f6e3e5"
+    },
+    {
+      "label": "Kraft",
+      "hex": "#cdab7e"
+    }
+  ]
+}
