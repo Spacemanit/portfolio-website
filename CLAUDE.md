@@ -17,7 +17,7 @@ Eklavya designs this site by hand. If it reads as an AI-generated website, it fa
 - Always use /design-guidelines and /frontend-design:frontend-design when building or reviewing UI.
 - Follow `notes/DESIGN.md` for colour, type, motion, interaction, accessibility and copy rules. `README.md` describes the folder structure.
 - Keep `notes/DESIGN.md` current. When Eklavya settles a design decision, such as a value picked on the `/test` page, a font, a colour or a motion rule, write it into `notes/DESIGN.md` in the same session and update `src/styles/tokens.css` to match. Replace the old rule instead of adding a second one beside it.
-- Never hardcode design values in components. Colours, fonts, type sizes, spacing, radii, shadows and durations live in `src/styles/tokens.css`, and components only use its variables. Behaviour numbers such as zoom limits live in `src/config/`.
+- Never hardcode design values in components. Colours, fonts, type sizes, spacing, radii, shadows and durations live in `src/styles/tokens.css`, and components only use its variables. Behaviour numbers such as the canvas scale live in `src/config/`.
 - Build everything responsive. Use `rem` for sizes so the site follows the browser font size, `clamp()` for headings and margins that grow with the screen, and container queries for components. Use `px` only for hairlines such as the ruled line thickness.
 - Read `notes/portfolio-site-guide.md` in full whenever planning the structure of the website. It sets what goes on the site and how content is ordered. Its card and labelling rules come from research on traditional portfolios, so they apply to simple view, not the interactive canvas.
 - Build nothing unless asked. Ideas go on the idea board, not into mockups.
@@ -64,8 +64,8 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Morpheus, Wivme and Pizzaloca are cards that don't open, and more projects will be added. The earlier short sheet for Morpheus and Wivme is dropped.
 
 ### Interactive view
-- One bounded sheet, like a page torn from a spiral notebook, about two screens wide and two tall at most. Smaller is fine, and the final size comes from a test build. The torn edge and holes show on a black background when the visitor pans or zooms out to the edge. Pan works in every direction.
-- Zoom out stops when the whole sheet fits the screen with a small black margin. Zoom in stops where body text reaches about 150%.
+- One bounded sheet, like a page torn from a spiral notebook, about two screens wide and two tall at most. Smaller is fine, and the final size comes from a test build. The torn edge and holes show on a black background when the visitor pans to the edge. Pan works in every direction.
+- The canvas never zooms. The sheet is fixed at 85% of its natural size (`CANVAS_SCALE` in `src/config/canvas.ts`), and the visitor only pans. Ctrl + scroll, Ctrl + plus and pinch are left to the browser, so browser zoom still works.
 - The view opens centred on the name, "UI/UX Designer" and a short text. The name is already on the page. On load a pen writes "UI/UX Designer" stroke by stroke, then rests on the last "r" and leaves an ink blot that soaks into the paper. There is no garbled voice and no letter shake or bounce.
 - Under the name, links move the view to clearly divided areas of the sheet: work, about and contact, and résumé, as on Himanshu's site. The layout is symmetrical.
 - The works are the largest and most visible objects. Each has plain text below it: title, type and role. How the works look is open, with a proposal on the idea board.
@@ -94,7 +94,7 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Eklavya will choose the music and sound sources later. Credit anything Eklavya did not make.
 
 ### Accessibility
-- Every canvas object is reachable with Tab and opens with Enter. Arrow keys pan and +/- zoom. Tabbing to an object pans the canvas to it.
+- Every canvas object is reachable with Tab and opens with Enter. Arrow keys pan, and Home goes back to the middle. Tabbing to an object pans the canvas to it.
 - Every drag has a click and keyboard alternative.
 - Reduced motion turns off drift, the music symbols and de-pixelation, and shows the pen writing and the ink blot already finished.
 - Plain readable text is the default for anything a visitor must read.
@@ -106,9 +106,9 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Plain CSS, not Tailwind: scoped component styles, cascade layers and native nesting. All design values come from `src/styles/tokens.css`.
 - Supported browsers are Chrome, Edge, Safari and Firefox from roughly the last two years.
 - No UI framework such as React. The canvas, dragging and the case study sheet are plain TypeScript scripts.
-- Pan, zoom and drag are written by hand with pointer events. Drag-and-drop libraries are built for reordering lists and don't fit.
+- Pan and drag are written by hand with pointer events. Drag-and-drop libraries are built for reordering lists and don't fit.
 - Animation uses CSS and the Web Animations API. Add Motion (motion.dev) only if the pick-up and drop springs feel flat without it.
-- After a zoom ends, remove `will-change` from the canvas so the browser redraws text sharply.
+- When panning stops, remove `will-change` from the canvas so the browser redraws text sharply.
 - Sound uses the Web Audio API directly. Music files load when music first plays.
 - Case studies are Markdown or MDX in Astro content collections, with components for the pinned screenshot, the decision zooms and the margin notes, so Eklavya writes text, not code.
 - Images go through Astro's image pipeline for AVIF/WebP and responsive sizes. Check the Astro 7 docs for the current API before using it.

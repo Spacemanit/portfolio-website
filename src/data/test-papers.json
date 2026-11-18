@@ -31,54 +31,6 @@
       "sheet": false,
       "own": false,
       "median": 238
-    },
-    {
-      "id": "folded-1",
-      "label": "Folded and crumpled 1",
-      "file": "/textures/paper-folded-1.webp",
-      "sheet": true,
-      "own": false,
-      "median": 236
-    },
-    {
-      "id": "folded-2",
-      "label": "Folded and crumpled 2",
-      "file": "/textures/paper-folded-2.webp",
-      "sheet": true,
-      "own": false,
-      "median": 236
-    },
-    {
-      "id": "folded-3",
-      "label": "Folded and crumpled 3",
-      "file": "/textures/paper-folded-3.webp",
-      "sheet": true,
-      "own": false,
-      "median": 236
-    },
-    {
-      "id": "creased-grey",
-      "label": "Creased",
-      "file": "/textures/paper-creased-grey.webp",
-      "sheet": true,
-      "own": false,
-      "median": 235
-    },
-    {
-      "id": "graph-crumpled",
-      "label": "Crumpled graph paper, own colours",
-      "file": "/textures/paper-graph-crumpled.webp",
-      "sheet": true,
-      "own": true,
-      "median": 230
-    },
-    {
-      "id": "stained-crumpled",
-      "label": "Crumpled and stained, own colours",
-      "file": "/textures/paper-stained-crumpled.webp",
-      "sheet": true,
-      "own": true,
-      "median": 187
     }
   ],
   "colours": [

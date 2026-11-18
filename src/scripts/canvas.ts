@@ -1,14 +1,15 @@
-// Pan and zoom for a bounded sheet inside a fixed viewport.
+// Panning for a bounded sheet inside a fixed viewport. The canvas never zooms: the sheet stays at
+// CANVAS_SCALE. Browser zoom (Ctrl + scroll, Ctrl + plus, pinch) is left alone, so it keeps working.
 // The sheet is real DOM moved with a CSS transform, so text stays selectable and focus stays visible.
 //
 // Input:
 //   wheel / two-finger scroll   pan (Shift turns vertical wheel into horizontal)
-//   Ctrl or Cmd + wheel, pinch  zoom around the pointer
 //   drag (mouse, pen, touch)    pan, with a little momentum on release
-//   two-finger touch            pinch zoom and pan
+//   two-finger touch            pan
 //   arrow keys                  pan (Shift pans further)
-//   + and -                     zoom around the middle of the screen
-//   0 or Home                   back to the middle at 100%
+//   0 or Home                   back to the middle
+
+import { CANVAS_EDGE, CANVAS_KEY_STEP, CANVAS_KEY_STEP_LARGE, CANVAS_MOMENTUM_DECAY, CANVAS_SCALE } from '../config/canvas';
 
 export interface CanvasState {
   x: number;
@@ -17,26 +18,20 @@ export interface CanvasState {
 }
 
 export interface CanvasOptions {
-  /** Largest zoom. 1.5 means body text at 150%. */
-  maxScale?: number;
   /** How much black may show past the sheet edge, in px. */
   edge?: number;
-  /** Space around the sheet when zoomed all the way out, in px. */
-  fitMargin?: number;
   /** Element to centre on at load and on "back to the middle". Defaults to the sheet centre. */
   start?: HTMLElement | null;
   onChange?: (state: CanvasState) => void;
 }
 
 export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options: CanvasOptions = {}) {
-  const maxScale = options.maxScale ?? 1.5;
-  const edge = options.edge ?? 64;
-  const fitMargin = options.fitMargin ?? 32;
+  const edge = options.edge ?? CANVAS_EDGE;
+  const scale = CANVAS_SCALE;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   let x = 0;
   let y = 0;
-  let scale = 1;
   let vw = 0;
   let vh = 0;
   let sw = 0;
@@ -48,9 +43,6 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     sw = sheet.offsetWidth;
     sh = sheet.offsetHeight;
   };
-
-  const minScale = () => Math.min(1, (vw - 2 * fitMargin) / sw, (vh - 2 * fitMargin) / sh);
-  const clampScale = (s: number) => Math.min(maxScale, Math.max(minScale(), s));
 
   // Keep the sheet on screen. If it fits the screen on this axis, centre it.
   const clampAxis = (pos: number, view: number, size: number) => {
@@ -70,8 +62,8 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     if (!frame) frame = requestAnimationFrame(render);
   };
 
-  // Only keep will-change on while the sheet is moving. If it stays on, Chrome keeps the text
-  // as a blurry bitmap after you zoom, so it gets switched off once things settle.
+  // Only keep will-change on while the sheet is moving. If it stays on, Chrome can keep the text
+  // as a blurry bitmap at the scaled size, so it gets switched off once things settle.
   let settle = 0;
   const markActive = () => {
     sheet.style.willChange = 'transform';
@@ -79,27 +71,15 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     settle = window.setTimeout(() => (sheet.style.willChange = 'auto'), 200);
   };
 
-  const set = (nx: number, ny: number, ns = scale) => {
-    scale = clampScale(ns);
+  const set = (nx: number, ny: number) => {
     x = clampAxis(nx, vw, sw);
     y = clampAxis(ny, vh, sh);
     markActive();
     schedule();
   };
 
-  /** Zoom by a factor, keeping the point (cx, cy) in viewport px still. */
-  const zoomAt = (factor: number, cx: number, cy: number) => {
-    const ns = clampScale(scale * factor);
-    const k = ns / scale;
-    set(cx - (cx - x) * k, cy - (cy - y) * k, ns);
-  };
-
   /** Put sheet point (px, py) in the middle of the screen. */
-  const centreOn = (px: number, py: number, s = scale) => {
-    const ns = clampScale(s);
-    scale = ns;
-    set(vw / 2 - px * ns, vh / 2 - py * ns, ns);
-  };
+  const centreOn = (px: number, py: number) => set(vw / 2 - px * scale, vh / 2 - py * scale);
 
   const sheetPointOf = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -113,11 +93,10 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   const recentre = () => {
     stopMomentum();
     if (options.start) {
-      // Measure at scale 1 so the start element's position is exact.
       const p = sheetPointOf(options.start);
-      centreOn(p.x, p.y, 1);
+      centreOn(p.x, p.y);
     } else {
-      centreOn(sw / 2, sh / 2, 1);
+      centreOn(sw / 2, sh / 2);
     }
   };
 
@@ -133,7 +112,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     const step = (now: number) => {
       const dt = Math.min(32, now - last);
       last = now;
-      const decay = Math.pow(0.92, dt / 16);
+      const decay = Math.pow(CANVAS_MOMENTUM_DECAY, dt / 16);
       vx *= decay;
       vy *= decay;
       if (Math.hypot(vx, vy) < 0.02) return stopMomentum();
@@ -143,25 +122,17 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     momentum = requestAnimationFrame(step);
   };
 
-  const local = (clientX: number, clientY: number) => {
-    const r = viewport.getBoundingClientRect();
-    return { x: clientX - r.left, y: clientY - r.top };
-  };
-
-  // Wheel, trackpad scroll and trackpad pinch (Chrome and Firefox send pinch as Ctrl + wheel)
+  // Wheel and trackpad scroll pan. Ctrl or Cmd + wheel (and trackpad pinch, which browsers send
+  // the same way) is browser zoom, so it's left for the browser to handle.
   viewport.addEventListener(
     'wheel',
     (e) => {
+      if (e.ctrlKey || e.metaKey) return;
       e.preventDefault();
       stopMomentum();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vh : 1;
       let dx = e.deltaX * unit;
       let dy = e.deltaY * unit;
-      if (e.ctrlKey || e.metaKey) {
-        const p = local(e.clientX, e.clientY);
-        zoomAt(Math.exp(-dy * 0.01), p.x, p.y);
-        return;
-      }
       if (e.shiftKey && dx === 0) {
         dx = dy;
         dy = 0;
@@ -171,21 +142,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     { passive: false },
   );
 
-  // Safari sends trackpad pinch as gesture events
-  let gestureScale = 1;
-  viewport.addEventListener('gesturestart', (e) => {
-    e.preventDefault();
-    gestureScale = 1;
-  });
-  viewport.addEventListener('gesturechange', (e) => {
-    e.preventDefault();
-    const g = e as unknown as { scale: number; clientX: number; clientY: number };
-    const p = local(g.clientX, g.clientY);
-    zoomAt(g.scale / gestureScale, p.x, p.y);
-    gestureScale = g.scale;
-  });
-
-  // Pointer events cover mouse, pen and touch in one go. Two fingers down means pinch.
+  // Pointer events cover mouse, pen and touch in one go. Two fingers pan by their midpoint.
   const pointers = new Map<number, { x: number; y: number }>();
   let samples: { t: number; dx: number; dy: number }[] = [];
 
@@ -218,14 +175,10 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const midBefore = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const distBefore = Math.hypot(a.x - b.x, a.y - b.y);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const [c, d] = [...pointers.values()];
       const midAfter = { x: (c.x + d.x) / 2, y: (c.y + d.y) / 2 };
-      const distAfter = Math.hypot(c.x - d.x, c.y - d.y);
       set(x + midAfter.x - midBefore.x, y + midAfter.y - midBefore.y);
-      const p = local(midAfter.x, midAfter.y);
-      if (distBefore > 0) zoomAt(distAfter / distBefore, p.x, p.y);
     }
   });
 
@@ -252,17 +205,13 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     const target = e.target as HTMLElement;
     if (target.closest('input, select, textarea, [contenteditable]')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const step = e.shiftKey ? 288 : 96;
+    const step = e.shiftKey ? CANVAS_KEY_STEP_LARGE : CANVAS_KEY_STEP;
     const handled = (() => {
       switch (e.key) {
         case 'ArrowLeft': set(x + step, y); return true;
         case 'ArrowRight': set(x - step, y); return true;
         case 'ArrowUp': set(x, y + step); return true;
         case 'ArrowDown': set(x, y - step); return true;
-        case '+':
-        case '=': zoomAt(1.2, vw / 2, vh / 2); return true;
-        case '-':
-        case '_': zoomAt(1 / 1.2, vw / 2, vh / 2); return true;
         case '0':
         case 'Home': recentre(); return true;
         default: return false;
@@ -301,11 +250,12 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   measure();
   sheet.style.transformOrigin = '0 0';
+  // Apply the scale before the first centring, so the start element is measured at the size it will show.
+  render();
   recentre();
 
   return {
     recentre,
-    zoomBy: (factor: number) => zoomAt(factor, vw / 2, vh / 2),
     remeasure: () => {
       measure();
       set(x, y);

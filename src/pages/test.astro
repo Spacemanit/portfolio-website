@@ -1,5 +1,5 @@
 ---
-// Test page: the real pan and zoom canvas with the paper and the name in the middle,
+// Test page: the real panning canvas with the paper and the name in the middle,
 // and a tuner to set every type and paper value, then copy the exact variables.
 import Base from '../layouts/Base.astro';
 import fonts from '../data/test-fonts.json';
@@ -304,7 +304,7 @@ const texts = [
       <p class="status" role="status" aria-live="polite" data-status></p>
     </details>
 
-    <p class="hint">Drag or scroll to pan. Ctrl + scroll or pinch to zoom. Arrow keys pan, + and − zoom, 0 resets the view, H hides these controls.</p>
+    <p class="hint">Drag or scroll to pan. Arrow keys pan, 0 goes back to the middle, H hides these controls. The canvas doesn't zoom.</p>
   </aside>
 
   <button type="button" class="show" data-show hidden>Show controls</button>
