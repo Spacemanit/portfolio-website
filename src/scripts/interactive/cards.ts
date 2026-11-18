@@ -194,10 +194,14 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         return { minX: -cx, maxX: sheet.offsetWidth / r - cx, minY: -cy, maxY: sheet.offsetHeight / r - cy };
       };
       let b = bounds();
+      // The root font size, read once per drag. Reading it on every move would make the browser
+      // recalculate styles each time, straight after draw() has changed a transform.
+      let r = rem();
 
       const pickUp = () => {
         state = 'held';
         b = bounds();
+        r = rem();
         el.setPointerCapture(id);
         lift(c);
       };
@@ -229,7 +233,6 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         if (state !== 'held') return;
 
         const scale = canvas.state().scale;
-        const r = rem();
         c.dx = clamp(c.dx + (ev.clientX - lastX) / scale / r, b.minX, b.maxX);
         c.dy = clamp(c.dy + (ev.clientY - lastY) / scale / r, b.minY, b.maxY);
 
