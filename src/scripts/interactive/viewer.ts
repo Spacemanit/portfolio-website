@@ -172,8 +172,12 @@ export function createViewer(cards: CardLookup) {
   const name = (slug: string) => `work-${slug}`;
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-card]')) {
     link.addEventListener('click', (e) => {
+      // Ctrl, Cmd or Shift opens the case study in a new tab or window, so this page doesn't
+      // change and the name would stay behind on the print. Two named prints would spoil the
+      // next transition.
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const image = cardImage(link);
-      if (!e.defaultPrevented && image) image.style.viewTransitionName = name(link.dataset.work!);
+      if (image) image.style.viewTransitionName = name(link.dataset.work!);
     });
   }
   // A link to #wivme opens Wivme straight away. Other hashes, like the skip link's #main, are left alone.
