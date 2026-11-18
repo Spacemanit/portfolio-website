@@ -1,6 +1,6 @@
 # Portfolio website
 
-This is the portfolio of Eklavya Nathani, a UI/UX designer. The site has two modes, simple view and interactive view. The theme is paper, and the paper is a very slight yellow.
+This is the portfolio of Eklavya Nathani, a UI/UX designer. The site has two modes, simple view and interactive view. The theme is paper.
 
 ## Top priority: it must not look AI-made
 
@@ -48,14 +48,13 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - `/test` is a tuning page. It stays, and it ships with the site, because Eklavya may change values later.
 
 ### Look and feel
-- Paper everywhere, including case study pages. The paper has a very slight yellow tint (`#fefcf5`, picked on `/test`).
-- Ruled lines are pale blue, like a school notebook. There is no red margin line.
+- Paper everywhere, including case study pages. For now the paper is a very slight yellow (`#fefcf5`) with pale blue ruled lines and no red margin line. Eklavya worries cream paper reads as AI-made, so paper textures, colours and whether to keep the ruled lines are being compared on `/test`.
 - Paper is pre-rendered tileable images (fibres, tint). The ruled lines are drawn in code.
 - The graphite effect is scrapped, because it didn't look like graphite. Pencil is gone from the site: no pencil doodles, pencil circle or pencil strokes. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
 - Ink is used for the name, the role line and handwritten annotations on case studies.
 - Picked-up elements grow and get a slight shadow. Any other border, glow or lighting use is open, so ask.
 - The earlier dark and light mode, no-shadow and less-pixelated-type direction is dropped.
-- Fonts, picked on `/test` on 2026-11-18: Libre Baskerville italic for the name, Homemade Apple for the role line, DM Sans for everything a visitor reads. The face for section headings and tickets is open.
+- Fonts, picked on `/test` on 2026-11-18: Libre Baskerville italic for the name, Homemade Apple for the role line, DM Sans for everything a visitor reads. The face for section headings is open.
 - Buttons, links and labels are always in DM Sans, never the handwriting face, so they stay readable.
 - Work cards are not cream. Their colours are open.
 - The paper tile is ambientCG Paper001 (CC0), tinted. Eklavya may replace it by hand.
@@ -67,25 +66,26 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 ### Interactive view
 - One bounded sheet, like a page torn from a spiral notebook, about two screens wide and two tall at most. Smaller is fine, and the final size comes from a test build. The torn edge and holes show on a black background when the visitor pans or zooms out to the edge. Pan works in every direction.
 - Zoom out stops when the whole sheet fits the screen with a small black margin. Zoom in stops where body text reaches about 150%.
-- The view opens centred on the name, "UI/UX Designer" and a short text. On load the name writes itself in, one handwritten ink letter at a time, with the garbled voice and the letters shaking or bouncing.
+- The view opens centred on the name, "UI/UX Designer" and a short text. The name is already on the page. On load a pen writes "UI/UX Designer" stroke by stroke, then rests on the last "r" and leaves an ink blot that soaks into the paper. There is no garbled voice and no letter shake or bounce.
 - Under the name, links move the view to clearly divided areas of the sheet: work, about and contact, and résumé, as on Himanshu's site. The layout is symmetrical.
 - The works are the largest and most visible objects. Each has plain text below it: title, type and role. How the works look is open, with a proposal on the idea board.
 - Every work uses the same hover. The pencil circle is scrapped, and what replaces it is open.
 - Contact lives in an about area with links, laid out like Rezwanul's. Eklavya's CodeChef club ID card sits there, with a shiny laminated plastic look. The résumé is a folded sheet that downloads, and the sound toggle is always visible.
-- The vinyl player sits near the middle. Record sleeves are music only and are separate from the projects. The player is the one memorable effect, and other motion stays quiet.
+- The music player sits near the middle. It's a vinyl player for now, and a portable music player is an idea on the idea board. Its music is separate from the projects. The player is the one memorable effect, and other motion stays quiet.
 - No generic fluff: the sticky note, pencil doodles, paperclip and torn scraps are removed. The coffee cup is held back until Eklavya sees a version that works.
-- Hackathon tickets show only wins that are named exactly and confirmed. No "4x winner" or total count anywhere.
-- The Figma-style pointer is the cursor, with no trail. Touch screens keep the system cursor.
+- No scrapbook items: no masking tape or tape peel, polaroids, ticket stubs, torn-paper tab or handwritten arrows.
+- Hackathon wins: show only wins that are named exactly and confirmed. No "4x winner" or total count anywhere. Tickets are dropped, and how wins are shown is open.
+- The cursor is a fountain pen nib, with no trail. Touch screens keep the system cursor.
 
 ### Simple view
 - A minimal opening with the name and an about me, then a contact line with the email and a résumé link.
 - Every project is a card with a title, type, role and one line, strongest first. Only the case study cards are clickable.
 - Each image de-pixelates once when it first comes into view, in under half a second. There is no other scroll effect.
-- The switcher is a small torn paper tab fixed at the bottom of the screen, not a canvas object.
+- The switcher is small and fixed at the bottom of the screen, not a canvas object. It's no longer a torn paper tab, and its look is open.
 
 ### Case studies
 - One shared layout for all three, with the result first. The screenshot stays pinned, and each decision points at a part of it by zooming in on that part, not by boxing it. Handwritten margin notes sit beside it, and screenshots look like printed sheets.
-- Each case study has its own URL. In the interactive view that URL opens as a sheet sliding over the canvas. Escape or a close tab returns to the exact spot, and the browser back button closes the sheet. Anywhere else it is a normal page.
+- Each case study has its own URL. In the interactive view that URL opens as a sheet sliding over the canvas. Escape or a close button returns to the exact spot, and the browser back button closes the sheet. Anywhere else it is a normal page.
 
 ### Sound
 - Sound starts on the visitor's first click, because browsers block audio before that. A mute toggle is always visible.
@@ -96,7 +96,7 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 ### Accessibility
 - Every canvas object is reachable with Tab and opens with Enter. Arrow keys pan and +/- zoom. Tabbing to an object pans the canvas to it.
 - Every drag has a click and keyboard alternative.
-- Reduced motion turns off drift, the tape peel, the music symbols, de-pixelation and the letter shake and bounce.
+- Reduced motion turns off drift, the music symbols and de-pixelation, and shows the pen writing and the ink blot already finished.
 - Plain readable text is the default for anything a visitor must read.
 - The target is WCAG 2.2 AA. Pages work at 200% browser zoom, simple view and case studies reflow at 400%, and Windows high contrast mode turns ink back into plain text.
 
@@ -109,7 +109,7 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Pan, zoom and drag are written by hand with pointer events. Drag-and-drop libraries are built for reordering lists and don't fit.
 - Animation uses CSS and the Web Animations API. Add Motion (motion.dev) only if the pick-up and drop springs feel flat without it.
 - After a zoom ends, remove `will-change` from the canvas so the browser redraws text sharply.
-- Sound uses the Web Audio API directly. The garbled voice is made with oscillators and needs no audio files. Music files load when a record first plays.
+- Sound uses the Web Audio API directly. Music files load when music first plays.
 - Case studies are Markdown or MDX in Astro content collections, with components for the pinned screenshot, the decision zooms and the margin notes, so Eklavya writes text, not code.
 - Images go through Astro's image pipeline for AVIF/WebP and responsive sizes. Check the Astro 7 docs for the current API before using it.
 - The de-pixelation draws the loaded image to a small canvas with image smoothing turned off, stepping up the size.
