@@ -69,8 +69,9 @@
     /* 1. Raw values */
 
     /* Paper. The tile is untinted and --paper tints it through multiply. The tile is recycled
-       board with flecks, from ambientCG Paper002 (CC0), in greyscale. */
-    --paper: #fefbef;
+       board with flecks, from ambientCG Paper002 (CC0), in greyscale. The stock is airmail blue:
+       cool, so the warm work images and the orange lanyard stand out against it. */
+    --paper: #dde6ee;
     --paper-tile: url('../assets/textures/paper-recycled.webp');
     --paper-slip: #fffaf0;
     --black: #000000;
@@ -155,8 +156,9 @@
     /* 3. Components */
 
     /* The paper. Grain runs 0 to 1: how much of the recycled board texture shows through the wash
-       of plain paper laid over it. At full strength the flecks read as dirt next to the work. */
-    --paper-grain: 0.5;
+       of plain paper laid over it. At full strength the flecks read as dirt next to the work, and
+       at half the blue stock looked flat. */
+    --paper-grain: 0.68;
     --paper-wash: color-mix(in srgb, var(--paper) calc((1 - var(--paper-grain)) * 100%), transparent);
     /* The sheet ends in the feathered edge of handmade paper. The image is black past the edge and
        clear inside, drawn as a border, and the paper's edge runs at 72% of its width, so the
