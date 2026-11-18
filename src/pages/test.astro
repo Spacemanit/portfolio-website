@@ -1,10 +1,23 @@
 ---
-// Test page: the real pan and zoom canvas with the paper and the name in the middle,
+// Test page: the real panning canvas with the paper and the name in the middle,
 // and a tuner to set every type and paper value, then copy the exact variables.
 import Base from '../layouts/Base.astro';
 import fonts from '../data/test-fonts.json';
+import papers from '../data/test-papers.json';
 
 const groups = ['Serif', 'Sans', 'Mono', 'Handwriting'] as const;
+// Real pencil grades and inks, so colours can be checked against things that exist.
+const swatches = [
+  ['Pencil HB', '#5c5c5c'],
+  ['Pencil 2B', '#464646'],
+  ['Pencil 6B', '#2e2e2e'],
+  ['Blue-black ink', '#1e2a47'],
+  ['Black ink', '#1b1b1d'],
+  ['Blue ballpoint', '#1f3a8a'],
+  ['Fountain pen blue', '#26418f'],
+  ['Brown ink', '#4a3423'],
+];
+
 const texts = [
   { key: 'name', label: 'Name' },
   { key: 'role', label: 'Role line' },
@@ -20,13 +33,39 @@ const texts = [
 
   <main id="main" class="viewport" data-viewport>
     <div class="sheet" data-sheet>
+      <div class="folds" data-folds aria-hidden="true"></div>
+      <div class="age" data-age aria-hidden="true"></div>
       <div class="centre" data-start>
-        <h1 class="t t-name" data-text="name"></h1>
-        <p class="t t-role" data-text="role"></p>
-        <p class="t t-short" data-text="short" data-select></p>
+        <h1 class="t t-name"><span class="fx" data-text="name"></span></h1>
+        <p class="t t-role"><span class="fx" data-text="role"></span></p>
+        <p class="t t-short" data-select><span class="fx" data-text="short"></span></p>
       </div>
+      <div class="lift" aria-hidden="true"></div>
     </div>
   </main>
+
+  <!--
+    Ink filters, one per text so each can have its own strength. The displacement roughs up
+    the edges a touch, the blur lets them bleed, and a slow noise darkens spots where ink pools.
+  -->
+  <svg class="defs" aria-hidden="true" focusable="false">
+    {
+      texts.map(({ key }) => (
+        <filter id={`ink-${key}`} x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="4" result="grain" data-ink-grain={key} />
+          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.5" xChannelSelector="R" yChannelSelector="G" result="rough" data-ink-rough={key} />
+          <feGaussianBlur in="rough" stdDeviation="0.3" result="bleed" data-ink-bleed={key} />
+          <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="pool" />
+          <feColorMatrix in="pool" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 -0.1" result="poolAlpha" data-ink-pool={key} />
+          <feComposite in="poolAlpha" in2="bleed" operator="in" result="pooled" />
+          <feMerge>
+            <feMergeNode in="bleed" />
+            <feMergeNode in="pooled" />
+          </feMerge>
+        </filter>
+      ))
+    }
+  </svg>
 
   <aside class="tuner" data-tuner aria-label="Test controls">
     <div class="tuner-head">
@@ -96,7 +135,31 @@ const texts = [
               <input type="color" data-k={`${key}.color`} aria-label={`${label} colour`} />
               <input type="text" data-k={`${key}.color`} aria-label={`${label} colour hex`} spellcheck="false" />
             </div>
+            <div class="swatches">
+              {swatches.map(([name, hex]) => (
+                <button type="button" class="swatch" style={`--c:${hex}`} data-swatch={key} data-hex={hex} title={`${name}, ${hex}`} aria-label={`${name} (${hex})`} />
+              ))}
+            </div>
           </div>
+
+          <label class="row">
+            <span>Effect</span>
+            <select data-k={`${key}.effect`}>
+              <option value="none">None, flat colour</option>
+              <option value="graphite">Graphite</option>
+              <option value="ink">Ink</option>
+            </select>
+          </label>
+
+          <label class="row">
+            <span>Effect strength <output data-out={`${key}.fxStrength`} /></span>
+            <input type="range" min="0" max="100" step="1" data-k={`${key}.fxStrength`} data-fx-control={key} />
+          </label>
+
+          <label class="row">
+            <span>Texture size <output data-out={`${key}.fxSize`} /></span>
+            <input type="range" min="1" max="10" step="1" data-k={`${key}.fxSize`} data-fx-control={key} />
+          </label>
         </details>
       ))
     }
@@ -114,14 +177,73 @@ const texts = [
         <span>Yellow, from white</span>
         <input type="range" min="0" max="100" step="1" data-yellow />
       </label>
+      <div class="row">
+        <span>Colour presets</span>
+        <div class="swatches">
+          {papers.colours.map(({ label, hex }) => (
+            <button type="button" class="swatch" style={`--c:${hex}`} data-paper-preset={hex} title={`${label}, ${hex}`} aria-label={`${label} (${hex})`} />
+          ))}
+        </div>
+      </div>
       <label class="row">
-        <span>Grain <output data-out="grain" /></span>
+        <span>Texture</span>
+        <select data-k="texture">
+          {papers.textures.map(({ id, label }) => <option value={id}>{label}</option>)}
+        </select>
+      </label>
+      <label class="row">
+        <span>Texture strength <output data-out="grain" /></span>
         <input type="range" min="0" max="100" step="1" data-k="grain" />
+      </label>
+      <label class="row">
+        <span>Fold lines</span>
+        <select data-k="folds">
+          <option value="none">None</option>
+          <option value="halves">Folded in half</option>
+          <option value="thirds">Folded in thirds, like a letter</option>
+          <option value="quarters">Folded in quarters</option>
+          <option value="eighths">Folded in eighths, like a map</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>Age</span>
+        <select data-k="age">
+          <option value="none">New</option>
+          <option value="edges">Yellowed edges</option>
+          <option value="spots">Yellowed edges and brown spots</option>
+        </select>
+      </label>
+    </details>
+
+    <details class="group">
+      <summary>Ink on paper</summary>
+      <label class="row">
+        <span>Text blend mode</span>
+        <select data-k="inkBlend">
+          <option value="normal">Normal, sits on top</option>
+          <option value="multiply">Multiply</option>
+          <option value="darken">Darken</option>
+          <option value="color-burn">Colour burn</option>
+          <option value="linear-burn">Linear burn</option>
+          <option value="luminosity">Luminosity</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>Paper texture through the ink <output data-out="inkLift" /></span>
+        <input type="range" min="0" max="100" step="1" data-k="inkLift" />
+      </label>
+      <label class="row check">
+        <input type="checkbox" data-k="inkUnder" />
+        <span>Folds, yellowing and spots go over the text</span>
       </label>
     </details>
 
     <details class="group">
       <summary>Ruled lines</summary>
+      <label class="row check">
+        <input type="checkbox" data-k="rules" />
+        <span>Show ruled lines</span>
+      </label>
       <div class="row">
         <span>Colour</span>
         <div class="pair">
@@ -182,15 +304,16 @@ const texts = [
       <p class="status" role="status" aria-live="polite" data-status></p>
     </details>
 
-    <p class="hint">Drag or scroll to pan. Ctrl + scroll or pinch to zoom. Arrow keys pan, + and − zoom, 0 resets the view, H hides these controls.</p>
+    <p class="hint">Drag or scroll to pan. Arrow keys pan, 0 goes back to the middle, H hides these controls. The canvas doesn't zoom.</p>
   </aside>
 
   <button type="button" class="show" data-show hidden>Show controls</button>
 </Base>
 
 <script>
-  import { createCanvas } from '../scripts/canvas';
+  import { createCanvas } from '../scripts/interactive/canvas';
   import fontList from '../data/test-fonts.json';
+  import paperList from '../data/test-papers.json';
 
   type Font = (typeof fontList)[number];
   type TextKey = 'name' | 'role' | 'short';
@@ -203,13 +326,23 @@ const texts = [
     leading: number;
     tracking: number;
     color: string;
+    effect: 'none' | 'graphite' | 'ink';
+    fxStrength: number;
+    fxSize: number;
   }
   interface State {
     name: TextStyle;
     role: TextStyle;
     short: TextStyle;
     paper: string;
+    texture: string;
     grain: number;
+    folds: 'none' | 'halves' | 'thirds' | 'quarters' | 'eighths';
+    age: 'none' | 'edges' | 'spots';
+    rules: boolean;
+    inkBlend: string;
+    inkLift: number;
+    inkUnder: boolean;
     ruleColor: string;
     ruleOpacity: number;
     ruleWidth: number;
@@ -223,19 +356,26 @@ const texts = [
 
   const TEXT_KEYS: TextKey[] = ['name', 'role', 'short'];
   const DEFAULTS: State = {
-    name: { text: 'Eklavya Nathani', font: 'Instrument Serif', weight: 400, italic: false, size: 96, leading: 96, tracking: -0.01, color: '#1e2a47' },
-    role: { text: 'UI/UX Designer', font: 'Instrument Serif', weight: 400, italic: true, size: 32, leading: 48, tracking: 0, color: '#4b4b4b' },
-    short: { text: 'A short line about what I design goes here. You can select this text.', font: 'Geist', weight: 400, italic: false, size: 18, leading: 32, tracking: 0, color: '#2b2a26' },
-    paper: '#fefbf1',
+    name: { text: 'Eklavya Nathani', font: 'EB Garamond', weight: 400, italic: true, size: 112, leading: 93, tracking: -0.01, color: '#5c5c5c', effect: 'ink', fxStrength: 100, fxSize: 4 },
+    role: { text: 'UI/UX Designer', font: 'Homemade Apple', weight: 400, italic: false, size: 38, leading: 96, tracking: 0, color: '#5c5c5c', effect: 'ink', fxStrength: 100, fxSize: 10 },
+    short: { text: 'A short line about what I design goes here. You can select this text.', font: 'EB Garamond', weight: 400, italic: false, size: 24, leading: 31, tracking: 0, color: '#2e2e2e', effect: 'ink', fxStrength: 31, fxSize: 6 },
+    paper: '#fefbef',
+    texture: 'recycled',
     grain: 100,
-    ruleColor: '#000000',
-    ruleOpacity: 9,
+    folds: 'none',
+    age: 'none',
+    rules: false,
+    inkBlend: 'multiply',
+    inkLift: 0,
+    inkUnder: true,
+    ruleColor: '#99c1f1',
+    ruleOpacity: 40,
     ruleWidth: 1,
     line: 32,
     snap: false,
     align: 'center',
-    width: 720,
-    gap: 32,
+    width: 610,
+    gap: 20,
     sheet: 2,
   };
   const STORE = 'test-tuner';
@@ -330,38 +470,131 @@ const texts = [
   const FALLBACKS: Record<string, string> = { Serif: 'serif', Sans: 'sans-serif', Mono: 'monospace', Handwriting: 'cursive' };
   const fallback = (f: Font) => FALLBACKS[f.group] ?? 'serif';
 
-  // The variables, in the order they are exported.
+  // The variables, in the order they are exported. The names are the ones in src/styles/tokens.css,
+  // with sizes in rem, so a pick can be pasted straight in. The third value, when there is one,
+  // is what gets exported instead of what the page uses, for paths that differ in the real site.
+  const rem = (px: number) => `${Number((px / 16).toFixed(4))}rem`;
+  const TOKEN_PREFIX: Record<TextKey, string> = { name: 'name', role: 'role', short: 'intro' };
+  const TOKEN_FONT: Record<TextKey, string> = { name: '--font-display', role: '--font-hand', short: '--font-text' };
+  const TOKEN_COLOR: Record<TextKey, string> = { name: '--color-name', role: '--color-role', short: '--color-intro' };
   const variables = () => {
     const [r, g, b] = hexToRgb(state.ruleColor);
-    const vars: [string, string][] = [
+    const tile = textureOf(state.texture);
+    const vars: [string, string, string?][] = [
       ['--paper', state.paper],
-      ['--grain', String(state.grain / 100)],
+      ['--paper-tile', tile.file ? `url('${tile.file}')` : 'none', tile.file ? `url('../assets/textures/${tile.file.split('/').pop()}')` : 'none'],
+      ['--paper-grain', String(state.grain / 100)],
+      ['--paper-folds', state.folds],
+      ['--paper-age', state.age],
+      ['--rules', state.rules ? 'on' : 'off'],
+      ['--ink-blend', state.inkBlend],
+      ['--ink-lift', String(state.inkLift / 100)],
+      ['--ink-under', state.inkUnder ? 'on' : 'off'],
       ['--rule', `rgb(${r} ${g} ${b} / ${state.ruleOpacity / 100})`],
       ['--rule-width', `${state.ruleWidth}px`],
-      ['--line', `${state.line}px`],
+      ['--line', rem(state.line)],
       ['--text-align', state.align],
-      ['--text-width', `${state.width}px`],
-      ['--short-gap', `${state.gap}px`],
+      ['--intro-width', rem(state.width)],
+      ['--intro-gap', rem(state.gap)],
     ];
     for (const k of TEXT_KEYS) {
       const t = state[k];
       const f = fontOf(t.font);
+      const p = TOKEN_PREFIX[k];
       vars.push(
-        [`--${k}-font`, `'${f.family}', ${fallback(f)}`],
-        [`--${k}-weight`, String(t.weight)],
-        [`--${k}-style`, t.italic ? 'italic' : 'normal'],
-        [`--${k}-size`, `${t.size}px`],
-        [`--${k}-leading`, `${leadingOf(t)}px`],
-        [`--${k}-tracking`, `${t.tracking}em`],
-        [`--${k}-color`, t.color],
+        [TOKEN_FONT[k], `'${f.family}', ${fallback(f)}`],
+        [`--${p}-weight`, String(t.weight)],
+        [`--${p}-style`, t.italic ? 'italic' : 'normal'],
+        [`--${p}-size`, rem(t.size)],
+        [`--${p}-leading`, String(Number((leadingOf(t) / t.size).toFixed(3)))],
+        [`--${p}-tracking`, `${t.tracking}em`],
+        [TOKEN_COLOR[k], t.color],
+        [`--${p}-ink-strength`, String(t.effect === 'ink' ? t.fxStrength / 100 : 0)],
+        [`--${p}-ink-size`, String(t.fxSize)],
       );
     }
     return vars;
   };
 
+  // Graphite: the letters are filled with the pencil colour, then three layers go on top.
+  // Flecks of paper where the graphite skipped, softer patches where the pressure eased off,
+  // and a faint sheen, because graphite catches the light a little.
+  const noise = (freq: number, octaves: number, alpha: [number, number], rgb: number[], size: number) => {
+    const [r, g, b] = rgb.map((v) => (v / 255).toFixed(3));
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='${octaves}' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} ${alpha[0]} 0 0 0 ${alpha[1]}'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>`;
+    return `url("data:image/svg+xml,${svg.replace(/"/g, "'").replace(/</g, '%3C').replace(/>/g, '%3E').replace(/#/g, '%23')}")`;
+  };
+
+  const applyEffect = (k: TextKey) => {
+    const t = state[k];
+    const el = $(`[data-text="${k}"]`);
+    const s = t.fxStrength / 100;
+    el.dataset.effect = t.effect;
+    el.style.setProperty('--fx-color', t.color);
+    if (t.effect === 'graphite') {
+      const paper = hexToRgb(state.paper);
+      // Bigger texture size means coarser grain, so a lower noise frequency.
+      const freq = (1.6 / t.fxSize).toFixed(3);
+      const flecks = noise(Number(freq), 2, [8 * s, -4.2 * s], paper, 200);
+      const pressure = noise(0.012, 2, [1.6 * s, -0.75 * s], paper, 600);
+      el.style.setProperty('--fx-flecks', flecks);
+      el.style.setProperty('--fx-pressure', pressure);
+      el.style.setProperty('--fx-sheen', String(0.22 * s));
+    }
+    if (t.effect === 'ink') {
+      document.querySelector(`[data-ink-grain="${k}"]`)?.setAttribute('baseFrequency', (2.4 / t.fxSize).toFixed(3));
+      document.querySelector(`[data-ink-rough="${k}"]`)?.setAttribute('scale', (4 * s).toFixed(2));
+      document.querySelector(`[data-ink-bleed="${k}"]`)?.setAttribute('stdDeviation', (0.6 * s).toFixed(2));
+      document.querySelector(`[data-ink-pool="${k}"]`)?.setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${(1.1 * s).toFixed(2)} ${(-0.25 * s).toFixed(2)}`);
+    }
+    for (const c of $$<HTMLInputElement>(`[data-fx-control="${k}"]`)) c.disabled = t.effect === 'none';
+  };
+
   const viewport = $('[data-viewport]');
   const sheet = $('[data-sheet]');
   const exportBox = $<HTMLTextAreaElement>('[data-export]');
+
+  // Paper texture, folds and age. A texture file is only requested once it's picked,
+  // because the browser fetches a background image when it's first used.
+  const textureOf = (id: string) => paperList.textures.find((t) => t.id === id) ?? paperList.textures[0];
+  const FOLDS: Record<State['folds'], { x: number[]; y: number[] }> = {
+    none: { x: [], y: [] },
+    halves: { x: [50], y: [] },
+    thirds: { x: [], y: [100 / 3, 200 / 3] },
+    quarters: { x: [50], y: [50] },
+    eighths: { x: [25, 50, 75], y: [50] },
+  };
+  // A crease is a thin shadow with a highlight beside it. The panels between creases tilt
+  // in turn, so each one catches a little more or less light, like a sheet that was folded.
+  const crease = (dir: string, at: number) =>
+    `linear-gradient(${dir}, transparent calc(${at}% - 6px), rgb(0 0 0 / 0.06) calc(${at}% - 1px), rgb(0 0 0 / 0.16) ${at}%, rgb(255 255 255 / 0.6) calc(${at}% + 1px), transparent calc(${at}% + 5px))`;
+  const panels = (dir: string, at: number[]) => {
+    const stops = [0, ...at, 100].map((p, i) => `rgb(0 0 0 / ${i % 2 ? 0.05 : 0}) ${p}%`);
+    return `linear-gradient(${dir}, ${stops.join(', ')})`;
+  };
+  const applyPaper = () => {
+    const t = textureOf(state.texture);
+    state.texture = t.id;
+    sheet.style.setProperty('--tex-image', t.file ? `url('${t.file}')` : 'none');
+    sheet.style.setProperty('--tex-size', t.sheet ? '100% 100%' : 'auto');
+    sheet.style.setProperty('--tex-repeat', t.sheet ? 'no-repeat' : 'repeat');
+    // Photos that keep their own colours sit on white, so the paper colour doesn't tint them.
+    sheet.style.backgroundColor = t.own ? '#ffffff' : '';
+    // Lift each texture to mid grey before it goes over the ink, whatever its own brightness.
+    sheet.style.setProperty('--lift-b', (128 / t.median).toFixed(3));
+    sheet.dataset.rules = state.rules ? 'on' : 'off';
+    sheet.dataset.inkUnder = state.inkUnder ? 'on' : 'off';
+    const f = FOLDS[state.folds] ?? FOLDS.none;
+    const layers = [
+      ...f.x.map((x) => crease('90deg', x)),
+      ...f.y.map((y) => crease('180deg', y)),
+      ...(f.x.length ? [panels('90deg', f.x)] : []),
+      ...(f.y.length ? [panels('180deg', f.y)] : []),
+    ];
+    $('[data-folds]').style.backgroundImage = layers.join(', ') || 'none';
+    const age = $('[data-age]');
+    age.dataset.age = state.age;
+  };
 
   const sizeSheet = () => {
     sheet.style.width = `${Math.round(innerWidth * state.sheet)}px`;
@@ -370,18 +603,20 @@ const texts = [
 
   const exportText = () => {
     const used = [...new Map(TEXT_KEYS.map((k) => [state[k].font, fontOf(state[k].font)])).values()];
-    const lines = variables().map(([n, v]) => `  ${n}: ${v};`);
+    const lines = variables().map(([n, v, out]) => `  ${n}: ${out ?? v};`);
     const texts = TEXT_KEYS.map((k) => `  ${k}: "${state[k].text}"`);
-    return `/* Fonts */\n@import url('${cssUrl(used)}');\n\n:root {\n${lines.join('\n')}\n}\n\n/* Text used\n${texts.join('\n')}\n*/`;
+    return `/* Fonts, for previewing. A new family also goes in astro.config.mjs, and its variable in here. */\n@import url('${cssUrl(used)}');\n\n/* If the paper changed, copy its file from public/textures to src/assets/textures. */\n:root {\n${lines.join('\n')}\n}\n\n/* Text used\n${texts.join('\n')}\n*/`;
   };
 
   // Write state to the page and the controls.
   const apply = () => {
     normalise();
     for (const [n, v] of variables()) sheet.style.setProperty(n, v);
+    applyPaper();
     for (const k of TEXT_KEYS) {
       ensureFont(fontOf(state[k].font));
       $(`[data-text="${k}"]`).textContent = state[k].text;
+      applyEffect(k);
     }
     syncControls();
     exportBox.value = exportText();
@@ -409,7 +644,10 @@ const texts = [
     line: (v) => `${v}px`,
     width: (v) => `${v}px`,
     gap: (v) => `${v}px`,
+    inkLift: (v) => `${v}%`,
     sheet: (v) => `${v} screens each way`,
+    fxStrength: (v) => `${v}%`,
+    fxSize: (v) => String(v),
   };
 
   const syncControls = () => {
@@ -472,6 +710,24 @@ const texts = [
     state.paper = toHex([255 - 5 * t, 255 - 15 * t, 255 - 55 * t]);
     apply();
   });
+
+  // Paper colour presets. The novel page also yellows the edges and adds spots.
+  for (const b of $$<HTMLButtonElement>('[data-paper-preset]')) {
+    b.addEventListener('click', () => {
+      const preset = paperList.colours.find((c) => c.hex === b.dataset.paperPreset);
+      state.paper = b.dataset.paperPreset!;
+      if (preset && 'age' in preset) state.age = preset.age as State['age'];
+      apply();
+    });
+  }
+
+  // Colour swatches for pencil grades and inks.
+  for (const b of $$<HTMLButtonElement>('[data-swatch]')) {
+    b.addEventListener('click', () => {
+      state[b.dataset.swatch as TextKey].color = b.dataset.hex!;
+      apply();
+    });
+  }
 
   // Step through fonts in list order.
   for (const b of $$<HTMLButtonElement>('[data-step]')) {
@@ -549,7 +805,7 @@ const texts = [
     position: fixed;
     inset: 0;
     overflow: hidden;
-    background: var(--edge);
+    background: var(--color-edge);
     cursor: grab;
     touch-action: none;
   }
@@ -577,9 +833,62 @@ const texts = [
   }
 
   .sheet::before {
-    background: url('/textures/paper.webp');
+    background-image: var(--tex-image, url('/textures/paper.webp'));
+    background-size: var(--tex-size, auto);
+    background-repeat: var(--tex-repeat, repeat);
     mix-blend-mode: multiply;
-    opacity: var(--grain, 1);
+    opacity: var(--paper-grain, 1);
+  }
+
+  .sheet[data-rules='off']::after {
+    display: none;
+  }
+
+  /* Folds sit over the rules, because a crease runs through whatever is printed on the paper. */
+  .folds,
+  .age {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .age {
+    mix-blend-mode: multiply;
+  }
+
+  /* With "go over the text" on, creases, yellowing and spots mark the ink as well as the paper. */
+  .sheet[data-ink-under='on'] .folds,
+  .sheet[data-ink-under='on'] .age {
+    z-index: 3;
+  }
+
+  /*
+    The paper's texture again, lifted to mid grey and laid over everything with soft light.
+    Brighter fibres lighten the ink and darker ones deepen it, so the paper's tooth shows
+    through the letters the way it does with real ink.
+  */
+  .lift {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background-image: var(--tex-image, none);
+    background-size: var(--tex-size, auto);
+    background-repeat: var(--tex-repeat, repeat);
+    filter: grayscale(1) brightness(var(--lift-b, 0.54)) contrast(3);
+    mix-blend-mode: soft-light;
+    opacity: var(--ink-lift, 0.6);
+  }
+
+  .age[data-age='edges'] {
+    background: radial-gradient(ellipse 75% 75% at 50% 50%, transparent 55%, rgb(196 160 100 / 0.3) 100%);
+  }
+
+  .age[data-age='spots'] {
+    background:
+      radial-gradient(ellipse 75% 75% at 50% 50%, transparent 55%, rgb(196 160 100 / 0.3) 100%),
+      url('/textures/paper-foxing.webp') center / 100% 100% no-repeat;
   }
 
   .sheet::after {
@@ -588,12 +897,14 @@ const texts = [
 
   .centre {
     position: absolute;
-    z-index: 1;
+    z-index: 2;
     left: 50%;
     top: 50%;
-    width: min(var(--text-width, 720px), 90vw);
+    width: min(var(--intro-width, 45rem), 90vw);
     transform: translate(-50%, -50%);
     text-align: var(--text-align, center);
+    /* Blend with the paper underneath, like ink soaked into it rather than laid on top. */
+    mix-blend-mode: var(--ink-blend, multiply);
   }
 
   .t {
@@ -603,35 +914,81 @@ const texts = [
   }
 
   .t-name {
-    font-family: var(--name-font);
+    font-family: var(--font-display);
     font-weight: var(--name-weight);
     font-style: var(--name-style);
     font-size: var(--name-size);
     line-height: var(--name-leading);
     letter-spacing: var(--name-tracking);
-    color: var(--name-color);
+    color: var(--color-name);
   }
 
   .t-role {
-    font-family: var(--role-font);
+    font-family: var(--font-hand);
     font-weight: var(--role-weight);
     font-style: var(--role-style);
     font-size: var(--role-size);
     line-height: var(--role-leading);
     letter-spacing: var(--role-tracking);
-    color: var(--role-color);
+    color: var(--color-role);
   }
 
   .t-short {
-    margin-top: var(--short-gap, 32px);
-    font-family: var(--short-font);
-    font-weight: var(--short-weight);
-    font-style: var(--short-style);
-    font-size: var(--short-size);
-    line-height: var(--short-leading);
-    letter-spacing: var(--short-tracking);
-    color: var(--short-color);
+    margin-top: var(--intro-gap, 2rem);
+    font-family: var(--font-text);
+    font-weight: var(--intro-weight);
+    font-style: var(--intro-style);
+    font-size: var(--intro-size);
+    line-height: var(--intro-leading);
+    letter-spacing: var(--intro-tracking);
+    color: var(--color-intro);
     cursor: text;
+  }
+
+  /* The effects sit on an inline span. Vertical padding on an inline element doesn't change the
+     line height, so the span can reach past ascenders, descenders and italic overhangs without
+     moving anything, and the graphite texture still covers the whole glyph. */
+  .fx {
+    padding: 0.2em 0.15em;
+    margin-inline: -0.15em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .fx[data-effect='graphite'] {
+    background-image:
+      var(--fx-flecks),
+      var(--fx-pressure),
+      linear-gradient(115deg, transparent 35%, rgb(255 255 255 / var(--fx-sheen, 0.1)) 50%, transparent 65%),
+      linear-gradient(var(--fx-color), var(--fx-color));
+    background-size:
+      200px 200px,
+      600px 600px,
+      100% 100%,
+      100% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+
+  .t-name .fx[data-effect='ink'] {
+    filter: url('#ink-name');
+  }
+
+  .t-role .fx[data-effect='ink'] {
+    filter: url('#ink-role');
+  }
+
+  .t-short .fx[data-effect='ink'] {
+    filter: url('#ink-short');
+  }
+
+  .defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
   }
 
   /* The tuner is plain on purpose, so it doesn't colour how the paper looks. */
@@ -712,6 +1069,26 @@ const texts = [
     grid-template-columns: minmax(0, 1fr) 76px;
     gap: 8px;
     align-items: center;
+  }
+
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .tuner button.swatch {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  .tuner button.swatch:hover {
+    background: var(--c);
+    transform: scale(1.1);
   }
 
   .font-pick {

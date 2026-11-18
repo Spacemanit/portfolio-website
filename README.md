@@ -1,13 +1,13 @@
 # Eklavya Nathani, portfolio
 
-The portfolio of Eklavya Nathani, a UI/UX designer. The whole site is a sheet of notebook paper with a very slight yellow tint, and it has two views:
+The portfolio of Eklavya Nathani, a UI/UX designer. It has two views, each on its own page:
 
-- **Interactive view** opens first on desktop. It is one bounded sheet torn from a spiral notebook, with the works, notes, hackathon tickets and a vinyl player laid out on it. Pan and zoom live in `src/scripts/canvas.ts` and are wired up on the test page so far. Dragging, sound and the name animation come next.
-- **Simple view** opens first on phones. It is a plain list: name, about, contact, then every project as a card. Projects with a case study open their own page.
+- **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. So far the sheet has the name, the role line and a short text. The works, the about area, the résumé and the music player come next.
+- **Simple view** (`/simple`) opens first on phones. It is a plain page in flat paper colour: the name, about, contact, then every project as a card. Projects with a case study link to their own page at `/work/<project>/`.
 
-A torn paper tab at the bottom of the screen switches between the views. `?view=simple` in the URL opens simple view directly, and the last choice is remembered.
+A small link in the bottom corner switches views, and the site remembers the choice. `/?view=interactive` opens the canvas on any device.
 
-Settled decisions, the stack and the working rules are in `CLAUDE.md`. Planning notes (the idea board, the content guide and the design rules) are kept locally and aren't part of this repo.
+`CLAUDE.md` has the working rules. The design rules, the plan and the idea board are kept locally and aren't part of this repo.
 
 ## Running it
 
@@ -18,56 +18,66 @@ npm install
 npm run dev       # local server at http://localhost:4321
 npm run build     # static site in dist/
 npm run preview   # serve dist/ locally
-npm run check     # type-check .astro and .ts files
+npm run check     # token check, then type-check .astro and .ts files
 ```
+
+`npm run check` fails if a component has a raw hex colour or if the theme colour in `src/config/site.ts` doesn't match `--paper` in `tokens.css`.
 
 ## Branches and deploying
 
 - `dev` is where all work goes. Push here.
 - `prod` is the live site. Nobody pushes to it directly. It only moves when `dev` is merged into it through a pull request.
 
-Every change to `prod` runs `.github/workflows/deploy.yml`, which builds the site and publishes it to GitHub Pages. In the repo settings, set Pages > Source to "GitHub Actions" and add the custom domain there. Under Settings > Environments > github-pages, make sure `prod` is allowed to deploy.
+`.github/workflows/check.yml` runs the check and the build on every push to `dev` and on pull requests. Every change to `prod` runs `.github/workflows/deploy.yml`, which builds the site and publishes it to GitHub Pages. In the repo settings, set Pages > Source to "GitHub Actions" and add the custom domain there. Under Settings > Environments > github-pages, make sure `prod` is allowed to deploy.
 
 ## Folder structure
 
 ```
 .
-├── .github/workflows/deploy.yml   Build and publish to GitHub Pages
-├── astro.config.mjs               Astro config (MDX integration)
-├── tsconfig.json                  Strict TypeScript
-├── CLAUDE.md                      Settled decisions, the stack and the working rules
+├── .github/workflows/
+│   ├── check.yml                  Check and build on pushes to dev and on pull requests
+│   └── deploy.yml                 Build and publish to GitHub Pages when prod changes
+├── astro.config.mjs               Astro config, MDX and the fonts API
+├── postcss.config.mjs             Shares the @custom-media breakpoints in tokens.css
+├── scripts/check-tokens.mjs       The token check in npm run check
 ├── public/
 │   ├── Eklavya-Nathani-Resume.pdf The résumé download
 │   ├── favicon.svg
-│   └── textures/paper.webp        Tileable paper texture
+│   └── textures/                  Paper textures the /test page compares
 └── src/
-    ├── assets/projects/           Project images, optimised at build time
+    ├── assets/
+    │   ├── projects/              Project images, optimised at build time
+    │   └── textures/              The canvas paper tile
     ├── components/
-    │   ├── case-study/Decision.astro   One design decision with a margin note
-    │   ├── ContactLine.astro      Email, résumé and LinkedIn
-    │   ├── InteractiveView.astro  The paper sheet and everything on it
-    │   ├── ProjectCard.astro      One card in simple view
-    │   ├── SimpleView.astro       The plain list view
-    │   └── Switcher.astro         The torn tab that switches views
+    │   ├── shared/                RoleText (the "UI/UX Designer" line), Switcher
+    │   └── simple/                Intro, ContactLine, ProjectList, ProjectCard
+    ├── config/
+    │   ├── canvas.ts              Canvas behaviour: the 85% scale, the touch zoom limit, momentum
+    │   └── site.ts                The phone threshold and the theme colour
     ├── content.config.ts          The projects collection and its fields
-    ├── content/projects/          One file per project
+    ├── content/projects/          One file per project. Case studies are .mdx
     ├── data/
-    │   ├── site.ts                Name, email, awards, links, credits
-    │   └── test-fonts.json        Fonts for the test page, with their real weights and italics
-    ├── scripts/canvas.ts          Pan and zoom for the sheet
+    │   ├── site.ts                Name, role, email, links, credits
+    │   ├── test-fonts.json        Fonts for the /test page
+    │   └── test-papers.json       Paper colours and textures for the /test page
     ├── layouts/
     │   ├── Base.astro             The HTML shell, and the script that picks the view
-    │   └── CaseStudy.astro        The shared case study layout
+    │   └── CaseStudy.astro        A plain reading page for case studies, until the new layout
     ├── pages/
-    │   ├── index.astro            Home: both views and the tab
-    │   ├── test.astro             Canvas test page for tuning fonts, paper and lines
+    │   ├── index.astro            The canvas
+    │   ├── simple.astro           Simple view
+    │   ├── test.astro             The tuning page for fonts, paper and ink. It ships with the site
     │   └── work/[slug].astro      One page per case study
+    ├── scripts/
+    │   ├── interactive/canvas.ts  Panning, momentum, keys and pinch zoom on touch screens
+    │   └── shared/                tokens.ts (read tokens in scripts), view.ts (remember the view)
     └── styles/
-        ├── base.css               Fonts, paper, ruled lines, focus, reduced motion
-        └── tokens.css             Colours, fonts and the ruled grid
+        ├── global.css             The cascade layer order, and the page turn between views
+        ├── tokens.css             Every colour, font, size, space and duration
+        ├── reset.css
+        ├── base.css               Element defaults, focus, reduced motion, high contrast
+        └── utilities.css          visually-hidden
 ```
-
-Planning notes, research, screenshots, scratch mockups and the source résumé stay on the local machine. `.gitignore` keeps them out of the repo.
 
 ## Adding a project
 
@@ -88,25 +98,9 @@ Planning notes, research, screenshots, scratch mockups and the source résumé s
    ---
    ```
 
-3. Add the project to the `works` list in `src/components/InteractiveView.astro` with its place on the sheet.
-
 ## Writing a case study
 
-Set `caseStudy: true`, use `.mdx` instead of `.md`, and write the text under the front matter. The page appears at `/work/<file name>/`. Start with the result, then the process. Each design decision goes in a `Decision`:
-
-```mdx
-import Decision from '../../components/case-study/Decision.astro';
-
-## Result
-
-What happened, in a few lines.
-
-<Decision title="Filters moved above the results" focus="0.3 0.25 2" note="seen first now">
-  Why, and the option you rejected.
-</Decision>
-```
-
-`focus` is the point of the screenshot to zoom into, from 0 to 1 across and down, then how far to zoom. `note` is the handwritten margin note.
+Set `caseStudy: true`, use `.mdx` instead of `.md`, and write the text under the front matter with `##` headings. The page appears at `/work/<file name>/`. The case study layout is being redesigned, so for now it is a plain reading page.
 
 ## Before every publish
 
@@ -125,5 +119,5 @@ grep -rnE "\[[a-zA-Z][^]]*\]|lorem" src/content src/data src/components
 
 ## Credits
 
-- Paper texture: [Paper001](https://ambientcg.com/view?id=Paper001) from ambientCG, CC0.
-- Fonts: not chosen yet. The current stand-ins, Shantell Sans and Atkinson Hyperlegible Next, are under the SIL Open Font License.
+- Paper textures from ambientCG, CC0: [Paper002](https://ambientcg.com/view?id=Paper002) (recycled board, on the canvas), and [Paper001](https://ambientcg.com/view?id=Paper001) (fine) and [Paper006](https://ambientcg.com/view?id=Paper006) (mottled) on `/test`.
+- Fonts: EB Garamond and DM Sans under the SIL Open Font License, and Homemade Apple under the Apache License 2.0. Astro's fonts API downloads them from Fontsource and serves them from the site.

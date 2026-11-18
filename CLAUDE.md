@@ -1,98 +1,45 @@
 # Portfolio website
 
-This is the portfolio of Eklavya Nathani, a UI/UX designer. The site has two modes, simple view and interactive view. The theme is paper, and the paper is a very slight yellow.
+The portfolio of Eklavya Nathani, a UI/UX designer. It has two views: an interactive paper canvas at `/` and a plain simple view at `/simple`. Eklavya doesn't write code. Claude writes all of it, and Eklavya reviews the result.
 
-## How to work here
+## Where things are written down
 
-- Before making anything, run /grilling (through the Skill tool) to settle the details with Eklavya first.
-- Always use /design-guidelines and /frontend-design:frontend-design when building or reviewing UI.
-- Follow `DESIGN.md` for colour, type, motion, interaction, accessibility and copy rules. `README.md` describes the folder structure.
-- Read `portfolio-site-guide.md` in full whenever planning the structure of the website. It sets what goes on the site and how content is ordered. Its card and labelling rules come from research on traditional portfolios, so they apply to simple view, not the interactive canvas.
-- Build nothing unless asked. Ideas go on `idea-board.md`, not into mockups.
-- Do not take Eklavya's words too literally. Understand the feel, then improvise from it.
-- Before writing any copy or prose, invoke the unslop skill.
-- Keep the plan and ideas in `idea-board.md`. When rewriting it, replace old text and format, because it collects repeated material.
-- Eklavya writes the case studies. Use placeholders and never invent project content, numbers or wins.
-- Do not add Claude or Anthropic attribution anywhere, including commits and PRs.
+- `notes/DESIGN.md`: how the site looks, moves and reads, and every settled design decision. Read it before any UI work.
+- `notes/PLAN.md`: pages, stack, how the code is built, build phases and what's done.
+- `notes/idea-board.md`: ideas and open questions. Nothing on it is built until Eklavya asks.
+- `notes/portfolio-site-guide.md`: what content goes on the site and in what order. Read it in full when planning structure. Its card and labelling rules apply to simple view, not the canvas.
+- `README.md`: how to run the site and the folder structure.
+
+When something is settled, write it into the one file it belongs in and replace the old text. Don't add a second version beside it. When a design value changes, update `notes/DESIGN.md` and `src/styles/tokens.css` in the same session.
+
+## Top rule: it must not look AI-made
+
+Eklavya designs this site by hand. If it reads as an AI-generated website, it fails as a designer's portfolio. This outranks every other style choice.
+
+- Yellowish paper and a serif name are already two thirds of the common AI look. Never add the third: a terracotta, clay, brick, rust or burnt-orange accent, anywhere.
+- No accent pen and no highlighter.
+- None of the generated defaults: tracked all-caps eyebrows, middle-dot separators, "Word — fragment" labels, monospace data labels, arrows after link text, identical rounded cards with one soft grey shadow, gradient washes, a near-black page with one acid accent, broadsheet hairline layouts, filled pill buttons.
+- If a choice is one you'd make for any portfolio rather than this one, change it and say why.
+
+## How to work
+
+- Make the visual and design calls yourself. That is the job. Ask Eklavya only about content, assets and facts, and use `/grilling` before building a new feature or changing the structure.
+- Use `/design-guidelines` and `/frontend-design:frontend-design` when building or reviewing UI.
+- Invoke the unslop skill before writing any copy, docs or commit messages.
+- Build nothing unless asked. Ideas go on the idea board, not into mockups.
+- Don't take Eklavya's words too literally. Understand the feel, then improvise from it.
+- Never add real facts (roles, dates, wins, numbers, project details). Use `[placeholders]` and lorem ipsum until Eklavya provides them. Eklavya writes the case studies.
+- Never hardcode design values in components. Colours, fonts, sizes, spacing, radii, shadows and durations live in `src/styles/tokens.css`. Behaviour numbers such as the canvas scale live in `src/config/`.
+- Build everything responsive: `rem` for sizes, `clamp()` for headings and margins, container queries for components, `px` only for hairlines.
+- `/test` is a permanent tuning page. Never delete it or its data files.
+- Write code comments like a person explaining why, in plain sentences. Skip comments that restate the code.
+- Never credit Claude, Anthropic or any AI tool anywhere: commits, PRs, code or docs. No Co-Authored-By lines.
 
 ## Git and GitHub
 
-- There are two branches. `dev` is where all work goes. `prod` is the live site that GitHub Pages serves.
-- Never commit to `prod` and never push to it. Always push to `dev`. Changes reach `prod` only when Eklavya merges `dev` into it through a pull request.
-- Commit at human intervals: one commit per meaningful change, such as a feature, a fix or a content update. Not one giant commit at the end, and not one commit per file save.
-- Write commit messages the way a person would. A short subject in sentence case and the imperative, such as "Add pan and zoom to the canvas", plus a body only when the reason isn't obvious. No prefixes like "feat:", no emoji, and no AI attribution or Co-Authored-By lines.
-- Only the website build and `CLAUDE.md` go to GitHub. `README.md` stays too, because it documents the build. Planning notes (`idea-board.md`, `portfolio-site-guide.md`, `DESIGN.md`), `scratch/`, `research/`, `Information/` and `.claude/` are in `.gitignore` and stay local. Add anything new that isn't part of the build to `.gitignore` as well.
-- Write code comments like a person explaining why something is done, in plain sentences. Skip comments that only restate the code.
-- Stage files by explicit path, never `git add -A` or `git add .`, so local-only files can't slip in.
-
-## Decisions
-
-Settled in the grilling on 2026-11-18 and updated in the build review the same day.
-
-### Launch
-- Both views ship together at launch.
-- Desktop opens in the interactive view. Phones open in simple view.
-
-### Look and feel
-- Paper everywhere, including case study pages. The paper has a very slight yellow tint, much less yellow than the first build (`#fdfbf3` to start, tuned on `/test`).
-- Ruled lines are light black. There is no red margin line.
-- Paper is pre-rendered tileable images (fibres, tint). The ruled lines are drawn in code.
-- Graphite text is for stylised text only: the name, "UI/UX Designer", headings, sticky notes, tickets and margin annotations. It is a grain texture masked over the font. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
-- Ink is used only for the name and for handwritten annotations on case studies. A pencil stroke is the writing-in effect for graphite text.
-- Picked-up elements grow and get a slight shadow. Any other border, glow or lighting use is open, so ask.
-- The earlier dark and light mode, no-shadow and less-pixelated-type direction is dropped.
-- Fonts are not chosen. Eklavya turned down the playful handwriting pairings (Shantell Sans, Playpen Sans, Reenie Beanie, Edu, Gochi Hand). Candidates with other feels are on the `/test` page.
-- The paper tile is ambientCG Paper001 (CC0), tinted. Eklavya may replace it by hand.
-
-### Projects
-- Every project is a card. Only the projects with a case study open: Lume, Udemy redesign and Plenova.
-- Morpheus, Wivme and Pizzaloca are cards that don't open, and more projects will be added. The earlier short sheet for Morpheus and Wivme is dropped.
-
-### Interactive view
-- One bounded sheet, like a page torn from a spiral notebook, about two screens wide and two tall at most. Smaller is fine, and the final size comes from a test build. The torn edge and holes show on a black background when the visitor pans or zooms out to the edge. Pan works in every direction.
-- Zoom out stops when the whole sheet fits the screen with a small black margin. Zoom in stops where body text reaches about 150%.
-- The view opens centred on the name, "UI/UX Designer" and a short text. On load the name writes itself in, one handwritten ink letter at a time, with the garbled voice and the letters shaking or bouncing. Fluff objects sit around it. A few useful objects sit at the corners, some fully visible and some partly cut off.
-- No cap on the number of objects. Fluff can be removed if the sheet feels busy. The works are the largest and most visible, and have no headings or card text.
-- Every work uses the same hover, a rough pencil circle drawn around it.
-- Useful objects: contact (a sticky note with the email), résumé (a folded sheet that downloads), and the sound toggle.
-- The vinyl player sits near the middle. Record sleeves are music only and are separate from the projects. The player is the one memorable effect, and other motion stays quiet.
-- Fluff objects: pencil doodles, a paperclip, torn scraps. The coffee cup is held back until Eklavya sees a version that works.
-- Hackathon tickets show only wins that are named exactly and confirmed. No "4x winner" or total count anywhere.
-- The Figma-style pointer is the cursor, with no trail. Touch screens keep the system cursor.
-
-### Simple view
-- A minimal opening with the name and an about me, then a contact line with the email and a résumé link.
-- Every project is a card with a title, type, role and one line, strongest first. Only the case study cards are clickable.
-- Each image de-pixelates once when it first comes into view, in under half a second. There is no other scroll effect.
-- The switcher is a small torn paper tab fixed at the bottom of the screen, not a canvas object.
-
-### Case studies
-- One shared layout for all three, with the result first. The screenshot stays pinned, and each decision points at a part of it by zooming in on that part, not by boxing it. Handwritten margin notes sit beside it, and screenshots look like printed sheets.
-- Each case study has its own URL. In the interactive view that URL opens as a sheet sliding over the canvas. Escape or a close tab returns to the exact spot, and the browser back button closes the sheet. Anywhere else it is a normal page.
-
-### Sound
-- Sound starts on the visitor's first click, because browsers block audio before that. A mute toggle is always visible.
-- No sound while panning. Sounds play only for single events, such as picking up, dropping and placing a record.
-- Music plays only when a record is placed on the player or the player is clicked.
-- Eklavya will choose the music and sound sources later. Credit anything Eklavya did not make.
-
-### Accessibility
-- Every canvas object is reachable with Tab and opens with Enter. Arrow keys pan and +/- zoom. Tabbing to an object pans the canvas to it.
-- Every drag has a click and keyboard alternative.
-- Reduced motion turns off drift, the tape peel, the music symbols, de-pixelation and the letter shake and bounce.
-- Plain readable text is the default for anything a visitor must read.
-
-### Stack
-- Astro with TypeScript, static output. `package.json` already has Astro ^7.4.7. The old repo files do not constrain anything else.
-- The canvas is real DOM moved with CSS transforms and pointer events, not a canvas element or WebGL, so text stays selectable and focus stays visible.
-- No UI framework such as React. The canvas, dragging and the case study sheet are plain TypeScript scripts.
-- Pan, zoom and drag are written by hand with pointer events. Drag-and-drop libraries are built for reordering lists and don't fit.
-- Animation uses CSS and the Web Animations API. Add Motion (motion.dev) only if the pick-up and drop springs feel flat without it.
-- After a zoom ends, remove `will-change` from the canvas so the browser redraws text sharply.
-- Sound uses the Web Audio API directly. The garbled voice is made with oscillators and needs no audio files. Music files load when a record first plays.
-- Case studies are Markdown or MDX in Astro content collections, with components for the pinned screenshot, the decision zooms and the margin notes, so Eklavya writes text, not code.
-- Images go through Astro's image pipeline for AVIF/WebP and responsive sizes. Check the Astro 7 docs for the current API before using it.
-- The de-pixelation draws the loaded image to a small canvas with image smoothing turned off, stepping up the size.
-- Fonts are self-hosted through Fontsource packages.
-- Hosting is GitHub Pages. `.github/workflows/deploy.yml` builds and deploys whenever `prod` changes. Eklavya connects the custom domain in the repo settings.
-- Eklavya doesn't write code. Claude writes all of it, and Eklavya reviews the result.
+- `dev` is where all work goes. `prod` is the live site that GitHub Pages serves.
+- Never commit or push to `prod`. Changes reach it only through a pull request from `dev`, merged when Eklavya asks.
+- One commit per meaningful change, such as a feature, a fix or a content update.
+- Commit messages: a short subject in sentence case and the imperative, such as "Add pan and zoom to the canvas", and a body only when the reason isn't obvious. No prefixes like "feat:" and no emoji.
+- Only the website build, `CLAUDE.md` and `README.md` go to GitHub. `notes/`, `scratch/`, `research/`, `Information/` and `.claude/` stay local through `.gitignore`. Add anything new that isn't part of the build to `.gitignore`.
+- Stage files by explicit path, never `git add -A` or `git add .`.

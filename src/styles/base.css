@@ -1,65 +1,28 @@
-@import '@fontsource-variable/shantell-sans/full.css';
-@import '@fontsource-variable/atkinson-hyperlegible-next';
-@import './tokens.css';
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
+/* Simple view and the case studies are flat paper colour. Only the canvas sheet draws the
+   texture, so visitors on a slow connection never download it unless they open the canvas. */
+/* Keyboard focus and in-page jumps stop short of the fixed switcher, so it never covers what's focused. */
 html {
-  color-scheme: light;
-  -webkit-text-size-adjust: 100%;
+  scroll-padding-block-end: calc(var(--switcher-height) + var(--switcher-inset) * 2);
 }
 
 body {
-  margin: 0;
-  background: url('/textures/paper.webp') var(--paper);
-  background-blend-mode: multiply;
-  color: var(--text);
-  font: 18px / var(--line) var(--font-body);
+  background: var(--color-page);
+  color: var(--color-text);
+  font: var(--step-body) / var(--line) var(--font-text);
   text-rendering: optimizeLegibility;
 }
 
-img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-
-h1,
-h2,
-h3,
-p,
-ul,
-ol,
-figure,
-dl,
-dd {
-  margin: 0;
-}
-
-/* Notebook paper: faint black rules over the tinted tile. No red margin line, that's on purpose. */
-.ruled {
-  background-color: var(--paper);
-  background-image:
-    repeating-linear-gradient(180deg, transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line)),
-    url('/textures/paper.webp');
-  background-blend-mode: normal, multiply;
-}
-
-/* Stylised text: name, headings, notes, tickets, margin notes. */
+/* Stylised text: the role line and handwritten notes. Never used for anything a visitor must read. */
 .hand {
   font-family: var(--font-hand);
-  color: var(--graphite);
+  color: var(--color-muted);
   font-weight: 500;
 }
 
 a {
-  color: var(--ink);
+  color: var(--color-link);
   text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  text-underline-offset: var(--underline-offset);
 }
 
 a:hover {
@@ -67,32 +30,27 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline: 2px solid var(--color-link);
+  outline-offset: 0.1875rem;
   border-radius: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-text) 18%, transparent);
 }
 
 .skip-link {
   position: absolute;
-  left: 16px;
+  left: 1rem;
   top: -100px;
   z-index: 100;
-  padding: 8px 12px;
-  background: var(--paper);
-  color: var(--ink);
+  padding: 0.5rem 0.75rem;
+  background: var(--color-page);
+  color: var(--color-link);
 }
 
 .skip-link:focus {
-  top: 16px;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  top: 1rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -103,5 +61,17 @@ a:hover {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Windows high contrast mode: ink goes back to plain system text. */
+@media (forced-colors: active) {
+  body {
+    background: Canvas;
+  }
+
+  .fx,
+  .hand {
+    color: CanvasText;
   }
 }

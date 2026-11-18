@@ -1,0 +1,33 @@
+/* Later layers always win over earlier ones, whatever the selectors, so a component style
+   never has to fight a base style. Component <style> blocks sit in the components layer. */
+@layer reset, tokens, base, components, utilities;
+
+@import './tokens.css';
+@import './reset.css' layer(reset);
+@import './base.css' layer(base);
+@import './utilities.css' layer(utilities);
+
+/* Switching between the views turns the page. Browsers that don't support cross-document
+   view transitions just load the next page. Reduced motion keeps the plain load. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root) {
+    animation: none;
+  }
+
+  ::view-transition-new(root) {
+    animation: page-turn var(--duration-turn) var(--ease-out) both;
+  }
+
+  @keyframes page-turn {
+    from {
+      clip-path: inset(0 0 0 100%);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}

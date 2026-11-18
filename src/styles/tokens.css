@@ -1,30 +1,185 @@
-/* Design tokens. Change a value here and it changes across the whole site. */
-:root {
-  /* Colours come from real stationery, nothing made up */
-  /* The paper tile is untinted. --paper tints it through multiply. */
-  --paper: #fdfbf3;
-  --rule: rgb(0 0 0 / 0.09);
-  --graphite: #4b4b4b;
-  --ink: #1e2a47;
-  --text: #2b2a26;
-  --edge: #000000;
-  --note: #f3e27a;
-  --slip: #fffaf0;
+/*
+  Every design value on the site lives here, and this is the only CSS file with raw colours and
+  sizes. There are three layers, each built on the one before:
+    1. Raw values: the palette and the scales.
+    2. Roles: what a value is for.
+    3. Components: values one kind of object needs.
+  Components read roles and component tokens, never raw values. Picks from /test go in here.
+*/
 
-  /* Type. Swap a face by changing one line. */
-  --font-hand: 'Shantell Sans Variable', 'Segoe Print', cursive;
-  --font-body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+/* Breakpoints. They're in em because older Safari mishandles rem inside media queries. */
+@custom-media --narrow (max-width: 47.5em);
+@custom-media --wide (min-width: 64em);
 
-  /* Ruled grid. Text sits on multiples of --line. */
-  --line: 32px;
-  --margin-x: 88px;
-
-  --tab-height: 56px;
-  --measure: 62ch;
+/* Tokens that scripts read. Registering them as lengths makes the browser hand over pixels,
+   so a script can do maths with a value that was written in rem. */
+@property --line {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --canvas-edge {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --canvas-fit-margin {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --canvas-key-step {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --canvas-key-step-large {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --duration-quick {
+  syntax: '<time>';
+  inherits: true;
+  initial-value: 0s;
+}
+@property --duration-turn {
+  syntax: '<time>';
+  inherits: true;
+  initial-value: 0s;
 }
 
-@media (max-width: 760px) {
+@layer tokens {
   :root {
-    --margin-x: 32px;
+    /* 1. Raw values */
+
+    /* Paper. The tile is untinted and --paper tints it through multiply. The tile is recycled
+       board with flecks, from ambientCG Paper002 (CC0), in greyscale. */
+    --paper: #fefbef;
+    --paper-tile: url('../assets/textures/paper-recycled.webp');
+    --paper-slip: #fffaf0;
+    --black: #000000;
+
+    /* Real pencil grades and inks, so every colour can be checked against something that exists. */
+    --graphite-hb: #5c5c5c;
+    --graphite-mid: #4b4b4b;
+    --graphite-6b: #2e2e2e;
+    --ink-warm-black: #2b2a26;
+    /* Not used yet. Eklavya may use a blue for some sub-headings; the shade isn't picked. */
+    --ink-fountain-blue: #26418f;
+
+    /* Pale blue rules. Not drawn anywhere for now, kept because Eklavya likes the colour. */
+    --rule-blue: rgb(153 193 241 / 0.4);
+
+    /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
+    --step-name: clamp(3.5rem, 2rem + 5vw, 7rem);
+    --step-role: clamp(1.75rem, 1.25rem + 1.5vw, 2.375rem);
+    --step-intro: clamp(1.25rem, 1rem + 0.75vw, 1.5rem);
+    --step-title: clamp(2.75rem, 1.75rem + 3vw, 4.5rem);
+    --step-card-title: 1.75rem;
+    --step-card-title-feature: 2.25rem;
+    --step-body: 1.125rem;
+    --step-small: 0.9375rem;
+
+    /* The ruled grid. It's fixed in rem, so the rules stay evenly spaced on every screen and
+       still follow the browser font size. Lines, gaps and margins are multiples of it. */
+    --line: 2rem;
+
+    /* 2. Roles */
+    --color-page: var(--paper);
+    --color-text: var(--ink-warm-black);
+    --color-muted: var(--graphite-mid);
+    --color-name: var(--graphite-hb);
+    --color-role: var(--graphite-hb);
+    --color-intro: var(--graphite-6b);
+    --color-link: var(--graphite-6b);
+    /* Headings are the same grey-black as the text. Only some sub-headings may turn blue later. */
+    --color-heading: var(--color-text);
+    --color-surface: var(--paper-slip);
+    --color-edge: var(--black);
+    --color-rule: var(--rule-blue);
+
+    --font-display: var(--font-eb-garamond);
+    --font-hand: var(--font-homemade-apple);
+    --font-text: var(--font-eb-garamond);
+    --font-ui: var(--font-dm-sans);
+
+    --margin-x: clamp(1rem, 6vw, 5.5rem);
+    --space-section: calc(var(--line) * 3);
+    --space-gutter: 2rem;
+    /* The gap between items on one line, such as the contact links and a card's type, role and year. */
+    --space-inline: 1.25rem;
+    --page-width: 60rem;
+    --heading-weight: 500;
+    --underline-offset: 0.1875rem;
+    --underline-offset-title: 0.375rem;
+    --measure: 62ch;
+    --target-min: 2.75rem;
+    --radius-patch: 0.75rem;
+    --radius-card: 0.75rem;
+    --color-placeholder: color-mix(in srgb, var(--color-text) 8%, var(--color-page));
+
+    --duration-quick: 150ms;
+    --duration-turn: 400ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* 3. Components */
+
+    /* The paper, as picked on /test. Grain runs 0 to 1. */
+    --paper-grain: 1;
+    --paper-folds: none;
+    --paper-age: none;
+    --rules: off;
+    --rule: var(--color-rule);
+    --rule-width: 1px;
+
+    /* The name block on the canvas, as tuned on /test on 2026-11-18, second round. Sizes are the
+       full-size picks and shrink on small screens. Leading is a ratio of the size. */
+    --name-weight: 400;
+    --name-style: italic;
+    --name-size: var(--step-name);
+    --name-leading: 0.82;
+    --name-tracking: -0.01em;
+    --role-weight: 400;
+    --role-style: normal;
+    --role-size: var(--step-role);
+    --role-leading: 2.5;
+    --role-tracking: 0em;
+    /* Room before the "I" and either side of the slash in "UI/UX", so the letters don't run together. */
+    --role-i-space: 0.1em;
+    --role-slash-space: 0.12em;
+    --intro-weight: 400;
+    --intro-style: normal;
+    --intro-size: var(--step-intro);
+    --intro-leading: 1.3;
+    --intro-tracking: 0em;
+    --intro-width: 38rem;
+    --intro-gap: 1.25rem;
+    --text-align: center;
+
+    /* Ink on the name block. Strength runs 0 to 1 and texture size 1 to 10, as on /test. */
+    --name-ink-strength: 1;
+    --name-ink-size: 4;
+    --role-ink-strength: 1;
+    --role-ink-size: 10;
+    --intro-ink-strength: 0.31;
+    --intro-ink-size: 6;
+    /* The text block multiplies into the paper. The paper texture isn't laid back over the ink. */
+    --ink-blend: multiply;
+    --ink-lift: 0;
+    --ink-under: on;
+
+    /* The canvas sheet is two screens each way until the rem sheet comes in the canvas phase. */
+    --sheet-width: 200vw;
+    --sheet-height: 200vh;
+    --canvas-edge: 4rem;
+    --canvas-fit-margin: 2rem;
+    --canvas-key-step: 6rem;
+    --canvas-key-step-large: 18rem;
+
+    /* The view switcher, fixed in the bottom corner. Its height is the minimum touch target. */
+    --switcher-height: var(--target-min);
+    --switcher-inset: 1rem;
+    --switcher-padding: 1rem;
   }
 }

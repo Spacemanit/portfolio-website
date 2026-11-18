@@ -1,27 +1,197 @@
 ---
+// The home page: a sheet of paper you pan around, opening on the name, the role and a short text.
+// Every look value comes from src/styles/tokens.css. The values were picked on /test.
 import Base from '../layouts/Base.astro';
-import InteractiveView from '../components/InteractiveView.astro';
-import SimpleView from '../components/SimpleView.astro';
-import Switcher from '../components/Switcher.astro';
+import Switcher from '../components/shared/Switcher.astro';
+import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
+
+// One ink filter per text, so each can bleed by its own amount.
+const inks = ['name', 'role', 'intro'] as const;
 ---
 
-<Base title={`${site.name}, ${site.role}`} pickView>
-  <main id="main">
-    <InteractiveView />
-    <SimpleView />
+<Base title={`${site.name}, ${site.role}`} chooseView>
+  <main id="main" class="viewport" data-viewport>
+    <div class="sheet" data-sheet>
+      <div class="centre" data-start>
+        <h1 class="t t-name"><span class="fx">{site.name}</span></h1>
+        <p class="t t-role"><span class="fx"><RoleText /></span></p>
+        <p class="t t-intro"><span class="fx">{site.shortText}</span></p>
+      </div>
+    </div>
   </main>
-  <Switcher />
+  <Switcher to="simple" />
+
+  <!--
+    The displacement roughs up the edges a touch, the blur lets them bleed, and a slow noise
+    darkens spots where ink pools. The numbers are set from the tokens in the script below.
+  -->
+  <svg class="defs" aria-hidden="true" focusable="false">
+    {
+      inks.map((key) => (
+        <filter id={`ink-${key}`} x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB" data-ink={key}>
+          <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="4" result="grain" />
+          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.5" xChannelSelector="R" yChannelSelector="G" result="rough" />
+          <feGaussianBlur in="rough" stdDeviation="0.3" result="bleed" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="pool" />
+          <feColorMatrix in="pool" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 -0.1" result="poolAlpha" />
+          <feComposite in="poolAlpha" in2="bleed" operator="in" result="pooled" />
+          <feMerge>
+            <feMergeNode in="bleed" />
+            <feMergeNode in="pooled" />
+          </feMerge>
+        </filter>
+      ))
+    }
+  </svg>
 </Base>
 
-<style is:global>
-  html[data-view='interactive'] .view-simple,
-  html:not([data-view='interactive']) .view-interactive {
-    display: none;
+<script>
+  import { createCanvas } from '../scripts/interactive/canvas';
+  import { readNumber } from '../scripts/shared/tokens';
+
+  const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
+  const sheet = document.querySelector<HTMLElement>('[data-sheet]')!;
+  const start = document.querySelector<HTMLElement>('[data-start]')!;
+
+  // SVG filter attributes can't read CSS variables, so the ink numbers are copied over from
+  // the tokens once at load. Strength runs 0 to 1 and texture size 1 to 10.
+  for (const filter of document.querySelectorAll<SVGFilterElement>('[data-ink]')) {
+    const key = filter.dataset.ink!;
+    const s = readNumber(`--${key}-ink-strength`);
+    const size = readNumber(`--${key}-ink-size`);
+    filter.querySelector('feTurbulence')!.setAttribute('baseFrequency', (2.4 / size).toFixed(3));
+    filter.querySelector('feDisplacementMap')!.setAttribute('scale', (4 * s).toFixed(2));
+    filter.querySelector('feGaussianBlur')!.setAttribute('stdDeviation', (0.6 * s).toFixed(2));
+    filter
+      .querySelector('feColorMatrix')!
+      .setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${(1.1 * s).toFixed(2)} ${(-0.25 * s).toFixed(2)}`);
   }
 
-  html[data-view='interactive'],
-  html[data-view='interactive'] body {
-    overflow: hidden;
+  createCanvas(viewport, sheet, { start, restoreKey: 'canvas-position' });
+</script>
+
+<style>
+  @layer components {
+    :global(html),
+    :global(body) {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .viewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-edge);
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .viewport:global(.is-panning) {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    /* Two screens each way. The paper colour, then the recycled board texture multiplied into it. */
+    .sheet {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: var(--sheet-width);
+      height: var(--sheet-height);
+      background: var(--color-page);
+      isolation: isolate;
+    }
+
+    .sheet::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: var(--paper-tile);
+      mix-blend-mode: multiply;
+      opacity: var(--paper-grain);
+    }
+
+    .centre {
+      position: absolute;
+      z-index: 2;
+      left: 50%;
+      top: 50%;
+      width: min(var(--intro-width), 90vw);
+      transform: translate(-50%, -50%);
+      text-align: var(--text-align);
+      /* Multiply with the paper underneath, so the ink looks soaked in rather than laid on top. */
+      mix-blend-mode: var(--ink-blend);
+    }
+
+    .t {
+      margin: 0;
+      font-synthesis: none;
+      overflow-wrap: anywhere;
+    }
+
+    .t-name {
+      font-family: var(--font-display);
+      font-style: var(--name-style);
+      font-weight: var(--name-weight);
+      font-size: var(--name-size);
+      line-height: var(--name-leading);
+      letter-spacing: var(--name-tracking);
+      color: var(--color-name);
+    }
+
+    .t-role {
+      font-family: var(--font-hand);
+      font-style: var(--role-style);
+      font-weight: var(--role-weight);
+      font-size: var(--role-size);
+      line-height: var(--role-leading);
+      letter-spacing: var(--role-tracking);
+      color: var(--color-role);
+    }
+
+    .t-intro {
+      margin-top: var(--intro-gap);
+      font-family: var(--font-text);
+      font-style: var(--intro-style);
+      font-weight: var(--intro-weight);
+      font-size: var(--intro-size);
+      line-height: var(--intro-leading);
+      letter-spacing: var(--intro-tracking);
+      color: var(--color-intro);
+      cursor: text;
+    }
+
+    /* The ink filter sits on an inline span. Vertical padding on an inline element doesn't change
+       the line height, so the span can reach past ascenders, descenders and italic overhangs
+       without moving anything, and the filter still covers the whole glyph. */
+    .fx {
+      padding: 0.2em 0.15em;
+      margin-inline: -0.15em;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    }
+
+    .t-name .fx {
+      filter: url('#ink-name');
+    }
+
+    .t-role .fx {
+      filter: url('#ink-role');
+    }
+
+    .t-intro .fx {
+      filter: url('#ink-intro');
+    }
+
+    .defs {
+      position: absolute;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+    }
+
   }
 </style>

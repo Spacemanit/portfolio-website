@@ -1,0 +1,45 @@
+---
+import { getCollection } from 'astro:content';
+import ProjectCard from './ProjectCard.astro';
+
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+---
+
+<section class="work" aria-labelledby="work-heading">
+  <h2 id="work-heading">Work</h2>
+  <ul class="grid">
+    {projects.map((p, i) => <ProjectCard project={p} first={i === 0} />)}
+  </ul>
+</section>
+
+<style>
+  @layer components {
+    /* The grid answers to the width of this section, not the screen, so it works in any column. */
+    .work {
+      container-type: inline-size;
+      margin-top: var(--space-section);
+    }
+
+    h2 {
+      font-family: var(--font-display);
+      font-weight: var(--heading-weight);
+      font-size: var(--step-intro);
+      line-height: var(--line);
+      color: var(--color-heading);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: calc(var(--line) * 2) var(--space-gutter);
+      margin: var(--line) 0 0;
+      padding: 0;
+    }
+
+    @container (min-width: 40rem) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  }
+</style>

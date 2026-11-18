@@ -1,9 +1,9 @@
 ---
 title: Wivme
 type: product
-role: UI/UX Intern
+role: '[role]'
 line: '[one line on the problem or result]'
-years: '2024 to 2025'
+years: '[year]'
 order: 6
 size: standard
 cover: ../../assets/projects/wivme.webp
