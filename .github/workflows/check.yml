@@ -1,0 +1,21 @@
+# Type check and build on every push to dev, so a broken change shows up before it's merged to prod.
+name: Check
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev, prod]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
