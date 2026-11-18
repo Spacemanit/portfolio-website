@@ -22,15 +22,15 @@
 export const CANVAS_START = { x: 120, y: 60 };
 
 /** Every print on the canvas is this tall. */
-export const PRINT_HEIGHT = 12;
+export const PRINT_HEIGHT = 14;
 /** The gap between prints in a row. */
 export const PRINT_GAP = 4;
 /** From the top of one row of prints to the top of the next, so there's room for the captions. */
-export const ROW_PITCH = 20;
+export const ROW_PITCH = 24;
 /** From the top of a section's heading to the top of its first row. */
-export const HEADING_TO_ROW = 8;
+export const HEADING_TO_ROW = 10;
 /** From the name to the edge of each section that faces it. */
-const SECTION_GAP = 42;
+const SECTION_GAP = 48;
 /** The heading's top, chosen so the section's two rows sit evenly above and below the name. */
 const SECTION_TOP = CANVAS_START.y - (ROW_PITCH + PRINT_HEIGHT) / 2 - HEADING_TO_ROW;
 

@@ -4,7 +4,7 @@ export const site = {
   name: 'Eklavya Nathani',
   role: 'UI/UX Designer',
   description: '[site description for search results]',
-  shortText: '[short text]',
+  shortText: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do.',
   about: '[about me]',
   email: 'eklavya.nathani@gmail.com',
   resume: '/Eklavya-Nathani-Resume.pdf',
