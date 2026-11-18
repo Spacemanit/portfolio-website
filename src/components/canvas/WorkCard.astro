@@ -30,6 +30,7 @@ const attrs: Record<string, string> = isCase
   ? { href: `/work/${project.id}/` }
   : { type: 'button', 'aria-haspopup': 'dialog', 'data-opens': project.id };
 if (!isCover) Object.assign(attrs, { tabindex: '-1', 'aria-hidden': 'true' });
+const round = (n: number) => Math.round(n * 100) / 100;
 const key = isCover ? project.id : `${project.id}-${print}`;
 const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: ${STAND_IN_RATIO}`;
 ---
@@ -49,7 +50,10 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       image ? (
         // The caption already names the work, so the image is left out of the link's name.
         // The full-screen view and the case study show it again with its real alt text.
-        <Image src={image} alt="" widths={[480, 960, 1440]} sizes={`${width}rem`} loading="eager" draggable="false" class="image" />
+        // The sizes hint asks for three times the width a print shows at. The boards are dense
+        // screens, so the extra pixels keep their small text readable on sharp screens and when
+        // a touch screen pinches the sheet up.
+        <Image src={image} alt="" widths={[480, 960, 1440, 1920, 2400]} sizes={`${round(width * 3)}rem`} quality={88} loading="eager" draggable="false" class="image" />
       ) : (
         <span class="image stand-in" />
       )
