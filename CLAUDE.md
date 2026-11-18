@@ -16,7 +16,7 @@ Eklavya designs this site by hand. If it reads as an AI-generated website, it fa
 - Before making anything, run /grilling (through the Skill tool) to settle the details with Eklavya first.
 - Always use /design-guidelines and /frontend-design:frontend-design when building or reviewing UI.
 - Follow `notes/DESIGN.md` for colour, type, motion, interaction, accessibility and copy rules. `README.md` describes the folder structure.
-- Keep `notes/DESIGN.md` current. When Eklavya settles a design decision, such as a value picked on the `/test` page, a font, a colour or a motion rule, write it into `notes/DESIGN.md` in the same session and update `src/styles/tokens.css` to match. Replace the old rule instead of adding a second one beside it.
+- Keep `notes/DESIGN.md` current. When Eklavya settles a design decision, such as a value picked in a tuning session, a font, a colour or a motion rule, write it into `notes/DESIGN.md` in the same session and update `src/styles/tokens.css` to match. Replace the old rule instead of adding a second one beside it.
 - Never hardcode design values in components. Colours, fonts, type sizes, spacing, radii, shadows and durations live in `src/styles/tokens.css`, and components only use its variables. Behaviour numbers such as the canvas scale live in `src/config/`.
 - Build everything responsive. Use `rem` for sizes so the site follows the browser font size, `clamp()` for headings and margins that grow with the screen, and container queries for components. Use `px` only for hairlines such as the ruled line thickness.
 - Read `notes/portfolio-site-guide.md` in full whenever planning the structure of the website. It sets what goes on the site and how content is ordered. Its card and labelling rules come from research on traditional portfolios, so they apply to simple view, not the interactive canvas.
@@ -45,16 +45,16 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - Both views ship together at launch.
 - Each view is its own page. `/` is the interactive canvas and `/simple` is simple view. Case studies stay at `/work/<project>/`.
 - Desktop and tablets open the canvas. Phones go to `/simple`. A phone is a device whose screen's short side is under 600 CSS pixels, so tablets in portrait and phones held sideways are sorted correctly. The switcher shows on every device, so phones can open the canvas too. Only `/` redirects, and `/?view=interactive` overrides the width check.
-- `/test` is a tuning page. It stays, and it ships with the site, because Eklavya may change values later.
+- The `/test` tuning page is gone. `/` is now the canvas with the picked values from `src/styles/tokens.css`, and no controls. The simple view components and the switcher are still in `src/components/` but no page uses them yet.
 
 ### Look and feel
-- Paper everywhere, including case study pages. The paper is a very slight yellow (`#fefbef`) with the recycled board texture (flecked, ambientCG Paper002), picked on `/test`. No ruled lines and no red margin line. Section headings are a deep blue (`#26418f`).
+- Paper everywhere, including case study pages. The paper is a very slight yellow (`#fefbef`) with the recycled board texture (flecked, ambientCG Paper002), picked on the old `/test` page. No ruled lines and no red margin line. Section headings are a deep blue (`#26418f`).
 - Paper is pre-rendered tileable images (fibres, tint). The ruled lines are drawn in code.
 - The graphite effect is scrapped, because it didn't look like graphite. Pencil is gone from the site: no pencil doodles, pencil circle or pencil strokes. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
 - Ink is used for the name, the role line, the short intro (kept light) and handwritten annotations on case studies. Don't overuse it: no ink on paragraphs, the about text or case study copy.
 - Picked-up elements grow and get a slight shadow. Any other border, glow or lighting use is open, so ask.
 - The earlier dark and light mode, no-shadow and less-pixelated-type direction is dropped.
-- Fonts, picked on `/test` on 2026-11-18: EB Garamond italic for the name, Homemade Apple for the role line, EB Garamond for everything a visitor reads (the intro, paragraphs, case study copy), and DM Sans for buttons and labels. The name and role line are soft grey (`#5c5c5c`), reading text near-black, and section headings deep blue (`#26418f`). The face for section headings is open.
+- Fonts, picked on the old `/test` page on 2026-11-18: EB Garamond italic for the name, Homemade Apple for the role line, EB Garamond for everything a visitor reads (the intro, paragraphs, case study copy), and DM Sans for buttons and labels. The name and role line are soft grey (`#5c5c5c`), reading text near-black, and section headings deep blue (`#26418f`). The face for section headings is open.
 - Buttons, links and labels are always in DM Sans, never the handwriting face, so they stay readable.
 - Work cards are not cream. Their colours are open.
 - The paper tile is ambientCG Paper001 (CC0), tinted. Eklavya may replace it by hand.
