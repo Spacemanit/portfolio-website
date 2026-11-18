@@ -96,7 +96,12 @@ const inks = ['name', 'role', 'intro'] as const;
       .setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${(1.1 * s).toFixed(2)} ${(-0.25 * s).toFixed(2)}`);
   }
 
-  const canvas = createCanvas(viewport, sheet, { start, restoreKey: 'canvas-position' });
+  // The sheet always opens on the name. The one exception is coming back from a case study with
+  // Close or the back button, where the cover shrinks into its print and the print has to be on screen.
+  const cameFrom = (window.navigation?.activation?.from?.url ?? document.referrer) || '';
+  const fromCaseStudy = () => /^\/work\//.test(cameFrom && new URL(cameFrom, location.href).pathname);
+
+  const canvas = createCanvas(viewport, sheet, { start, restoreKey: 'canvas-position', restoreWhen: fromCaseStudy });
   createViewer(createCards(sheet, canvas));
 </script>
 
