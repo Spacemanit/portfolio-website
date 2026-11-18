@@ -10,14 +10,8 @@
 //   arrow keys                  pan (Shift pans further)
 //   0 or Home                   back to the middle at CANVAS_SCALE
 
-import {
-  CANVAS_EDGE,
-  CANVAS_KEY_STEP,
-  CANVAS_KEY_STEP_LARGE,
-  CANVAS_MOMENTUM_DECAY,
-  CANVAS_SCALE,
-  CANVAS_TOUCH_MAX_SCALE,
-} from '../../config/canvas';
+import { CANVAS_MOMENTUM_DECAY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE } from '../../config/canvas';
+import { onTokensChange, readLength } from '../shared/tokens';
 
 export interface CanvasState {
   x: number;
@@ -26,7 +20,7 @@ export interface CanvasState {
 }
 
 export interface CanvasOptions {
-  /** How much black may show past the sheet edge, in px. */
+  /** How much black may show past the sheet edge, in px. Defaults to the --canvas-edge token. */
   edge?: number;
   /** Element to centre on at load and on "back to the middle". Defaults to the sheet centre. */
   start?: HTMLElement | null;
@@ -40,7 +34,19 @@ export interface CanvasOptions {
 }
 
 export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options: CanvasOptions = {}) {
-  const edge = options.edge ?? CANVAS_EDGE;
+  // Lengths written in rem in tokens.css, read back as pixels. They're read again whenever the
+  // window or the browser font size changes.
+  let edge = 0;
+  let keyStep = 0;
+  let keyStepLarge = 0;
+  let fitMargin = 0;
+  const readTokens = () => {
+    edge = options.edge ?? readLength('--canvas-edge');
+    keyStep = readLength('--canvas-key-step');
+    keyStepLarge = readLength('--canvas-key-step-large');
+    fitMargin = readLength('--canvas-fit-margin');
+  };
+  readTokens();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   let x = 0;
@@ -231,7 +237,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     const target = e.target as HTMLElement;
     if (target.closest('input, select, textarea, [contenteditable]')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const step = e.shiftKey ? CANVAS_KEY_STEP_LARGE : CANVAS_KEY_STEP;
+    const step = e.shiftKey ? keyStepLarge : keyStep;
     const handled = (() => {
       switch (e.key) {
         case 'ArrowLeft': set(x + step, y); return true;
@@ -254,7 +260,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     const el = e.target as HTMLElement;
     const r = el.getBoundingClientRect();
     const v = viewport.getBoundingClientRect();
-    const pad = 48;
+    const pad = fitMargin;
     const visible = r.left >= v.left + pad && r.right <= v.right - pad && r.top >= v.top + pad && r.bottom <= v.bottom - pad;
     if (!visible) {
       const p = sheetPointOf(el);
@@ -269,7 +275,8 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     viewport.scrollLeft = 0;
   });
 
-  window.addEventListener('resize', () => {
+  onTokensChange(() => {
+    readTokens();
     measure();
     set(x, y);
   });

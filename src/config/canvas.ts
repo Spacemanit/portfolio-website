@@ -1,14 +1,8 @@
-// Canvas behaviour numbers. Design values live in src/styles/tokens.css; these are about how the canvas moves.
+// Canvas behaviour numbers. Lengths such as the edge allowance and the arrow-key steps are rem
+// tokens in src/styles/tokens.css; these are the unitless numbers for how the canvas moves.
 
 /** The sheet opens at this scale, 85% of its natural size. With a mouse or trackpad it stays there. */
 export const CANVAS_SCALE = 0.85;
-
-/** How much black may show past the sheet edge while panning, in px. */
-export const CANVAS_EDGE = 64;
-
-/** Arrow key pan steps, in px. Shift uses the larger one. */
-export const CANVAS_KEY_STEP = 96;
-export const CANVAS_KEY_STEP_LARGE = 288;
 
 /** How quickly a flick slows down. Closer to 1 glides further. */
 export const CANVAS_MOMENTUM_DECAY = 0.92;
