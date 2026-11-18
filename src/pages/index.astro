@@ -3,6 +3,7 @@
 // Every look value comes from src/styles/tokens.css, picked on the old tuning page.
 import Base from '../layouts/Base.astro';
 import Switcher from '../components/shared/Switcher.astro';
+import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 
 // One ink filter per text, so each can bleed by its own amount.
@@ -14,7 +15,7 @@ const inks = ['name', 'role', 'intro'] as const;
     <div class="sheet" data-sheet>
       <div class="centre" data-start>
         <h1 class="t t-name"><span class="fx">{site.name}</span></h1>
-        <p class="t t-role"><span class="fx">{site.role}</span></p>
+        <p class="t t-role"><span class="fx"><RoleText /></span></p>
         <p class="t t-intro"><span class="fx">{site.shortText}</span></p>
       </div>
     </div>

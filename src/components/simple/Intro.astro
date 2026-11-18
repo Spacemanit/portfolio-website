@@ -1,6 +1,7 @@
 ---
 import { site } from '../../data/site';
 import ContactLine from './ContactLine.astro';
+import RoleText from '../shared/RoleText.astro';
 ---
 
 <div class="bar">
@@ -9,7 +10,7 @@ import ContactLine from './ContactLine.astro';
 
 <header class="intro">
   <h1 class="name">{site.name}</h1>
-  <p class="role">{site.role}</p>
+  <p class="role"><RoleText /></p>
   <p class="short">{site.shortText}</p>
   <p class="about">{site.about}</p>
   <ContactLine />

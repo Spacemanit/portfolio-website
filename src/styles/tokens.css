@@ -136,6 +136,9 @@
     --role-size: var(--step-role);
     --role-leading: 2.5;
     --role-tracking: 0em;
+    /* Room before the "I" and either side of the slash in "UI/UX", so the letters don't run together. */
+    --role-i-space: 0.1em;
+    --role-slash-space: 0.12em;
     --intro-weight: 400;
     --intro-style: normal;
     --intro-size: var(--step-intro);

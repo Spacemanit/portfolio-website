@@ -1,0 +1,32 @@
+---
+// The role line's text. Homemade Apple draws a capital "I" with a loop and a top bar that joins
+// the "U", so "UI/UX" reads as "Ut/UX". The same font's "|" reads as a plain I, so the visible
+// line uses it, with a little room before it and around the slash. Screen readers get the real text.
+import { site } from '../../data/site';
+
+const fix = site.role.startsWith('UI/');
+const rest = fix ? site.role.slice(3) : site.role;
+---
+
+{
+  fix ? (
+    <>
+      <span aria-hidden="true">U<span class="i">|</span><span class="slash">/</span>{rest}</span>
+      <span class="visually-hidden">{site.role}</span>
+    </>
+  ) : (
+    site.role
+  )
+}
+
+<style>
+  @layer components {
+    .i {
+      margin-inline-start: var(--role-i-space);
+    }
+
+    .slash {
+      margin-inline: var(--role-slash-space);
+    }
+  }
+</style>
