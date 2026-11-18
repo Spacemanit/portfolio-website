@@ -106,7 +106,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
     }
 
     /* The one shadow on the site. It's drawn once and only its opacity changes, which the script
-       sets from how far the print is lifted: a little on hover, fully when picked up. */
+       sets from how far the print is lifted. */
     .art::after {
       content: '';
       position: absolute;
@@ -167,8 +167,9 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       text-underline-offset: var(--underline-offset);
     }
 
-    /* Every print answers a hover the same way: it lifts a little (cards.ts) and its title
-       underlines. A case study's "Read the case study" line thickens too. */
+    /* Every print answers a hover the same way: its work's title underlines, even when the
+       pointer is on a second print (cards.ts adds .is-hover to all of a work's prints). A case
+       study's "Read the case study" line thickens too. */
     @media (hover: hover) and (pointer: fine) {
       .work:hover .title,
       .work:global(.is-hover) .title {

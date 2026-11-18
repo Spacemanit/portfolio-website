@@ -45,6 +45,20 @@ const d = project.data;
   </main>
 </Base>
 
+<script>
+  // Close works like the full-screen view's: coming from the canvas, it goes back, so the canvas
+  // returns as it was left and the cover shrinks back into its print. Opened any other way (a
+  // shared link), it's a plain link to the canvas.
+  const close = document.querySelector<HTMLAnchorElement>('a.close');
+  close?.addEventListener('click', (e) => {
+    const ref = document.referrer && new URL(document.referrer);
+    if (ref && ref.origin === location.origin && ref.pathname === '/' && history.length > 1) {
+      e.preventDefault();
+      history.back();
+    }
+  });
+</script>
+
 <style>
   @layer components {
     .page {

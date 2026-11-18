@@ -10,15 +10,16 @@
 // image's own shape, which is why the prints come in different sizes but still read as one set.
 // WorkArea.astro works out the x positions from these rules.
 //
-// The two sections mirror each other around the name: UI/UX to the left, its rows lined up on
-// their right edge, and Branding to the right, lined up on their left edge. When the page opens
-// on the name, the row nearest it shows half cut off in the top corners of the screen, so there
-// is clearly more to find.
+// The two sections mirror each other either side of the name: UI/UX to the left, its rows lined
+// up on their right edge, and Branding to the right, lined up on their left edge. Their two rows
+// straddle the name, one above its middle and one below, so when the page opens on the name the
+// nearest prints show about half cut off at all four corners of a laptop screen, and there is
+// clearly more to find.
 //
 // The words for each section are in src/data/site.ts. The works come from the projects collection.
 
 /** The middle of the name block, where the canvas opens. */
-export const CANVAS_START = { x: 120, y: 72 };
+export const CANVAS_START = { x: 120, y: 60 };
 
 /** Every print on the canvas is this tall. */
 export const PRINT_HEIGHT = 12;
@@ -28,6 +29,11 @@ export const PRINT_GAP = 4;
 export const ROW_PITCH = 20;
 /** From the top of a section's heading to the top of its first row. */
 export const HEADING_TO_ROW = 8;
+/** From the name to the edge of each section that faces it. */
+const SECTION_GAP = 42;
+/** The heading's top, chosen so the section's two rows sit evenly above and below the name. */
+const SECTION_TOP = CANVAS_START.y - (ROW_PITCH + PRINT_HEIGHT) / 2 - HEADING_TO_ROW;
+
 /** The shape stand-ins take while a work has no image yet. */
 export const STAND_IN_RATIO = 4 / 3;
 
@@ -55,8 +61,8 @@ export const CANVAS_AREAS: AreaPlace[] = [
   {
     id: 'product',
     side: 'left',
-    edge: CANVAS_START.x - 36,
-    top: 6,
+    edge: CANVAS_START.x - SECTION_GAP,
+    top: SECTION_TOP,
     rows: [
       [
         { slug: 'udemy-redesign', rotate: -0.6 },
@@ -71,8 +77,8 @@ export const CANVAS_AREAS: AreaPlace[] = [
   {
     id: 'brand',
     side: 'right',
-    edge: CANVAS_START.x + 36,
-    top: 6,
+    edge: CANVAS_START.x + SECTION_GAP,
+    top: SECTION_TOP,
     rows: [
       [
         { slug: 'plenova', rotate: -0.8 },

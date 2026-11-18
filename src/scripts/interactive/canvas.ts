@@ -97,7 +97,8 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     clearTimeout(resharpen);
     resharpen = window.setTimeout(() => {
       sheet.style.willChange = 'auto';
-      requestAnimationFrame(() => (sheet.style.willChange = ''));
+      // Two frames: the first draws without the layer, the second puts it back at the new scale.
+      requestAnimationFrame(() => requestAnimationFrame(() => (sheet.style.willChange = '')));
     }, 150);
   };
 

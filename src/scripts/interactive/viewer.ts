@@ -149,9 +149,8 @@ export function createViewer(cards: CardLookup) {
   }
 
   // Case studies are their own pages. The print that was clicked gets a view-transition name, so
-  // the browser grows it into the case study's cover (which has the same name). Coming back, the
-  // cover shrinks into the print again. The name comes off afterwards, because two prints with
-  // the same name on one page would cancel the transition.
+  // the browser grows it into the case study's cover (which has the same name). Coming back is
+  // handled by the inline script at the end of index.astro, which has to run before first paint.
   const name = (slug: string) => `work-${slug}`;
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-card]')) {
     link.addEventListener('click', (e) => {
@@ -159,20 +158,6 @@ export function createViewer(cards: CardLookup) {
       if (!e.defaultPrevented && image) image.style.viewTransitionName = name(link.dataset.work!);
     });
   }
-  window.addEventListener('pagereveal', (e) => {
-    const vt = (e as Event & { viewTransition?: ViewTransition | null }).viewTransition;
-    const from = (window as Window & { navigation?: { activation?: { from?: { url: string } } } }).navigation?.activation?.from?.url;
-    const slug = from?.match(/\/work\/([^/]+)/)?.[1];
-    const named = [...document.querySelectorAll<HTMLElement>('[data-card-art] .image')].filter((i) => i.style.viewTransitionName);
-    const clear = () => named.concat(card ? [card] : []).forEach((i) => (i.style.viewTransitionName = ''));
-    const cover = slug ? cards.cardFor(slug) : null;
-    const card = cover && cardImage(cover);
-    if (!vt) return clear();
-    // Back from a case study: if the page was rebuilt rather than restored, name the print again.
-    if (card && !named.length) card.style.viewTransitionName = name(slug!);
-    vt.finished.finally(clear);
-  });
-
   // A link to #wivme opens Wivme straight away. Other hashes, like the skip link's #main, are left alone.
   const initial = location.hash.slice(1);
   if (initial && templateFor(initial)) open(initial, { animate: false, push: false });

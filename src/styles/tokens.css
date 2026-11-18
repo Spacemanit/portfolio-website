@@ -185,9 +185,9 @@
     --ink-under: on;
 
     /* The canvas sheet. It's in rem, so the layout in src/config/canvas-layout.ts keeps its shape
-       on every screen. At the opening 85% that's about 2.2 laptop screens across and 2 down. */
+       on every screen. At the opening 85% that's about 2.2 laptop screens across and 1.8 down. */
     --sheet-width: 240rem;
-    --sheet-height: 134rem;
+    --sheet-height: 120rem;
     --canvas-edge: 4rem;
     --canvas-fit-margin: 2rem;
     --canvas-key-step: 6rem;
@@ -205,11 +205,9 @@
     --work-caption-leading: 1.4;
     --work-more-gap: 0.125rem;
 
-    /* A picked-up print grows by this much and gets the one shadow on the site. Hovering lifts it
-       part of the way, the start of the same movement. The shadow is the warm black of the text,
-       so it reads as the print's own shade on the paper. */
+    /* A picked-up print grows by this much and gets the one shadow on the site. The shadow is the
+       warm black of the text, so it reads as the print's own shade on the paper. */
     --card-lift-scale: 1.04;
-    --card-hover-scale: 1.015;
     --shadow-lifted:
       0 1.75rem 3rem -1.25rem rgb(43 42 38 / 0.45),
       0 0.5rem 1rem -0.5rem rgb(43 42 38 / 0.25);
