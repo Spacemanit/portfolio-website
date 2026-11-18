@@ -1,20 +1,20 @@
 // The club ID card on its lanyard, as a live 3D object lying on the paper. The card is a thin
 // slab of white PVC with the print under a glossy laminate, so a leaning card catches the light
 // and a flat one shows its print. The lanyard is woven webbing: a chain of points that keep their
-// spacing, resist bending sideways, remember the shape they were left in, and stop through
-// friction with the paper.
+// spacing, trail behind whatever pulls them, and stay where they're left.
 //
 // The view looks almost straight down, like the rest of the sheet. One world unit is one CSS px
 // of the canvas, x to the right, y up, z towards the viewer, and the paper is z = 0.
 
 import * as THREE from 'three';
 import { Spring } from './spring';
-import { readLength } from '../shared/tokens';
+import { onTokensChange, readLength, readNumber, readShadow, readValue, type Shadow } from '../shared/tokens';
 import { CARD_DRAG_THRESHOLD, CARD_SPRING } from '../../config/canvas';
 import {
   ID_CARD_ASPECT,
   ID_CARD_BOUNCE,
   ID_CARD_CORNER,
+  ID_CARD_DRAG_TILT_FADE,
   ID_CARD_DRAG_TILT_MAX,
   ID_CARD_DRAG_TILT_PER_SPEED,
   ID_CARD_FOV,
@@ -38,30 +38,27 @@ interface Options {
   strap: string;
 }
 
-const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const rad = THREE.MathUtils.degToRad;
 const clamp = THREE.MathUtils.clamp;
 const smoothstep = THREE.MathUtils.smoothstep;
 
-interface Shadow {
-  x: number;
-  y: number;
-  blur: number;
-  spread: number;
-  color: string;
-}
-
-/** Read a box-shadow token such as --shadow-lifted into its layers, with lengths in px. */
-function readShadow(name: string): Shadow[] {
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const px = (v: string) => (v.endsWith('rem') ? parseFloat(v) * rem : parseFloat(v)) || 0;
-  return css(name)
-    .split(/,(?![^(]*\))/)
-    .map((layer) => {
-      const color = /rgba?\([^)]*\)|#[0-9a-f]+/i.exec(layer)?.[0] ?? 'black';
-      const [x = '0', y = '0', blur = '0', spread = '0'] = layer.replace(color, '').trim().split(/\s+/);
-      return { x: px(x), y: px(y), blur: px(blur), spread: px(spread), color };
-    });
+/**
+ * Fill a shape blurred by `deviation` px. Safari ignores the canvas `filter`, so the blur comes
+ * from the canvas shadow instead: the shape is drawn far off to the side and only its shadow is
+ * cast back into place. Shadows ignore the canvas transform, so `scale` sizes them by hand.
+ */
+function blurredFill(ctx: CanvasRenderingContext2D, color: string, deviation: number, scale: number, shape: () => void) {
+  const away = 10000;
+  ctx.save();
+  ctx.translate(-away, 0);
+  ctx.shadowColor = color;
+  ctx.shadowBlur = deviation * 2 * scale;
+  ctx.shadowOffsetX = away * scale;
+  ctx.fillStyle = 'black';
+  ctx.beginPath();
+  shape();
+  ctx.fill();
+  ctx.restore();
 }
 
 /** A rounded rectangle path centred on (cx, cy). */
@@ -95,14 +92,10 @@ function shadowTexture(w: number, h: number, r: number, layers: Shadow[], pad: n
   const ctx = canvas.getContext('2d')!;
   ctx.scale(scale, scale);
   for (const s of layers) {
-    ctx.save();
-    // CSS blur radius is twice the Gaussian's standard deviation, and canvas filters take the deviation.
-    ctx.filter = `blur(${s.blur / 2}px)`;
-    ctx.fillStyle = s.color;
-    ctx.beginPath();
-    ctx.roundRect(pad + s.x - s.spread, pad + s.y - s.spread, w + s.spread * 2, h + s.spread * 2, Math.max(0, r + s.spread));
-    ctx.fill();
-    ctx.restore();
+    // A CSS blur radius is twice the Gaussian's standard deviation.
+    blurredFill(ctx, s.color, s.blur / 2, scale, () =>
+      ctx.roundRect(pad + s.x - s.spread, pad + s.y - s.spread, w + s.spread * 2, h + s.spread * 2, Math.max(0, r + s.spread)),
+    );
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -175,7 +168,7 @@ function weaveTexture() {
  */
 function studioEnvironment(renderer: THREE.WebGLRenderer, forMetal = false) {
   const room = new THREE.Scene();
-  room.background = new THREE.Color(0.012, 0.012, 0.012);
+  room.background = new THREE.Color(readValue('--id-card-studio'));
   const plane = new THREE.PlaneGeometry(1, 1);
   const materials: THREE.Material[] = [];
   // Soft boxes, not hard-edged sheets: bright in the middle and feathered out to the dark room,
@@ -186,11 +179,7 @@ function studioEnvironment(renderer: THREE.WebGLRenderer, forMetal = false) {
     const ctx = glow.getContext('2d')!;
     ctx.fillStyle = 'black';
     ctx.fillRect(0, 0, 128, 128);
-    ctx.filter = 'blur(22px)';
-    ctx.fillStyle = 'white';
-    ctx.beginPath();
-    ctx.roundRect(40, 40, 48, 48, 18);
-    ctx.fill();
+    blurredFill(ctx, 'white', 22, 1, () => ctx.roundRect(40, 40, 48, 48, 18));
   }
   const glowMap = new THREE.CanvasTexture(glow);
   // A panel `angle` degrees off straight up, towards `bearing` degrees (0 is up the page,
@@ -212,7 +201,7 @@ function studioEnvironment(renderer: THREE.WebGLRenderer, forMetal = false) {
     // Metal shows only what it reflects, and a small clip lying flat looks straight up. So the
     // metal's room has a bright ceiling light right above, and a lighter grey room round it, which
     // is how nickel reads in a photo of a desk: bright, with dark edges where it turns away.
-    room.background = new THREE.Color(0.18, 0.18, 0.18);
+    room.background = new THREE.Color(readValue('--id-card-studio-metal'));
     panel(4, -40, 40, 40, 2.6);
   }
   // A tall window up and to the left, where the paper's light comes from. It sits just past what
@@ -260,7 +249,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const ribbonW = readLength('--lanyard-width');
   const corner = cardW * ID_CARD_CORNER;
   const liftHeight = cardW * ID_CARD_LIFT;
-  const liftScale = parseFloat(css('--card-lift-scale')) || 1;
+  const liftScale = readNumber('--card-lift-scale') || 1;
 
   // Renderer and camera
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -272,7 +261,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // nothing clips into a flat white patch without one.
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
 
   const scene = new THREE.Scene();
@@ -293,17 +282,28 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
-    new THREE.ShadowMaterial({ color: new THREE.Color(css('--color-text')), opacity: 0.3 }),
+    new THREE.ShadowMaterial({
+      color: new THREE.Color(readValue('--color-text')),
+      opacity: readNumber('--id-card-clip-shadow-opacity'),
+    }),
   );
   floor.receiveShadow = true;
   scene.add(floor);
 
+  // The canvas size in world units. Everything is built at the card's size when the page opened.
+  // If the browser's font size changes afterwards, the card token changes with it, so the whole
+  // scene is drawn at that ratio instead of being rebuilt.
   let width = 0;
   let height = 0;
   function resize() {
-    width = canvas.clientWidth;
-    height = canvas.clientHeight;
-    renderer.setSize(width, height, false);
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    // A hidden canvas measures nothing. Keep the last size until it's shown.
+    if (!w || !h) return false;
+    const k = readLength('--id-card-width') / cardW || 1;
+    width = w / k;
+    height = h / k;
+    renderer.setSize(w, h, false);
     camera.aspect = width / height;
     // Far enough back that the paper fills the canvas at one world unit per CSS px.
     const distance = height / 2 / Math.tan(rad(ID_CARD_FOV / 2));
@@ -322,6 +322,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     cam.near = 1;
     cam.far = reach * 3;
     cam.updateProjectionMatrix();
+    return true;
   }
   resize();
 
@@ -360,7 +361,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     t.needsUpdate = true;
     return t;
   };
-  const pvc = new THREE.Color(css('--id-card-edge'));
+  const pvc = new THREE.Color(readValue('--id-card-edge'));
   // Printed PVC under a clear laminate. The print itself is satin, so its own reflection is weak
   // and broad. The laminate on top is smooth and glossy. The back gets the same laminate over
   // bare white plastic until it has its own print.
@@ -389,7 +390,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // into. The ring stands steeply through the slot, so half of it is under the card.
   // Polished nickel, with its own brighter room to reflect.
   const metal = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(css('--id-card-metal')),
+    color: new THREE.Color(readValue('--id-card-metal')),
     metalness: 1,
     roughness: 0.25,
     envMap: studioEnvironment(renderer, true),
@@ -463,6 +464,23 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const leanY = new Spring(0);
   // The card lies on top of the strap where they cross.
   const restZ = shadowZ + 0.6 + thick / 2;
+
+  /**
+   * Put the card's middle at (x, y), or as near as it can go with all of the card on the canvas
+   * at its current turn. On a canvas too narrow for it, it sits in the middle.
+   */
+  // The crimp stands out past the card's top, so it counts as part of the card here.
+  const fitH = 2 * Math.max(cardH / 2, crimpY + crimpH / 2 + ringTube);
+  const fitCard = (x: number, y: number) => {
+    const c = Math.abs(Math.cos(card.angle));
+    const s = Math.abs(Math.sin(card.angle));
+    const k = Math.max(scale.value, 1) / 2;
+    const fx = Math.max(0, width / 2 - (c * cardW + s * fitH) * k);
+    const fy = Math.max(0, height / 2 - (s * cardW + c * fitH) * k);
+    card.x = clamp(x, -fx, fx);
+    card.y = clamp(y, -fy, fy);
+  };
+  fitCard(card.x, card.y);
 
   /** A point on the card, from card coordinates to the paper. */
   const toWorld = (lx: number, ly: number) => {
@@ -566,6 +584,30 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   };
   pinEnds();
 
+  // Pulling: whatever leads, each point behind it follows the one in front, kept exactly a
+  // segment away if the strap between them has gone taut. One sweep keeps the whole length exact
+  // however far the pull, the way a dragged lanyard trails behind the hand.
+  const follow = (from: number, to: number) => {
+    const dir = to > from ? 1 : -1;
+    for (let j = from + dir; j !== to + dir; j += dir) {
+      const lead = j - dir;
+      const dx = px[j] - px[lead];
+      const dy = py[j] - py[lead];
+      const d = Math.hypot(dx, dy);
+      if (d <= segment) continue;
+      px[j] = px[lead] + (dx / d) * segment;
+      py[j] = py[lead] + (dy / d) * segment;
+    }
+  };
+  // With both ends led by the card, the two strands meet somewhere round the loop, so a few
+  // passes from each end let them agree.
+  const drawIn = () => {
+    for (let k = 0; k < 4; k++) {
+      follow(1, n - 2);
+      follow(n - 2, 1);
+    }
+  };
+
   // The strap's print and weave.
   // The print is dyed into ribbed polyester, so fine ribs run along the strap, light and dark,
   // over the artwork. That, with the weave below, is what makes it read as cloth, not plastic.
@@ -593,7 +635,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // About three threads across a millimetre, scaled to the strap on screen.
   weave.repeat.set(tileRatio * 2.5, 2.5);
   const ribbonMaterial = new THREE.MeshPhysicalMaterial({
-    color: printMap ? 0xffffff : new THREE.Color(css('--lanyard-color')),
+    color: printMap ? 0xffffff : new THREE.Color(readValue('--lanyard-color')),
     map: printMap,
     roughness: 0.9,
     normalMap: weave,
@@ -601,7 +643,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     // Polyester webbing has a soft sheen along its threads, tinted by its own dye.
     sheen: 1,
     sheenRoughness: 0.5,
-    sheenColor: new THREE.Color(1, 0.55, 0.35),
+    sheenColor: new THREE.Color(readValue('--lanyard-sheen')),
     side: THREE.DoubleSide,
   });
 
@@ -664,17 +706,18 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const shade = new THREE.Mesh(
     shadeGeometry,
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(css('--color-text')),
+      color: new THREE.Color(readValue('--color-text')),
       alphaMap: new THREE.CanvasTexture(shadeAlpha),
       transparent: true,
-      opacity: 0.22,
+      opacity: readNumber('--lanyard-shade-opacity'),
       depthWrite: false,
     }),
   );
   shade.frustumCulled = false;
   scene.add(shade);
   const shadeSpread = 1.5;
-  const shadeShift = { x: 0.8, y: -1.4 };
+  // Down on screen is down in y here, so the CSS-style offset flips.
+  const shadeShift = { x: readLength('--lanyard-shade-x'), y: -readLength('--lanyard-shade-y') };
 
   // The half twists: how far the strap has turned over at a point along it, from 0 to π each.
   const twistHalf = (LANYARD_TWIST_LENGTH * ribbonW) / 2 / totalLength;
@@ -758,7 +801,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   }
 
   // Interaction state
-  type Grab = { kind: 'card'; dx: number; dy: number } | { kind: 'ribbon'; index: number };
+  // Both kinds keep where under the pointer they were picked up, so nothing jumps to centre on it.
+  type Grab = { kind: 'card' | 'ribbon'; index: number; dx: number; dy: number };
   let grab: Grab | null = null;
   let pending: { x: number; y: number; target: Grab } | null = null;
   let hover: { x: number; y: number } | null = null;
@@ -795,9 +839,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   };
 
   function hitTest(x: number, y: number): Grab | null {
-    if (onCard(x, y)) return { kind: 'card', dx: card.x - x, dy: card.y - y };
+    if (onCard(x, y)) return { kind: 'card', index: -1, dx: card.x - x, dy: card.y - y };
     const i = onRibbon(x, y);
-    return i >= 0 ? { kind: 'ribbon', index: i } : null;
+    return i >= 0 ? { kind: 'ribbon', index: i, dx: px[i] - x, dy: py[i] - y } : null;
   }
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -820,6 +864,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     if (pending && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) >= CARD_DRAG_THRESHOLD) {
       grab = pending.target;
       pending = null;
+      hover = null;
       if (grab.kind === 'card') {
         lift.target = liftHeight;
         scale.target = liftScale;
@@ -841,11 +886,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   });
 
   /** Move a carried card under the pointer, keeping all of it on the canvas whichever way it's turned. */
-  const carryCard = (g: { dx: number; dy: number }) => {
-    const reach = Math.hypot(cardW, cardH) / 2;
-    card.x = clamp(pointer.x + g.dx, -width / 2 + reach, width / 2 - reach);
-    card.y = clamp(pointer.y + g.dy, -height / 2 + reach, height / 2 - reach);
-  };
+  const carryCard = (g: { dx: number; dy: number }) => fitCard(pointer.x + g.dx, pointer.y + g.dy);
 
   const release = (e: PointerEvent) => {
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
@@ -875,6 +916,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
 
   function stepRibbon(settling = false) {
     const held = grab?.kind === 'ribbon' ? grab.index : -1;
+    const holdX = pointer.x + (grab?.dx ?? 0);
+    const holdY = pointer.y + (grab?.dy ?? 0);
     // A strap on a desk has almost no momentum: friction stops it as soon as nothing pulls it.
     // So there's no velocity here. A point moves only when the strap beside it is pulled taut,
     // and the slack parts stay exactly where they lie.
@@ -882,37 +925,17 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     ox.set(px);
     oy.set(py);
     if (held > 0) {
-      px[held] = pointer.x;
-      py[held] = pointer.y;
+      px[held] = holdX;
+      py[held] = holdY;
     }
-    // Pulling: whatever is held leads, and each point behind it follows the one in front, kept
-    // exactly a segment away if the strap between them has gone taut. One sweep keeps the whole
-    // length exact however far the pull, the way a dragged lanyard trails behind the hand.
-    const follow = (from: number, to: number) => {
-      const dir = to > from ? 1 : -1;
-      for (let j = from + dir; j !== to + dir; j += dir) {
-        const lead = j - dir;
-        const dx = px[j] - px[lead];
-        const dy = py[j] - py[lead];
-        const d = Math.hypot(dx, dy);
-        if (d <= segment) continue;
-        px[j] = px[lead] + (dx / d) * segment;
-        py[j] = py[lead] + (dy / d) * segment;
-      }
-    };
     const ex0 = px[0], ey0 = py[0], ex1 = px[n - 1], ey1 = py[n - 1];
     if (held > 0) {
       // The strap leads, out to both its ends. The card is then towed after them, below.
       follow(held, 0);
       follow(held, n - 1);
     } else if (grab?.kind === 'card') {
-      // The card leads both strands. They meet somewhere round the loop, so a few passes from
-      // each end let them agree.
       pinEnds();
-      for (let k = 0; k < 4; k++) {
-        follow(1, n - 2);
-        follow(n - 2, 1);
-      }
+      drawIn();
     }
     const tow = !settling && held > 0;
 
@@ -953,16 +976,17 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
         const d = Math.hypot(dx, dy) || 1;
         dx /= d;
         dy /= d;
-        // It stays on the canvas, the same as a carried card.
-        const reach = Math.hypot(cardW, cardH) / 2;
-        card.x = clamp(mx + dx * endTop, -width / 2 + reach, width / 2 - reach);
-        card.y = clamp(my + dy * endTop, -height / 2 + reach, height / 2 - reach);
         // The crimp sits straight up the card from its middle, so the card's up points at it.
         card.angle = Math.atan2(dx, -dy);
+        // It stays on the canvas, the same as a carried card.
+        fitCard(mx + dx * endTop, my + dy * endTop);
         fastest = Math.max(fastest, moved);
       }
     }
     pinEnds();
+    // A card stopped at the canvas edge leaves its ends behind the pull. The strap can't stretch
+    // to reach, so it's drawn back from both ends, and the held point lags the pointer.
+    if (held > 0) drawIn();
     for (let i = 2; i < n - 2; i++) fastest = Math.max(fastest, Math.abs(px[i] - ox[i]) + Math.abs(py[i] - oy[i]));
     return fastest;
   }
@@ -973,8 +997,17 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     let tx = 0;
     let ty = 0;
     if (grab?.kind === 'card') {
-      ty = clamp(dragSpeed.x * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
-      tx = clamp(-dragSpeed.y * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
+      // The speed fades with time, so a card held still settles flat even with no new pointer moves.
+      const fade = Math.exp((-dt * 1000) / ID_CARD_DRAG_TILT_FADE);
+      dragSpeed.x *= fade;
+      dragSpeed.y *= fade;
+      // The speed is across the screen, but the lean turns with the card, so turn it into the card's own axes.
+      const c = Math.cos(-card.angle);
+      const s = Math.sin(-card.angle);
+      const vx = dragSpeed.x * c - dragSpeed.y * s;
+      const vy = dragSpeed.x * s + dragSpeed.y * c;
+      ty = clamp(vx * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
+      tx = clamp(-vy * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
     } else if (hover && !grab) {
       const l = toCard(pointer.x, pointer.y);
       tx = -clamp(l.y / (cardH / 2), -1, 1) * ID_CARD_HOVER_TILT;
@@ -1048,11 +1081,23 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     visible = entry.isIntersecting;
     if (visible) wake();
   }).observe(canvas);
-  new ResizeObserver(() => {
-    resize();
+  // A narrower canvas, or a font size change, can leave the card and strap past its new edges, so
+  // they're brought back inside. The strap then settles round the moved card.
+  const refit = () => {
+    if (!resize()) return;
     bounds();
+    fitCard(card.x, card.y);
+    pinEnds();
+    for (let i = 2; i < n - 2; i++) {
+      px[i] = clamp(px[i], -bx, bx);
+      py[i] = clamp(py[i], -by, by);
+    }
+    drawIn();
+    for (let i = 0; i < 40; i++) stepRibbon(true);
     wake();
-  }).observe(canvas);
+  };
+  new ResizeObserver(refit).observe(canvas);
+  onTokensChange(refit);
 
   // Let the strap settle on the paper before it's first drawn, so it doesn't move on its own
   // when the page opens.

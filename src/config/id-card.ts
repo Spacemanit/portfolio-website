@@ -30,6 +30,9 @@ export const ID_CARD_HOVER_TILT = 6;
 export const ID_CARD_DRAG_TILT_PER_SPEED = 6;
 export const ID_CARD_DRAG_TILT_MAX = 14;
 
+/** How fast that lean fades once the pointer stops moving: the time in ms for it to fall by about two thirds. */
+export const ID_CARD_DRAG_TILT_FADE = 90;
+
 /** When a dropped card meets the paper it bounces back up with this share of its speed. */
 export const ID_CARD_BOUNCE = 0.28;
 
