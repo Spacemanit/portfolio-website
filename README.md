@@ -2,10 +2,10 @@
 
 The portfolio of Eklavya Nathani, a UI/UX designer. It has two views, each on its own page:
 
-- **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. So far the sheet has the name, the role line and a short text. The works, the about area, the résumé and the music player come next.
+- **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. The name, the role line and a short text sit in the middle. UI/UX work lies to the left and branding work to the right. Visitors can drag any print around. Case studies open their own page, and the other works open full screen on the canvas. Either way the clicked print grows into the page. The about area, the résumé and the music player come next.
 - **Simple view** (`/simple`) opens first on phones. It is a plain page in flat paper colour: the name, about, contact, then every project as a card. Projects with a case study link to their own page at `/work/<project>/`.
 
-A small link in the bottom corner switches views, and the site remembers the choice. `/?view=interactive` opens the canvas on any device.
+A small link in the bottom corner switches views, and the site remembers the choice. For now `CANVAS_ONLY` in `src/config/site.ts` keeps every visitor on the canvas, phones included, and hides the canvas link. `/?view=interactive` opens the canvas on any device.
 
 `CLAUDE.md` has the working rules. The design rules, the plan and the idea board are kept locally and aren't part of this repo.
 
@@ -46,18 +46,20 @@ npm run check     # token check, then type-check .astro and .ts files
 │   └── textures/                  Paper textures the /test page compares
 └── src/
     ├── assets/
-    │   ├── projects/              Project images, optimised at build time
+    │   ├── projects/              Project images, one folder per project, optimised at build time
     │   └── textures/              The canvas paper tile
     ├── components/
-    │   ├── shared/                RoleText (the "UI/UX Designer" line), Switcher
+    │   ├── canvas/                WorkArea, WorkCard, WorkViewer (the full-screen view)
+    │   ├── shared/                RoleText (the "UI/UX Designer" line), Switcher, WorkHead (the top of an opened work)
     │   └── simple/                Intro, ContactLine, ProjectList, ProjectCard
     ├── config/
-    │   ├── canvas.ts              Canvas behaviour: the 85% scale, the touch zoom limit, momentum
-    │   └── site.ts                The phone threshold and the theme colour
+    │   ├── canvas.ts              Canvas behaviour: the 85% scale, the touch zoom limit, momentum, card lift and springs
+    │   ├── canvas-layout.ts       The rules for where the work sections and prints sit
+    │   └── site.ts                The phone threshold, CANVAS_ONLY and the theme colour
     ├── content.config.ts          The projects collection and its fields
     ├── content/projects/          One file per project. Case studies are .mdx
     ├── data/
-    │   ├── site.ts                Name, role, email, links, credits
+    │   ├── site.ts                Name, role, email, links, work area headings, credits
     │   ├── test-fonts.json        Fonts for the /test page
     │   └── test-papers.json       Paper colours and textures for the /test page
     ├── layouts/
@@ -69,7 +71,8 @@ npm run check     # token check, then type-check .astro and .ts files
     │   ├── test.astro             The tuning page for fonts, paper and ink. It ships with the site
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
-    │   ├── interactive/canvas.ts  Panning, momentum, keys and pinch zoom on touch screens
+    │   ├── interactive/           canvas.ts (panning, keys, pinch), cards.ts (drag and drop),
+    │   │                          spring.ts, viewer.ts (the full-screen view)
     │   └── shared/                tokens.ts (read tokens in scripts), view.ts (remember the view)
     └── styles/
         ├── global.css             The cascade layer order, and the page turn between views
@@ -81,7 +84,7 @@ npm run check     # token check, then type-check .astro and .ts files
 
 ## Adding a project
 
-1. Put the image in `src/assets/projects/`.
+1. Put the images in a folder named after the project in `src/assets/projects/`, as webp.
 2. Add a file to `src/content/projects/`, named with the URL you want (for example `my-project.md`):
 
    ```yaml
@@ -90,17 +93,26 @@ npm run check     # token check, then type-check .astro and .ts files
    type: product          # product or brand
    role: Designer
    line: One line on the problem or result.
+   covers: App design, Prototyping   # under the title on the canvas
    years: '2026'
    order: 10              # position in the list, lowest first
    size: standard         # feature, standard or small
-   cover: ../../assets/projects/my-project.webp
+   cover: ../../assets/projects/my-project/cover.webp
    coverAlt: What the image shows
+   prints:                # optional: more prints beside the cover on the canvas
+     - src: ../../assets/projects/my-project/logo.webp
+       alt: What it shows
+   full:                  # optional: the designs a non-case-study work shows full screen
+     - src: ../../assets/projects/my-project/screen-1.webp
+       alt: What it shows
    ---
    ```
 
+3. To put it on the canvas, add it to a row in `src/config/canvas-layout.ts`. Its position and width are worked out from the image. A second print is `{ slug: 'my-project', print: 1 }`.
+
 ## Writing a case study
 
-Set `caseStudy: true`, use `.mdx` instead of `.md`, and write the text under the front matter with `##` headings. The page appears at `/work/<file name>/`. The case study layout is being redesigned, so for now it is a plain reading page.
+Set `caseStudy: true`, use `.mdx` instead of `.md`, and write the text under the front matter with `##` headings. The page appears at `/work/<file name>/`. It starts with the same top as the full-screen view on the canvas: Close, the title, the covers line, then the cover. The layout for the text is being redesigned, so for now the text is plain reading text.
 
 ## Before every publish
 

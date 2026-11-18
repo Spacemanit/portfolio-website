@@ -13,3 +13,25 @@ export const CANVAS_MOMENTUM_DECAY = 0.92;
  * own pinch zoom, so without this their visitors couldn't make the text bigger.
  */
 export const CANVAS_TOUCH_MAX_SCALE = 1.5;
+
+/**
+ * How far a finger may move, in CSS px, and still count as holding still. Past this the touch
+ * is a pan: it can no longer tap or lift a card.
+ */
+export const TOUCH_SLOP = 8;
+
+/** A mouse or pen has to move this many CSS px with the button down before a card is picked up. Less is a click. */
+export const CARD_DRAG_THRESHOLD = 4;
+
+/** How long a finger holds still on a card, in ms, before the card lifts. A quicker swipe pans the sheet instead. */
+export const CARD_HOLD_DELAY = 300;
+
+/**
+ * The springs a card moves on when it's picked up and dropped. With this damping the card
+ * overshoots a little and settles, the way a light sheet does when it lands.
+ */
+export const CARD_SPRING = { stiffness: 420, damping: 24 };
+
+/** While dragged, a card tilts with its speed: this many degrees per CSS px per ms, up to the limit. */
+export const CARD_TILT_PER_SPEED = 2;
+export const CARD_TILT_MAX = 4;

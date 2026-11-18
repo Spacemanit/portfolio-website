@@ -1,10 +1,15 @@
 ---
-// The home page: a sheet of paper you pan around, opening on the name, the role and a short text.
-// Every look value comes from src/styles/tokens.css. The values were picked on /test.
+// The home page: a sheet of paper you pan around, opening on the name, the role and a short text,
+// with the UI/UX work to the left and the branding work to the right.
+// Every look value comes from src/styles/tokens.css. Where things sit is src/config/canvas-layout.ts.
 import Base from '../layouts/Base.astro';
 import Switcher from '../components/shared/Switcher.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
+import { CANVAS_ONLY } from '../config/site';
+import { CANVAS_AREAS, CANVAS_START } from '../config/canvas-layout';
+import WorkArea from '../components/canvas/WorkArea.astro';
+import WorkViewer from '../components/canvas/WorkViewer.astro';
 
 // One ink filter per text, so each can bleed by its own amount.
 const inks = ['name', 'role', 'intro'] as const;
@@ -13,14 +18,35 @@ const inks = ['name', 'role', 'intro'] as const;
 <Base title={`${site.name}, ${site.role}`} chooseView>
   <main id="main" class="viewport" data-viewport>
     <div class="sheet" data-sheet>
-      <div class="centre" data-start>
+      <div class="centre" data-start style={`--start-x: ${CANVAS_START.x}; --start-y: ${CANVAS_START.y}`}>
         <h1 class="t t-name"><span class="fx">{site.name}</span></h1>
         <p class="t t-role"><span class="fx"><RoleText /></span></p>
         <p class="t t-intro"><span class="fx">{site.shortText}</span></p>
       </div>
+      {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
     </div>
   </main>
-  <Switcher to="simple" />
+  <!--
+    Coming back from a case study, the browser shrinks its cover into the print it came from. That
+    needs the print named before the page first paints, which a deferred script can miss, so this
+    small script runs inline as the page is read. The name comes off when the transition ends,
+    because two prints with one name would cancel the next transition.
+  -->
+  <script is:inline>
+    addEventListener('pagereveal', (e) => {
+      const from = window.navigation?.activation?.from?.url;
+      const slug = from && new URL(from).pathname.match(/^\/work\/([^/]+)/)?.[1];
+      const named = [...document.querySelectorAll('[data-card-art] .image')].filter((i) => i.style.viewTransitionName);
+      if (!e.viewTransition) return named.forEach((i) => (i.style.viewTransitionName = ''));
+      if (slug && !named.length) {
+        const image = document.querySelector(`[data-card="${CSS.escape(slug)}"] [data-card-art] .image`);
+        if (image) named.push(image), (image.style.viewTransitionName = `work-${slug}`);
+      }
+      e.viewTransition.finished.finally(() => named.forEach((i) => (i.style.viewTransitionName = '')));
+    });
+  </script>
+  <WorkViewer />
+  {!CANVAS_ONLY && <Switcher to="simple" />}
 
   <!--
     The displacement roughs up the edges a touch, the blur lets them bleed, and a slow noise
@@ -48,6 +74,8 @@ const inks = ['name', 'role', 'intro'] as const;
 
 <script>
   import { createCanvas } from '../scripts/interactive/canvas';
+  import { createCards } from '../scripts/interactive/cards';
+  import { createViewer } from '../scripts/interactive/viewer';
   import { readNumber } from '../scripts/shared/tokens';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
@@ -68,7 +96,8 @@ const inks = ['name', 'role', 'intro'] as const;
       .setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${(1.1 * s).toFixed(2)} ${(-0.25 * s).toFixed(2)}`);
   }
 
-  createCanvas(viewport, sheet, { start, restoreKey: 'canvas-position' });
+  const canvas = createCanvas(viewport, sheet, { start, restoreKey: 'canvas-position' });
+  createViewer(createCards(sheet, canvas));
 </script>
 
 <style>
@@ -93,32 +122,30 @@ const inks = ['name', 'role', 'intro'] as const;
       user-select: none;
     }
 
-    /* Two screens each way. The paper colour, then the recycled board texture multiplied into it. */
+    /* The recycled board texture multiplied into the paper colour, with a wash of paper on top
+       to soften it, and a dot grid printed over that. The dots are the layout's own grid, so the
+       prints visibly sit on it. It's all one background, painted once into the sheet's GPU layer. A separate
+       blended layer the size of the sheet made every repaint expensive. */
     .sheet {
       position: absolute;
       left: 0;
       top: 0;
       width: var(--sheet-width);
       height: var(--sheet-height);
-      background: var(--color-page);
-      isolation: isolate;
-    }
-
-    .sheet::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background-image: var(--paper-tile);
-      mix-blend-mode: multiply;
-      opacity: var(--paper-grain);
+      background:
+        radial-gradient(circle, var(--grid-dot) var(--grid-dot-size), transparent calc(var(--grid-dot-size) + 0.5px))
+          calc(var(--grid-size) / -2) calc(var(--grid-size) / -2) / var(--grid-size) var(--grid-size),
+        linear-gradient(var(--paper-wash), var(--paper-wash)),
+        var(--paper-tile) var(--color-page);
+      background-blend-mode: normal, normal, multiply;
+      will-change: transform;
     }
 
     .centre {
       position: absolute;
       z-index: 2;
-      left: 50%;
-      top: 50%;
+      left: calc(var(--start-x) * 1rem);
+      top: calc(var(--start-y) * 1rem);
       width: min(var(--intro-width), 90vw);
       transform: translate(-50%, -50%);
       text-align: var(--text-align);

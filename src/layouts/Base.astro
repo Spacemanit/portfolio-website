@@ -1,7 +1,7 @@
 ---
 import { Font } from 'astro:assets';
 import '../styles/global.css';
-import { PHONE_SHORT_SIDE, THEME_COLOR } from '../config/site';
+import { CANVAS_ONLY, PHONE_SHORT_SIDE, THEME_COLOR } from '../config/site';
 import { site } from '../data/site';
 
 interface Props {
@@ -39,7 +39,7 @@ const {
     {
       chooseView && (
         <>
-          <script is:inline define:vars={{ phoneShortSide: PHONE_SHORT_SIDE }}>
+          <script is:inline define:vars={{ phoneShortSide: PHONE_SHORT_SIDE, canvasOnly: CANVAS_ONLY }}>
             (function () {
               var saved = null;
               try { saved = localStorage.getItem('view'); } catch (e) {}
@@ -50,6 +50,7 @@ const {
                 history.replaceState(null, '', url);
                 return;
               }
+              if (canvasOnly) return;
               if (saved === 'simple') return location.replace('/simple/');
               if (saved === 'interactive') return;
               if (Math.min(screen.width, screen.height) < phoneShortSide) location.replace('/simple/');

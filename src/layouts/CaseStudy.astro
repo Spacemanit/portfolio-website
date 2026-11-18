@@ -1,10 +1,12 @@
 ---
-// A plain reading page for each case study, in the same fonts as the rest of the site.
-// The earlier layout (pinned screenshot, decision zooms, margin notes) was scrapped on 2026-11-18,
-// and this stands in until the new one is designed.
+// A case study page. It opens the same way as the full-screen view on the canvas: a Close link in
+// the corner, the title and covers line, then the cover. Coming from the canvas, the browser grows
+// the clicked print into this cover (the view transition in Base.astro), and Close runs it back.
+// The layout for the writing itself is still open; until then it's plain reading text.
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import Base from './Base.astro';
+import WorkHead from '../components/shared/WorkHead.astro';
 import { site } from '../data/site';
 
 interface Props {
@@ -16,17 +18,11 @@ const d = project.data;
 ---
 
 <Base title={`${d.title}, a case study by ${site.name}`}>
+  <a class="close" href="/">Close</a>
   <main id="main" class="page">
-    <a class="back" href="/">All work</a>
-
-    <header class="head">
-      <h1 class="title">{d.title}</h1>
-      <p class="meta">
-        <span>{d.type}</span>
-        <span>{d.role}</span>
-        <span>{d.years}</span>
-      </p>
-    </header>
+    <WorkHead title={d.title} covers={d.covers}>
+      <p class="meta">{d.role}, {d.years}</p>
+    </WorkHead>
 
     {
       d.cover && (
@@ -34,10 +30,11 @@ const d = project.data;
           class="cover"
           src={d.cover}
           alt={d.coverAlt ?? ''}
-          widths={[600, 1000, 1400]}
-          sizes="(max-width: 60rem) 100vw, 60rem"
+          widths={[800, 1600, 2400]}
+          sizes="(min-width: 70rem) 64rem, 100vw"
           loading="eager"
           fetchpriority="high"
+          style={`view-transition-name: work-${project.id}`}
         />
       )
     }
@@ -48,52 +45,57 @@ const d = project.data;
   </main>
 </Base>
 
+<script>
+  // Close works like the full-screen view's: coming from the canvas, it goes back, so the canvas
+  // returns as it was left and the cover shrinks back into its print. Opened any other way (a
+  // shared link), it's a plain link to the canvas.
+  const close = document.querySelector<HTMLAnchorElement>('a.close');
+  close?.addEventListener('click', (e) => {
+    const ref = document.referrer && new URL(document.referrer);
+    if (ref && ref.origin === location.origin && ref.pathname === '/' && history.length > 1) {
+      e.preventDefault();
+      history.back();
+    }
+  });
+</script>
+
 <style>
   @layer components {
     .page {
       min-height: 100dvh;
-      max-width: calc(var(--page-width) + var(--margin-x) * 2);
+      width: min(100% - var(--margin-x) * 2, var(--viewer-width));
       margin-inline: auto;
-      padding: calc(var(--line) * 2) var(--margin-x) calc(var(--line) * 4);
+      padding-block: var(--viewer-top) var(--viewer-bottom);
     }
 
-    .back {
-      font: var(--step-small) / var(--line) var(--font-ui);
-    }
-
-    .head {
-      margin-top: var(--space-section);
-    }
-
-    .title {
-      font-family: var(--font-display);
-      font-style: var(--name-style);
-      font-weight: var(--name-weight);
-      font-size: var(--step-title);
-      line-height: 1;
-      letter-spacing: var(--name-tracking);
-      color: var(--color-name);
-    }
-
-    .meta {
+    /* The same Close as the full-screen view, in the same corner. */
+    .close {
+      position: fixed;
+      inset-block-start: max(var(--switcher-inset), env(safe-area-inset-top));
+      inset-inline-end: max(var(--switcher-inset), env(safe-area-inset-right));
+      z-index: 1;
       display: flex;
-      flex-wrap: wrap;
-      gap: 0 var(--space-inline);
-      margin-top: var(--line);
-      font: var(--step-small) / var(--line) var(--font-ui);
-      color: var(--color-muted);
+      align-items: center;
+      min-height: var(--target-min);
+      padding-inline: var(--switcher-padding);
+      border-radius: var(--radius-patch);
+      background: var(--color-page);
+      color: var(--color-link);
+      font: var(--step-small) / 1 var(--font-ui);
+      text-decoration-thickness: 1px;
+      text-underline-offset: var(--underline-offset);
     }
 
-    .meta span:first-child {
-      text-transform: capitalize;
+    .close:hover {
+      text-decoration-thickness: 2px;
     }
 
     .cover {
       display: block;
       width: 100%;
       height: auto;
-      margin-top: calc(var(--line) * 2);
-      border-radius: var(--radius-card);
+      margin-top: var(--viewer-gap);
+      border-radius: var(--radius-print);
     }
 
     .body {

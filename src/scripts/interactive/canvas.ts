@@ -5,12 +5,13 @@
 //
 // Input:
 //   wheel / two-finger scroll   pan (Shift turns vertical wheel into horizontal)
-//   drag (mouse, pen, touch)    pan, with a little momentum on release
+//   drag (mouse, pen, touch)    pan, with a little momentum on release. A finger that starts on a
+//                               work card pans too; cards.ts takes it over if the finger holds still
 //   two-finger touch            pan, and pinch to zoom between CANVAS_SCALE and CANVAS_TOUCH_MAX_SCALE
 //   arrow keys                  pan (Shift pans further)
 //   0 or Home                   back to the middle at CANVAS_SCALE
 
-import { CANVAS_MOMENTUM_DECAY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE } from '../../config/canvas';
+import { CANVAS_MOMENTUM_DECAY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, TOUCH_SLOP } from '../../config/canvas';
 import { onTokensChange, readLength } from '../shared/tokens';
 
 export interface CanvasState {
@@ -72,29 +73,38 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   };
 
   // Wheel and pointer events can fire several times a frame, so only write the transform once per frame.
+  // Positions are rounded to whole device pixels: a sheet sitting between pixels gets resampled
+  // every frame, and its text and images shimmer while it moves.
   let frame = 0;
+  const snap = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio;
   const render = () => {
+    cancelAnimationFrame(frame);
     frame = 0;
-    sheet.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+    sheet.style.transform = `translate3d(${snap(x)}px, ${snap(y)}px, 0) scale(${scale})`;
     options.onChange?.({ x, y, scale });
   };
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(render);
   };
 
-  // Only keep will-change on while the sheet is moving. If it stays on, Chrome can keep the text
-  // as a blurry bitmap at the scaled size, so it gets switched off once things settle.
-  let settle = 0;
-  const markActive = () => {
-    sheet.style.willChange = 'transform';
-    clearTimeout(settle);
-    settle = window.setTimeout(() => (sheet.style.willChange = 'auto'), 200);
+  // The sheet stays on its own GPU layer for good (will-change in the page CSS), so panning only
+  // moves a picture that was drawn once. Switching the layer off between pans, as this used to,
+  // made the browser redraw the whole sheet at the start of every pan, which is what stuttered.
+  // The one time it must be redrawn is after a pinch changes the scale, or the text stays blurry
+  // at the old size. Dropping the layer for a frame makes the browser draw it again, sharp.
+  let resharpen = 0;
+  const redrawSharp = () => {
+    clearTimeout(resharpen);
+    resharpen = window.setTimeout(() => {
+      sheet.style.willChange = 'auto';
+      // Two frames: the first draws without the layer, the second puts it back at the new scale.
+      requestAnimationFrame(() => requestAnimationFrame(() => (sheet.style.willChange = '')));
+    }, 150);
   };
 
   const set = (nx: number, ny: number) => {
     x = clampAxis(nx, vw, sw);
     y = clampAxis(ny, vh, sh);
-    markActive();
     schedule();
   };
 
@@ -104,6 +114,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     const k = ns / scale;
     scale = ns;
     set(cx - (cx - x) * k, cy - (cy - y) * k);
+    redrawSharp();
   };
 
   /** Put sheet point (px, py) in the middle of the screen. */
@@ -142,7 +153,9 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
       vx *= decay;
       vy *= decay;
       if (Math.hypot(vx, vy) < 0.02) return stopMomentum();
+      // This already runs in a frame, so draw now rather than waiting for the next one.
       set(x + vx * dt, y + vy * dt);
+      render();
       momentum = requestAnimationFrame(step);
     };
     momentum = requestAnimationFrame(step);
@@ -169,16 +182,29 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   );
 
   // Pointer events cover mouse, pen and touch in one go. Two fingers pan by their midpoint.
-  const pointers = new Map<number, { x: number; y: number; touch: boolean }>();
+  // `captured` is false for a finger that landed on a work card. The card needs the touch for
+  // itself if the finger is held still (a tap opens it, a hold lifts it), so the viewport only
+  // takes the pointer once the finger has clearly started to pan.
+  const pointers = new Map<number, { x: number; y: number; touch: boolean; startX: number; startY: number; captured: boolean }>();
   let samples: { t: number; dx: number; dy: number }[] = [];
 
   const noPan = 'a, button, input, select, textarea, label, summary, [data-select], [data-no-pan]';
 
   viewport.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if ((e.target as Element).closest(noPan)) return;
-    viewport.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' });
+    // A mouse or pen on a card drags the card. A finger on a card pans, unless it holds still.
+    const blocker = (e.target as Element).closest(noPan);
+    const fingerOnCard = e.pointerType === 'touch' && !!blocker?.matches('[data-card]');
+    if (blocker && !fingerOnCard) return;
+    if (!fingerOnCard) viewport.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+      touch: e.pointerType === 'touch',
+      startX: e.clientX,
+      startY: e.clientY,
+      captured: !fingerOnCard,
+    });
     stopMomentum();
     samples = [];
     viewport.classList.add('is-panning');
@@ -187,6 +213,12 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   viewport.addEventListener('pointermove', (e) => {
     const prev = pointers.get(e.pointerId);
     if (!prev) return;
+
+    if (!prev.captured && Math.hypot(e.clientX - prev.startX, e.clientY - prev.startY) > TOUCH_SLOP) {
+      // The finger is panning, not tapping the card, so the card shouldn't get a click at the end.
+      viewport.setPointerCapture(e.pointerId);
+      prev.captured = true;
+    }
 
     if (pointers.size === 1) {
       const dx = e.clientX - prev.x;
@@ -222,7 +254,8 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     }
     viewport.classList.remove('is-panning');
     const recent = samples.filter((s) => e.timeStamp - s.t < 100);
-    if (recent.length > 1) {
+    // A drag that ended slowly, or paused before letting go, shouldn't glide.
+    if (recent.length > 1 && e.timeStamp - recent[recent.length - 1].t < 50) {
       const span = Math.max(16, e.timeStamp - recent[0].t);
       const vx = recent.reduce((sum, s) => sum + s.dx, 0) / span;
       const vy = recent.reduce((sum, s) => sum + s.dy, 0) / span;
@@ -236,6 +269,8 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   window.addEventListener('keydown', (e) => {
     const target = e.target as HTMLElement;
     if (target.closest('input, select, textarea, [contenteditable]')) return;
+    // While a work is open full screen, the arrows and Home belong to it, not the sheet behind.
+    if (target.closest('dialog[open]')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const step = e.shiftKey ? keyStepLarge : keyStep;
     const handled = (() => {
@@ -256,8 +291,11 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   });
 
   // Tabbing to something off screen brings it into view.
+  // Only keyboard focus counts. Pressing a card with the mouse focuses it too, and the sheet
+  // jumping away just as someone grabs a card would be wrong.
   sheet.addEventListener('focusin', (e) => {
     const el = e.target as HTMLElement;
+    if (!el.matches(':focus-visible')) return;
     const r = el.getBoundingClientRect();
     const v = viewport.getBoundingClientRect();
     const pad = fitMargin;
@@ -306,6 +344,12 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   return {
     recentre,
+    /** Stop panning with this pointer, with no glide afterwards. A card calls it when a held finger lifts it. */
+    dropPointer: (id: number) => {
+      if (!pointers.delete(id)) return;
+      samples = [];
+      if (pointers.size === 0) viewport.classList.remove('is-panning');
+    },
     remeasure: () => {
       measure();
       set(x, y);
