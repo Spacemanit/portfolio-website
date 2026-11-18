@@ -2,7 +2,7 @@
 // so the layout keeps its shape at every screen size and follows the browser font size. The sheet
 // is --sheet-width by --sheet-height in tokens.css.
 //
-// Everything lands on the 2rem grid the dots on the paper show (--grid-size), apart from print
+// Everything lands on a 2rem grid (--line), which isn't drawn on the paper, apart from print
 // widths, which follow the images.
 //
 // The work isn't placed card by card. Each section is rows of prints that all share one height,

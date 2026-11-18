@@ -156,8 +156,7 @@ const inks = ['name', 'role', 'intro'] as const;
     }
 
     /* The recycled board texture multiplied into the paper colour, with a wash of paper on top
-       to soften it, and a dot grid printed over that. The dots are the layout's own grid, so the
-       prints visibly sit on it. It's all one background, painted once into the sheet's GPU layer. A separate
+       to soften it. It's all one background, painted once into the sheet's GPU layer. A separate
        blended layer the size of the sheet made every repaint expensive. */
     .sheet {
       position: absolute;
@@ -166,11 +165,9 @@ const inks = ['name', 'role', 'intro'] as const;
       width: var(--sheet-width);
       height: var(--sheet-height);
       background:
-        radial-gradient(circle, var(--grid-dot) var(--grid-dot-size), transparent calc(var(--grid-dot-size) + 0.5px))
-          calc(var(--grid-size) / -2) calc(var(--grid-size) / -2) / var(--grid-size) var(--grid-size),
         linear-gradient(var(--paper-wash), var(--paper-wash)),
         var(--paper-tile) var(--color-page);
-      background-blend-mode: normal, normal, multiply;
+      background-blend-mode: normal, multiply;
       will-change: transform;
       /* Open on the name from the very first frame. The canvas script takes over with the same
          numbers once it loads, so nothing moves. Without this the sheet painted at its corner,

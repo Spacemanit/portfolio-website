@@ -70,8 +70,6 @@
 
     /* Pale blue rules. Not drawn anywhere for now, kept because Eklavya likes the colour. */
     --rule-blue: rgb(153 193 241 / 0.4);
-    /* The same blue, deep enough to show as dots over the paper flecks. */
-    --dot-blue: rgb(104 146 206 / 0.6);
 
     /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
     --step-name: clamp(4.75rem, 2.7rem + 6.75vw, 9.5rem);
@@ -137,11 +135,6 @@
        of plain paper laid over it. At full strength the flecks read as dirt next to the work. */
     --paper-grain: 0.5;
     --paper-wash: color-mix(in srgb, var(--paper) calc((1 - var(--paper-grain)) * 100%), transparent);
-    /* A dot grid, like a designer's dot-grid notebook, in the pale rule blue. The spacing is the
-       unit the canvas layout snaps to (src/config/canvas-layout.ts). */
-    --grid-size: var(--line);
-    --grid-dot-size: 0.1rem;
-    --grid-dot: var(--dot-blue);
     --paper-folds: none;
     --paper-age: none;
     --rules: off;
