@@ -40,6 +40,7 @@ const texts = [
         <p class="t t-role"><span class="fx" data-text="role"></span></p>
         <p class="t t-short" data-select><span class="fx" data-text="short"></span></p>
       </div>
+      <div class="lift" aria-hidden="true"></div>
     </div>
   </main>
 
@@ -215,6 +216,29 @@ const texts = [
     </details>
 
     <details class="group">
+      <summary>Ink on paper</summary>
+      <label class="row">
+        <span>Text blend mode</span>
+        <select data-k="inkBlend">
+          <option value="normal">Normal, sits on top</option>
+          <option value="multiply">Multiply</option>
+          <option value="darken">Darken</option>
+          <option value="color-burn">Colour burn</option>
+          <option value="linear-burn">Linear burn</option>
+          <option value="luminosity">Luminosity</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>Paper texture through the ink <output data-out="inkLift" /></span>
+        <input type="range" min="0" max="100" step="1" data-k="inkLift" />
+      </label>
+      <label class="row check">
+        <input type="checkbox" data-k="inkUnder" />
+        <span>Folds, yellowing and spots go over the text</span>
+      </label>
+    </details>
+
+    <details class="group">
       <summary>Ruled lines</summary>
       <label class="row check">
         <input type="checkbox" data-k="rules" />
@@ -316,6 +340,9 @@ const texts = [
     folds: 'none' | 'halves' | 'thirds' | 'quarters' | 'eighths';
     age: 'none' | 'edges' | 'spots';
     rules: boolean;
+    inkBlend: string;
+    inkLift: number;
+    inkUnder: boolean;
     ruleColor: string;
     ruleOpacity: number;
     ruleWidth: number;
@@ -338,6 +365,9 @@ const texts = [
     folds: 'none',
     age: 'none',
     rules: true,
+    inkBlend: 'multiply',
+    inkLift: 60,
+    inkUnder: true,
     ruleColor: '#99c1f1',
     ruleOpacity: 40,
     ruleWidth: 1,
@@ -450,6 +480,9 @@ const texts = [
       ['--paper-folds', state.folds],
       ['--paper-age', state.age],
       ['--rules', state.rules ? 'on' : 'off'],
+      ['--ink-blend', state.inkBlend],
+      ['--ink-lift', String(state.inkLift / 100)],
+      ['--ink-under', state.inkUnder ? 'on' : 'off'],
       ['--rule', `rgb(${r} ${g} ${b} / ${state.ruleOpacity / 100})`],
       ['--rule-width', `${state.ruleWidth}px`],
       ['--line', `${state.line}px`],
@@ -539,6 +572,7 @@ const texts = [
     sheet.style.setProperty('--tex-size', t.sheet ? '100% 100%' : 'auto');
     sheet.style.setProperty('--tex-repeat', t.sheet ? 'no-repeat' : 'repeat');
     sheet.dataset.rules = state.rules ? 'on' : 'off';
+    sheet.dataset.inkUnder = state.inkUnder ? 'on' : 'off';
     const f = FOLDS[state.folds] ?? FOLDS.none;
     const layers = [
       ...f.x.map((x) => crease('90deg', x)),
@@ -599,6 +633,7 @@ const texts = [
     line: (v) => `${v}px`,
     width: (v) => `${v}px`,
     gap: (v) => `${v}px`,
+    inkLift: (v) => `${v}%`,
     sheet: (v) => `${v} screens each way`,
     fxStrength: (v) => `${v}%`,
     fxSize: (v) => String(v),
@@ -811,6 +846,30 @@ const texts = [
     mix-blend-mode: multiply;
   }
 
+  /* With "go over the text" on, creases, yellowing and spots mark the ink as well as the paper. */
+  .sheet[data-ink-under='on'] .folds,
+  .sheet[data-ink-under='on'] .age {
+    z-index: 3;
+  }
+
+  /*
+    The paper's texture again, lifted to mid grey and laid over everything with soft light.
+    Brighter fibres lighten the ink and darker ones deepen it, so the paper's tooth shows
+    through the letters the way it does with real ink.
+  */
+  .lift {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background-image: var(--tex-image, none);
+    background-size: var(--tex-size, auto);
+    background-repeat: var(--tex-repeat, repeat);
+    filter: brightness(0.54) contrast(3);
+    mix-blend-mode: soft-light;
+    opacity: var(--ink-lift, 0.6);
+  }
+
   .age[data-age='edges'] {
     background: radial-gradient(ellipse 75% 75% at 50% 50%, transparent 55%, rgb(196 160 100 / 0.3) 100%);
   }
@@ -833,6 +892,8 @@ const texts = [
     width: min(var(--text-width, 720px), 90vw);
     transform: translate(-50%, -50%);
     text-align: var(--text-align, center);
+    /* Blend with the paper underneath, like ink soaked into it rather than laid on top. */
+    mix-blend-mode: var(--ink-blend, multiply);
   }
 
   .t {
