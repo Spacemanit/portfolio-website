@@ -38,6 +38,21 @@
   inherits: true;
   initial-value: 0px;
 }
+@property --id-card-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --id-card-thickness {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --lanyard-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 @property --duration-quick {
   syntax: '<time>';
   inherits: true;
@@ -54,8 +69,9 @@
     /* 1. Raw values */
 
     /* Paper. The tile is untinted and --paper tints it through multiply. The tile is recycled
-       board with flecks, from ambientCG Paper002 (CC0), in greyscale. */
-    --paper: #fefbef;
+       board with flecks, from ambientCG Paper002 (CC0), in greyscale. The stock is airmail blue:
+       cool, so the warm work images and the orange lanyard stand out against it. */
+    --paper: #dde6ee;
     --paper-tile: url('../assets/textures/paper-recycled.webp');
     --paper-slip: #fffaf0;
     --black: #000000;
@@ -70,8 +86,14 @@
 
     /* Pale blue rules. Not drawn anywhere for now, kept because Eklavya likes the colour. */
     --rule-blue: rgb(153 193 241 / 0.4);
-    /* The same blue, deep enough to show as dots over the paper flecks. */
-    --dot-blue: rgb(104 146 206 / 0.6);
+
+    /* Real objects on the sheet: the white core of a plastic card, nickel-plated clip metal, and
+       the CodeChef VIT lanyard's orange and print. The orange is a little brighter than the artwork's
+       #ce5132, the way dyed polyester glows next to the same colour on screen. */
+    --pvc-white: #f2f1ec;
+    --nickel: #c8c8c4;
+    --codechef-orange: #ee5a24;
+    --codechef-print: #000000;
 
     /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
     --step-name: clamp(4.75rem, 2.7rem + 6.75vw, 9.5rem);
@@ -134,14 +156,16 @@
     /* 3. Components */
 
     /* The paper. Grain runs 0 to 1: how much of the recycled board texture shows through the wash
-       of plain paper laid over it. At full strength the flecks read as dirt next to the work. */
-    --paper-grain: 0.5;
+       of plain paper laid over it. At full strength the flecks read as dirt next to the work, and
+       at half the blue stock looked flat. */
+    --paper-grain: 0.68;
     --paper-wash: color-mix(in srgb, var(--paper) calc((1 - var(--paper-grain)) * 100%), transparent);
-    /* A dot grid, like a designer's dot-grid notebook, in the pale rule blue. The spacing is the
-       unit the canvas layout snaps to (src/config/canvas-layout.ts). */
-    --grid-size: var(--line);
-    --grid-dot-size: 0.1rem;
-    --grid-dot: var(--dot-blue);
+    /* The sheet ends in the feathered edge of handmade paper. The image is black past the edge and
+       clear inside, drawn as a border, and the paper's edge runs at 72% of its width, so the
+       border reaches that far past the sheet and the edge waves around the sheet's own outline. */
+    --deckle-image: url('../assets/textures/paper-deckle.webp');
+    --deckle-width: 6rem;
+    --deckle-outset: calc(var(--deckle-width) * 0.72);
     --paper-folds: none;
     --paper-age: none;
     --rules: off;
@@ -188,7 +212,7 @@
        on every screen. At the opening 85% that's about 2.2 laptop screens across and 1.8 down. */
     --sheet-width: 240rem;
     --sheet-height: 120rem;
-    --canvas-edge: 4rem;
+    --canvas-edge: 12rem;
     --canvas-fit-margin: 2rem;
     --canvas-key-step: 6rem;
     --canvas-key-step-large: 18rem;
@@ -211,6 +235,35 @@
     --shadow-lifted:
       0 1.75rem 3rem -1.25rem rgb(43 42 38 / 0.45),
       0 0.5rem 1rem -0.5rem rgb(43 42 38 / 0.25);
+
+    /* The club ID card, a live 3D object. The lanyard is the real one, so its orange is the
+       object's own colour, the same way colour on the sheet comes from the work images. The strap
+       is narrower than a real 20 mm one so it doesn't outweigh the card. The resting card gets a
+       tight contact shadow, and the lifted card fades into --shadow-lifted. */
+    --id-card-width: 13rem;
+    --id-card-thickness: 0.1875rem;
+    --id-card-area-width: 64rem;
+    --id-card-area-height: 44rem;
+    --id-card-edge: var(--pvc-white);
+    --id-card-metal: var(--nickel);
+    --id-card-contact-shadow: 0 0.0625rem 0.25rem 0 rgb(43 42 38 / 0.4);
+    --lanyard-width: 2.5rem;
+    --lanyard-color: var(--codechef-orange);
+    --lanyard-print: var(--codechef-print);
+    /* Polyester's sheen along its threads, tinted by the orange dye. */
+    --lanyard-sheen: #ffc4a0;
+    /* The fine ribs woven along the strap, a dark and a light line over the print. */
+    --lanyard-rib-dark: rgb(0 0 0 / 0.1);
+    --lanyard-rib-light: rgb(255 255 255 / 0.05);
+    /* The strap's shade on the paper, a hair down and to the right like every shadow on the sheet. */
+    --lanyard-shade-opacity: 0.22;
+    --lanyard-shade-x: 0.8px;
+    --lanyard-shade-y: 1.4px;
+    /* The clip's shadow on the card and the paper. */
+    --id-card-clip-shadow-opacity: 0.3;
+    /* The dark studio the card reflects, and the lighter one the clip's metal reflects. */
+    --id-card-studio: #1d1d1d;
+    --id-card-studio-metal: #767676;
 
 
     /* An opened work: the full-screen view on the canvas and the case study pages share these,

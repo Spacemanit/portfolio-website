@@ -12,4 +12,4 @@ export const PHONE_SHORT_SIDE = 600;
 export const CANVAS_ONLY = true;
 
 /** The browser bar colour in the HTML head. It has to be a plain colour, and it must match --paper in tokens.css. The check script compares the two. */
-export const THEME_COLOR = '#fefbef';
+export const THEME_COLOR = '#dde6ee';

@@ -35,6 +35,10 @@ const texts = [
     <div class="sheet" data-sheet>
       <div class="folds" data-folds aria-hidden="true"></div>
       <div class="age" data-age aria-hidden="true"></div>
+      <!-- Blind emboss, switched by a data attribute on the sheet, set from the tuner. -->
+      <div class="place emboss emboss-mono" aria-hidden="true">EN</div>
+      <div class="place emboss emboss-left" aria-hidden="true">UI/UX</div>
+      <div class="place emboss emboss-right" aria-hidden="true">Branding</div>
       <div class="centre" data-start>
         <h1 class="t t-name"><span class="fx" data-text="name"></span></h1>
         <p class="t t-role"><span class="fx" data-text="role"></span></p>
@@ -49,6 +53,28 @@ const texts = [
     the edges a touch, the blur lets them bleed, and a slow noise darkens spots where ink pools.
   -->
   <svg class="defs" aria-hidden="true" focusable="false">
+    <!--
+      Blind emboss, pressed in: a dark sliver along the top and left inside each letter, where the
+      light can't reach, and a pale sliver along the bottom and right. The letter itself has no ink.
+    -->
+    <filter id="press" x="-5%" y="-5%" width="110%" height="110%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="0.8" result="a" />
+      <feOffset in="a" dx="2" dy="2" result="down" />
+      <feComposite in="a" in2="down" operator="out" result="topEdge" />
+      <feFlood style="flood-color: var(--ink-warm-black)" flood-opacity="0.32" />
+      <feComposite in2="topEdge" operator="in" result="shade" />
+      <feOffset in="a" dx="-2" dy="-2" result="up" />
+      <feComposite in="a" in2="up" operator="out" result="bottomEdge" />
+      <feFlood style="flood-color: var(--color-surface)" flood-opacity="0.95" />
+      <feComposite in2="bottomEdge" operator="in" result="light" />
+      <feFlood style="flood-color: var(--ink-warm-black)" flood-opacity="0.035" />
+      <feComposite in2="a" operator="in" result="floor" />
+      <feMerge>
+        <feMergeNode in="floor" />
+        <feMergeNode in="shade" />
+        <feMergeNode in="light" />
+      </feMerge>
+    </filter>
     {
       texts.map(({ key }) => (
         <filter id={`ink-${key}`} x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
@@ -216,6 +242,18 @@ const texts = [
     </details>
 
     <details class="group">
+      <summary>Blind emboss</summary>
+      <label class="row">
+        <span>Pressed into the paper, no ink</span>
+        <select data-k="emboss">
+          <option value="off">Off</option>
+          <option value="mono">Initials above the name</option>
+          <option value="titles">Section titles</option>
+        </select>
+      </label>
+    </details>
+
+    <details class="group">
       <summary>Ink on paper</summary>
       <label class="row">
         <span>Text blend mode</span>
@@ -339,6 +377,7 @@ const texts = [
     grain: number;
     folds: 'none' | 'halves' | 'thirds' | 'quarters' | 'eighths';
     age: 'none' | 'edges' | 'spots';
+    emboss: 'off' | 'mono' | 'titles';
     rules: boolean;
     inkBlend: string;
     inkLift: number;
@@ -364,6 +403,7 @@ const texts = [
     grain: 100,
     folds: 'none',
     age: 'none',
+    emboss: 'off',
     rules: false,
     inkBlend: 'multiply',
     inkLift: 0,
@@ -594,6 +634,7 @@ const texts = [
     $('[data-folds]').style.backgroundImage = layers.join(', ') || 'none';
     const age = $('[data-age]');
     age.dataset.age = state.age;
+    sheet.dataset.emboss = state.emboss;
   };
 
   const sizeSheet = () => {
@@ -882,6 +923,50 @@ const texts = [
     filter: grayscale(1) brightness(var(--lift-b, 0.54)) contrast(3);
     mix-blend-mode: soft-light;
     opacity: var(--ink-lift, 0.6);
+  }
+
+  /* Blind emboss. Each word is placed from the middle of the sheet. */
+  .place {
+    position: absolute;
+    left: calc(50% + var(--x, 0px));
+    top: calc(50% + var(--y, 0px));
+    translate: -50% -50%;
+    z-index: 1;
+    pointer-events: none;
+    display: none;
+  }
+
+  .emboss {
+    font-family: var(--font-display);
+    font-style: italic;
+    line-height: 1;
+    color: var(--black);
+    filter: url('#press');
+  }
+
+  .emboss-mono {
+    --y: -33vh;
+    font-size: 7rem;
+  }
+
+  .emboss-left,
+  .emboss-right {
+    --y: -30vh;
+    font-size: 4.5rem;
+  }
+
+  .emboss-left {
+    --x: -34vw;
+  }
+
+  .emboss-right {
+    --x: 34vw;
+  }
+
+  .sheet[data-emboss='mono'] .emboss-mono,
+  .sheet[data-emboss='titles'] .emboss-left,
+  .sheet[data-emboss='titles'] .emboss-right {
+    display: block;
   }
 
   .age[data-age='edges'] {

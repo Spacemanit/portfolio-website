@@ -7,10 +7,12 @@ import Switcher from '../components/shared/Switcher.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 import { CANVAS_ONLY } from '../config/site';
-import { CANVAS_AREAS, CANVAS_START } from '../config/canvas-layout';
+import { CANVAS_AREAS, CANVAS_START, ID_CARD_PLACE } from '../config/canvas-layout';
 import { CANVAS_RESTORE_KEY, CANVAS_SCALE } from '../config/canvas';
 import WorkArea from '../components/canvas/WorkArea.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
+import cardFront from '../assets/objects/id-card-front.webp?url';
+import cardStrap from '../assets/objects/lanyard-print.webp?url';
 
 // One ink filter per text, so each can bleed by its own amount.
 const inks = ['name', 'role', 'intro'] as const;
@@ -25,6 +27,16 @@ const inks = ['name', 'role', 'intro'] as const;
         <p class="t t-intro"><span class="fx">{site.shortText}</span></p>
       </div>
       {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
+      <canvas
+        class="id-card"
+        data-id-card
+        data-front={cardFront}
+        data-strap={cardStrap}
+        style={`--x: ${ID_CARD_PLACE.x}; --top: ${ID_CARD_PLACE.top}`}
+        role="img"
+        aria-label="Eklavya's CodeChef VIT club ID card on its orange lanyard"
+      ></canvas>
+      <div class="edge" aria-hidden="true"></div>
     </div>
   </main>
   <!--
@@ -131,6 +143,27 @@ const inks = ['name', 'role', 'intro'] as const;
     restoreWhen: () => 'restore' in sheet.dataset,
   });
   createViewer(createCards(sheet, canvas));
+
+  // The ID card needs three.js, which is large. It loads only once the card is near the screen,
+  // so the opening never waits for it. Presses that miss the card and strap fall through to the
+  // sheet, so the empty part of its area still pans.
+  const idCard = document.querySelector<HTMLCanvasElement>('[data-id-card]');
+  if (idCard) {
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        near.disconnect();
+        const { front = '', strap = '' } = idCard.dataset;
+        // Without WebGL, or if the script fails to load, the empty area is hidden rather than
+        // left describing a card nobody can see.
+        import('../scripts/interactive/id-card')
+          .then(({ mountIdCard }) => mountIdCard(idCard, { front, strap }))
+          .catch(() => (idCard.hidden = true));
+      },
+      { rootMargin: '50%' },
+    );
+    near.observe(idCard);
+  }
 </script>
 
 <style>
@@ -156,8 +189,7 @@ const inks = ['name', 'role', 'intro'] as const;
     }
 
     /* The recycled board texture multiplied into the paper colour, with a wash of paper on top
-       to soften it, and a dot grid printed over that. The dots are the layout's own grid, so the
-       prints visibly sit on it. It's all one background, painted once into the sheet's GPU layer. A separate
+       to soften it. It's all one background, painted once into the sheet's GPU layer. A separate
        blended layer the size of the sheet made every repaint expensive. */
     .sheet {
       position: absolute;
@@ -166,11 +198,9 @@ const inks = ['name', 'role', 'intro'] as const;
       width: var(--sheet-width);
       height: var(--sheet-height);
       background:
-        radial-gradient(circle, var(--grid-dot) var(--grid-dot-size), transparent calc(var(--grid-dot-size) + 0.5px))
-          calc(var(--grid-size) / -2) calc(var(--grid-size) / -2) / var(--grid-size) var(--grid-size),
         linear-gradient(var(--paper-wash), var(--paper-wash)),
         var(--paper-tile) var(--color-page);
-      background-blend-mode: normal, normal, multiply;
+      background-blend-mode: normal, multiply;
       will-change: transform;
       /* Open on the name from the very first frame. The canvas script takes over with the same
          numbers once it loads, so nothing moves. Without this the sheet painted at its corner,
@@ -182,6 +212,17 @@ const inks = ['name', 'role', 'intro'] as const;
           0
         )
         scale(var(--canvas-scale));
+    }
+
+    /* The feathered edge is an image, not a filter, so it costs nothing when the sheet repaints.
+       It sits under the prints, so a print dragged past the edge hangs over the black. */
+    .edge {
+      position: absolute;
+      z-index: 1;
+      inset: calc(var(--deckle-outset) * -1);
+      border: var(--deckle-width) solid transparent;
+      border-image: var(--deckle-image) 192 / var(--deckle-width) round;
+      pointer-events: none;
     }
 
     .centre {
@@ -232,6 +273,8 @@ const inks = ['name', 'role', 'intro'] as const;
       letter-spacing: var(--intro-tracking);
       color: var(--color-intro);
       cursor: text;
+      /* Keeps a single word from sitting alone on the last line. */
+      text-wrap: pretty;
     }
 
     /* The ink filter sits on an inline span. Vertical padding on an inline element doesn't change
@@ -254,6 +297,17 @@ const inks = ['name', 'role', 'intro'] as const;
 
     .t-intro .fx {
       filter: url('#ink-intro');
+    }
+
+    .id-card {
+      position: absolute;
+      z-index: 2;
+      left: calc(var(--x) * 1rem);
+      top: calc(var(--top) * 1rem);
+      width: var(--id-card-area-width);
+      height: var(--id-card-area-height);
+      transform: translateX(-50%);
+      touch-action: none;
     }
 
     .defs {

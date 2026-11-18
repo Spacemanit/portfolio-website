@@ -2,7 +2,7 @@
 // so the layout keeps its shape at every screen size and follows the browser font size. The sheet
 // is --sheet-width by --sheet-height in tokens.css.
 //
-// Everything lands on the 2rem grid the dots on the paper show (--grid-size), apart from print
+// Everything lands on a 2rem grid (--line), which isn't drawn on the paper, apart from print
 // widths, which follow the images.
 //
 // The work isn't placed card by card. Each section is rows of prints that all share one height,
@@ -33,6 +33,14 @@ export const HEADING_TO_ROW = 10;
 const SECTION_GAP = 48;
 /** The heading's top, chosen so the section's two rows sit evenly above and below the name. */
 const SECTION_TOP = CANVAS_START.y - (ROW_PITCH + PRINT_HEIGHT) / 2 - HEADING_TO_ROW;
+
+/**
+ * The club ID card's area: its middle across, and its top. It sits in the gap below the name,
+ * between the two sections, and runs down to the sheet's bottom edge. Its size is
+ * --id-card-area-width by --id-card-area-height in tokens.css, and it must not cover a print,
+ * because the area takes the clicks of anything under it.
+ */
+export const ID_CARD_PLACE = { x: CANVAS_START.x, top: 76 };
 
 /** The shape stand-ins take while a work has no image yet. */
 export const STAND_IN_RATIO = 4 / 3;

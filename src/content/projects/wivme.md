@@ -3,7 +3,7 @@ title: Wivme
 type: product
 role: '[role]'
 line: '[one line on the problem or result]'
-covers: '[what the work covers]'
+covers: 'MVP app design, Colour palette'
 years: '[year]'
 order: 6
 size: standard
