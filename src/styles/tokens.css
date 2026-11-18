@@ -135,6 +135,12 @@
        of plain paper laid over it. At full strength the flecks read as dirt next to the work. */
     --paper-grain: 0.5;
     --paper-wash: color-mix(in srgb, var(--paper) calc((1 - var(--paper-grain)) * 100%), transparent);
+    /* The sheet ends in the feathered edge of handmade paper. The image is black past the edge and
+       clear inside, drawn as a border, and the paper's edge runs at 72% of its width, so the
+       border reaches that far past the sheet and the edge waves around the sheet's own outline. */
+    --deckle-image: url('../assets/textures/paper-deckle.webp');
+    --deckle-width: 6rem;
+    --deckle-outset: calc(var(--deckle-width) * 0.72);
     --paper-folds: none;
     --paper-age: none;
     --rules: off;
@@ -181,7 +187,7 @@
        on every screen. At the opening 85% that's about 2.2 laptop screens across and 1.8 down. */
     --sheet-width: 240rem;
     --sheet-height: 120rem;
-    --canvas-edge: 4rem;
+    --canvas-edge: 12rem;
     --canvas-fit-margin: 2rem;
     --canvas-key-step: 6rem;
     --canvas-key-step-large: 18rem;

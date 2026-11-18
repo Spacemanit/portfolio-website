@@ -25,6 +25,7 @@ const inks = ['name', 'role', 'intro'] as const;
         <p class="t t-intro"><span class="fx">{site.shortText}</span></p>
       </div>
       {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
+      <div class="edge" aria-hidden="true"></div>
     </div>
   </main>
   <!--
@@ -179,6 +180,17 @@ const inks = ['name', 'role', 'intro'] as const;
           0
         )
         scale(var(--canvas-scale));
+    }
+
+    /* The feathered edge is an image, not a filter, so it costs nothing when the sheet repaints.
+       It sits under the prints, so a print dragged past the edge hangs over the black. */
+    .edge {
+      position: absolute;
+      z-index: 1;
+      inset: calc(var(--deckle-outset) * -1);
+      border: var(--deckle-width) solid transparent;
+      border-image: var(--deckle-image) 192 / var(--deckle-width) round;
+      pointer-events: none;
     }
 
     .centre {
