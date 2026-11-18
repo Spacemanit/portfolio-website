@@ -1,0 +1,82 @@
+---
+import { site } from '../../data/site';
+import ContactLine from './ContactLine.astro';
+---
+
+<div class="bar">
+  <a class="button" href={site.resume} download>Résumé<span class="visually-hidden"> (PDF)</span></a>
+</div>
+
+<header class="intro">
+  <h1 class="name">{site.name}</h1>
+  <p class="role">{site.role}</p>
+  <p class="short">{site.shortText}</p>
+  <p class="about">{site.about}</p>
+  <ContactLine />
+</header>
+
+<style>
+  @layer components {
+    .bar {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .button {
+      display: grid;
+      place-items: center;
+      min-height: var(--target-min);
+      padding-inline: 1.5rem;
+      border-radius: var(--radius-button);
+      background: var(--color-text);
+      color: var(--color-page);
+      font: 600 1rem / 1 var(--font-ui);
+      text-decoration: none;
+    }
+
+    .button:focus-visible {
+      outline-color: var(--color-text);
+      outline-offset: 0.25rem;
+    }
+
+    .intro {
+      max-width: var(--intro-width);
+      padding-block: var(--space-section) 0;
+    }
+
+    .name {
+      font-family: var(--font-display);
+      font-style: var(--name-style);
+      font-weight: var(--name-weight);
+      font-size: var(--name-size);
+      line-height: 1;
+      letter-spacing: var(--name-tracking);
+      color: var(--color-name);
+    }
+
+    .role {
+      margin-top: var(--line);
+      font-family: var(--font-hand);
+      font-style: var(--role-style);
+      font-weight: var(--role-weight);
+      font-size: var(--role-size);
+      line-height: calc(var(--line) * 1.5);
+      color: var(--color-role);
+    }
+
+    .short {
+      margin-top: var(--line);
+      font-size: var(--intro-size);
+      line-height: var(--intro-leading);
+      color: var(--color-intro);
+    }
+
+    .about {
+      margin-top: var(--line);
+    }
+
+    .intro :global(.contact) {
+      margin-top: var(--line);
+    }
+  }
+</style>
