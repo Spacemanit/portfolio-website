@@ -9,6 +9,9 @@ scratch/
 research/
 Information/
 
+# Eklavya's raw design exports. They're converted into src/assets/projects/ for the site.
+designs/
+
 # Editor, assistant and OS clutter
 .claude/
 .vscode/
