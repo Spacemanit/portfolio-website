@@ -131,6 +131,10 @@ export function createViewer(cards: CardLookup) {
     source = null;
     openSlug = null;
     closing = false;
+    // The closing fades hold their last frame, so the paper and the Close button would stay
+    // invisible the next time the view opens. Neither is rebuilt between opens, so clear them now,
+    // while the dialog is already hidden.
+    for (const animation of dialog.getAnimations({ subtree: true })) animation.cancel();
     body.replaceChildren();
     if (location.hash === `#${slug}`) {
       if (pushed) history.back();
