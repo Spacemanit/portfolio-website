@@ -22,7 +22,7 @@ const projects = (await getCollection('projects')).sort((a, b) => a.data.order -
 
     h2 {
       font-family: var(--font-display);
-      font-weight: 500;
+      font-weight: var(--heading-weight);
       font-size: var(--step-intro);
       line-height: var(--line);
       color: var(--color-heading);

@@ -22,7 +22,7 @@ body {
 a {
   color: var(--color-link);
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.1875rem;
+  text-underline-offset: var(--underline-offset);
 }
 
 a:hover {

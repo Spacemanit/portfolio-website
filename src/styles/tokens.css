@@ -75,6 +75,9 @@
     --step-name: clamp(3.5rem, 2rem + 5vw, 7rem);
     --step-role: clamp(1.75rem, 1.25rem + 1.5vw, 2.375rem);
     --step-intro: clamp(1.25rem, 1rem + 0.75vw, 1.5rem);
+    --step-title: clamp(2.75rem, 1.75rem + 3vw, 4.5rem);
+    --step-card-title: 1.75rem;
+    --step-card-title-feature: 2.25rem;
     --step-body: 1.125rem;
     --step-small: 0.9375rem;
 
@@ -104,6 +107,12 @@
     --margin-x: clamp(1rem, 6vw, 5.5rem);
     --space-section: calc(var(--line) * 3);
     --space-gutter: 2rem;
+    /* The gap between items on one line, such as the contact links and a card's type, role and year. */
+    --space-inline: 1.25rem;
+    --page-width: 60rem;
+    --heading-weight: 500;
+    --underline-offset: 0.1875rem;
+    --underline-offset-title: 0.375rem;
     --measure: 62ch;
     --target-min: 2.75rem;
     --radius-patch: 0.75rem;
