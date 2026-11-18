@@ -2,7 +2,7 @@
 
 The portfolio of Eklavya Nathani, a UI/UX designer. It has two views, each on its own page:
 
-- **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. So far the sheet has the name, the role line and a short text. The works, the about area, the résumé and the music player come next.
+- **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. The name, the role line and a short text sit in the middle. UI/UX work lies to the left and branding work to the right. Visitors can drag any card around. Case studies open their page, and the other works open full screen. The about area, the résumé and the music player come next.
 - **Simple view** (`/simple`) opens first on phones. It is a plain page in flat paper colour: the name, about, contact, then every project as a card. Projects with a case study link to their own page at `/work/<project>/`.
 
 A small link in the bottom corner switches views, and the site remembers the choice. For now `CANVAS_ONLY` in `src/config/site.ts` keeps every visitor on the canvas, phones included, and hides the canvas link. `/?view=interactive` opens the canvas on any device.
@@ -49,15 +49,17 @@ npm run check     # token check, then type-check .astro and .ts files
     │   ├── projects/              Project images, optimised at build time
     │   └── textures/              The canvas paper tile
     ├── components/
+    │   ├── canvas/                WorkArea, WorkCard, WorkViewer (the full-screen view)
     │   ├── shared/                RoleText (the "UI/UX Designer" line), Switcher
     │   └── simple/                Intro, ContactLine, ProjectList, ProjectCard
     ├── config/
-    │   ├── canvas.ts              Canvas behaviour: the 85% scale, the touch zoom limit, momentum
-    │   └── site.ts                The phone threshold and the theme colour
+    │   ├── canvas.ts              Canvas behaviour: the 85% scale, the touch zoom limit, momentum, card lift and springs
+    │   ├── canvas-layout.ts       Where the work areas and every card sit on the sheet
+    │   └── site.ts                The phone threshold, CANVAS_ONLY and the theme colour
     ├── content.config.ts          The projects collection and its fields
     ├── content/projects/          One file per project. Case studies are .mdx
     ├── data/
-    │   ├── site.ts                Name, role, email, links, credits
+    │   ├── site.ts                Name, role, email, links, work area headings, credits
     │   ├── test-fonts.json        Fonts for the /test page
     │   └── test-papers.json       Paper colours and textures for the /test page
     ├── layouts/
@@ -69,7 +71,8 @@ npm run check     # token check, then type-check .astro and .ts files
     │   ├── test.astro             The tuning page for fonts, paper and ink. It ships with the site
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
-    │   ├── interactive/canvas.ts  Panning, momentum, keys and pinch zoom on touch screens
+    │   ├── interactive/           canvas.ts (panning, keys, pinch), cards.ts (drag and drop),
+    │   │                          spring.ts, viewer.ts (the full-screen view)
     │   └── shared/                tokens.ts (read tokens in scripts), view.ts (remember the view)
     └── styles/
         ├── global.css             The cascade layer order, and the page turn between views
@@ -90,13 +93,19 @@ npm run check     # token check, then type-check .astro and .ts files
    type: product          # product or brand
    role: Designer
    line: One line on the problem or result.
+   covers: App design, Prototyping   # under the title on the canvas
    years: '2026'
    order: 10              # position in the list, lowest first
    size: standard         # feature, standard or small
    cover: ../../assets/projects/my-project.webp
    coverAlt: What the image shows
+   full:                  # optional: the designs a non-case-study work shows full screen
+     - src: ../../assets/projects/my-project-1.webp
+       alt: What it shows
    ---
    ```
+
+3. To put it on the canvas, add it to an area in `src/config/canvas-layout.ts` with its position, width and angle.
 
 ## Writing a case study
 

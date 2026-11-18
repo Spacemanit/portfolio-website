@@ -118,6 +118,9 @@
     --radius-patch: 0.75rem;
     --radius-card: 0.75rem;
     --color-placeholder: color-mix(in srgb, var(--color-text) 8%, var(--color-page));
+    /* Grey stand-ins for work images on the canvas. Darker than --color-placeholder, which
+       disappears into the textured paper. */
+    --color-stand-in: color-mix(in srgb, var(--color-text) 30%, var(--color-page));
 
     --duration-quick: 150ms;
     --duration-turn: 400ms;
@@ -169,13 +172,45 @@
     --ink-lift: 0;
     --ink-under: on;
 
-    /* The canvas sheet is two screens each way until the rem sheet comes in the canvas phase. */
-    --sheet-width: 200vw;
-    --sheet-height: 200vh;
+    /* The canvas sheet. It's in rem, so the layout in src/config/canvas-layout.ts keeps its shape
+       on every screen. At the opening 85% that's about 1.7 laptop screens each way. */
+    --sheet-width: 180rem;
+    --sheet-height: 110rem;
     --canvas-edge: 4rem;
     --canvas-fit-margin: 2rem;
     --canvas-key-step: 6rem;
     --canvas-key-step-large: 18rem;
+
+    /* The work areas on the canvas. These sit on the sheet, which is scaled as a whole, so they
+       are plain rem and don't need clamp(). */
+    --area-heading-size: 3.5rem;
+    --area-heading-leading: 1.1;
+    --area-line-gap: 0.5rem;
+    --work-title-size: 1.5rem;
+    --work-caption-gap: 0.875rem;
+    --work-caption-leading: 1.4;
+    --work-more-gap: 0.25rem;
+
+    /* A picked-up card grows by this much and gets the one shadow on the site. The shadow is the
+       warm black of the text, so it reads as the card's own shade on the paper. */
+    --card-lift-scale: 1.06;
+    --shadow-lifted:
+      0 1.75rem 3rem -1.25rem rgb(43 42 38 / 0.45),
+      0 0.5rem 1rem -0.5rem rgb(43 42 38 / 0.25);
+
+    /* Case studies are a little stack of pages under the image. At rest their edges just show;
+       on hover they fan out, so a visitor can tell there is more inside. */
+    --fan-page-near: color-mix(in srgb, var(--color-text) 26%, var(--color-page));
+    --fan-page-far: color-mix(in srgb, var(--color-text) 40%, var(--color-page));
+    --fan-angle-rest: 1.75deg;
+    --fan-angle-open: 5deg;
+    --fan-shift-rest: 0.45rem;
+    --fan-shift-open: 1rem;
+
+    /* The full-screen view for works that aren't case studies. */
+    --viewer-width: 64rem;
+    --viewer-gap: var(--line);
+    --duration-open: 520ms;
 
     /* The view switcher, fixed in the bottom corner. Its height is the minimum touch target. */
     --switcher-height: var(--target-min);

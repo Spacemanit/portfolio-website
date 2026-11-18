@@ -1,11 +1,15 @@
 ---
-// The home page: a sheet of paper you pan around, opening on the name, the role and a short text.
-// Every look value comes from src/styles/tokens.css. The values were picked on /test.
+// The home page: a sheet of paper you pan around, opening on the name, the role and a short text,
+// with the UI/UX work to the left and the branding work to the right.
+// Every look value comes from src/styles/tokens.css. Where things sit is src/config/canvas-layout.ts.
 import Base from '../layouts/Base.astro';
 import Switcher from '../components/shared/Switcher.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 import { CANVAS_ONLY } from '../config/site';
+import { CANVAS_AREAS } from '../config/canvas-layout';
+import WorkArea from '../components/canvas/WorkArea.astro';
+import WorkViewer from '../components/canvas/WorkViewer.astro';
 
 // One ink filter per text, so each can bleed by its own amount.
 const inks = ['name', 'role', 'intro'] as const;
@@ -19,8 +23,10 @@ const inks = ['name', 'role', 'intro'] as const;
         <p class="t t-role"><span class="fx"><RoleText /></span></p>
         <p class="t t-intro"><span class="fx">{site.shortText}</span></p>
       </div>
+      {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
     </div>
   </main>
+  <WorkViewer />
   {!CANVAS_ONLY && <Switcher to="simple" />}
 
   <!--
@@ -49,6 +55,8 @@ const inks = ['name', 'role', 'intro'] as const;
 
 <script>
   import { createCanvas } from '../scripts/interactive/canvas';
+  import { createCards } from '../scripts/interactive/cards';
+  import { createViewer } from '../scripts/interactive/viewer';
   import { readNumber } from '../scripts/shared/tokens';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
@@ -69,7 +77,8 @@ const inks = ['name', 'role', 'intro'] as const;
       .setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${(1.1 * s).toFixed(2)} ${(-0.25 * s).toFixed(2)}`);
   }
 
-  createCanvas(viewport, sheet, { start, restoreKey: 'canvas-position' });
+  const canvas = createCanvas(viewport, sheet, { start, restoreKey: 'canvas-position' });
+  createViewer(createCards(sheet, canvas));
 </script>
 
 <style>

@@ -1,0 +1,60 @@
+---
+// One group of work on the canvas: a heading, a short line under it, and its cards.
+// The section itself isn't positioned, so the heading and every card are placed on the sheet.
+import { getCollection } from 'astro:content';
+import WorkCard from './WorkCard.astro';
+import type { AreaPlace } from '../../config/canvas-layout';
+import { site } from '../../data/site';
+
+interface Props {
+  area: AreaPlace;
+}
+
+const { area } = Astro.props;
+const words = site.areas[area.id];
+const projects = await getCollection('projects');
+const bySlug = new Map(projects.map((p) => [p.id, p]));
+const headingId = `area-${area.id}`;
+---
+
+<section class="area" aria-labelledby={headingId}>
+  <header class="head" style={`--x: ${area.heading.x}; --y: ${area.heading.y}`}>
+    <h2 id={headingId} class="heading">{words.heading}</h2>
+    <p class="line">{words.line}</p>
+  </header>
+  {
+    area.works.map((place) => {
+      const project = bySlug.get(place.slug);
+      if (!project) throw new Error(`canvas-layout.ts lists "${place.slug}", but src/content/projects has no such file.`);
+      return <WorkCard project={project} place={place} />;
+    })
+  }
+</section>
+
+<style>
+  @layer components {
+    .head {
+      position: absolute;
+      left: calc(var(--x) * 1rem);
+      top: calc(var(--y) * 1rem);
+      z-index: 2;
+      transform: translateX(-50%);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .heading {
+      font-family: var(--font-text);
+      font-weight: var(--heading-weight);
+      font-size: var(--area-heading-size);
+      line-height: var(--area-heading-leading);
+      color: var(--color-heading);
+    }
+
+    .line {
+      margin-top: var(--area-line-gap);
+      font: var(--step-small) / 1.4 var(--font-ui);
+      color: var(--color-muted);
+    }
+  }
+</style>

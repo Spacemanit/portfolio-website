@@ -1,0 +1,152 @@
+---
+// The full-screen view for works that aren't case studies. There is one dialog, and each work's
+// content waits in a <template> until it's opened, so none of the large images load before a
+// visitor asks for them. src/scripts/interactive/viewer.ts opens and closes it.
+//
+// It sits outside the canvas viewport on purpose: the canvas catches wheel, drag and keys to
+// pan the sheet, and the dialog needs all of those to scroll.
+import { Image } from 'astro:assets';
+import { getCollection } from 'astro:content';
+import { CANVAS_AREAS } from '../../config/canvas-layout';
+
+const projects = await getCollection('projects');
+const onCanvas = new Map(CANVAS_AREAS.flatMap((a) => a.works).map((w) => [w.slug, w]));
+const works = projects.filter((p) => onCanvas.has(p.id) && !p.data.caseStudy);
+
+// Until Eklavya's full designs arrive, two grey stand-ins of different shapes show how the view scrolls.
+const standInRatios = [3 / 4, 16 / 10];
+---
+
+<dialog class="viewer" data-viewer aria-labelledby="viewer-title">
+  <div class="paper" data-viewer-paper></div>
+  <button class="close" type="button" data-viewer-close data-viewer-fade>Close</button>
+  <div class="body" data-viewer-body></div>
+</dialog>
+
+{
+  works.map((p) => {
+    const d = p.data;
+    const place = onCanvas.get(p.id)!;
+    return (
+      <template data-viewer-for={p.id}>
+        <header class="head" data-viewer-fade>
+          <h2 id="viewer-title" class="title">{d.title}</h2>
+          {d.covers && <p class="covers">{d.covers}</p>}
+        </header>
+        <figure class="shot" data-viewer-lead>
+          {d.cover ? (
+            <Image src={d.cover} alt={d.coverAlt ?? ''} widths={[800, 1600, 2400]} sizes="(min-width: 70rem) 64rem, 100vw" loading="eager" class="image" />
+          ) : (
+            <div class="image stand-in" style={`--ratio: ${place.ratio}`} />
+          )}
+        </figure>
+        {d.full.length
+          ? d.full.map((f) => (
+              <figure class="shot" data-viewer-fade>
+                <Image src={f.src} alt={f.alt} widths={[800, 1600, 2400]} sizes="(min-width: 70rem) 64rem, 100vw" class="image" />
+              </figure>
+            ))
+          : standInRatios.map((r) => (
+              <figure class="shot" data-viewer-fade>
+                <div class="image stand-in" style={`--ratio: ${r}`} />
+              </figure>
+            ))}
+      </template>
+    );
+  })
+}
+
+<style>
+  @layer components {
+    /* The dialog fills the screen and scrolls itself. Its own background stays clear, so the
+       image growing out of the card isn't covered while the paper fades in behind it. */
+    .viewer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--color-text);
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .viewer::backdrop {
+      background: transparent;
+    }
+
+    .paper {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: var(--color-page);
+    }
+
+    .close {
+      position: fixed;
+      inset-block-start: max(var(--switcher-inset), env(safe-area-inset-top));
+      inset-inline-end: max(var(--switcher-inset), env(safe-area-inset-right));
+      z-index: 1;
+      min-height: var(--target-min);
+      padding-inline: var(--switcher-padding);
+      border: 0;
+      border-radius: var(--radius-patch);
+      background: var(--color-page);
+      color: var(--color-link);
+      font: var(--step-small) / 1 var(--font-ui);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: var(--underline-offset);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .close:hover {
+      text-decoration-thickness: 2px;
+    }
+
+    .body {
+      width: min(100% - var(--margin-x) * 2, var(--viewer-width));
+      margin-inline: auto;
+      padding-block: calc(var(--line) * 2.5) calc(var(--line) * 3);
+    }
+
+    .body :global(.title) {
+      font-family: var(--font-display);
+      font-style: var(--name-style);
+      font-weight: var(--name-weight);
+      font-size: var(--step-title);
+      line-height: 1;
+      color: var(--color-name);
+      text-wrap: balance;
+    }
+
+    .body :global(.covers) {
+      margin-top: calc(var(--line) * 0.5);
+      font: var(--step-small) / 1.4 var(--font-ui);
+      color: var(--color-muted);
+    }
+
+    .body :global(.shot) {
+      margin-top: var(--viewer-gap);
+    }
+
+    .body :global(.image) {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: var(--radius-card);
+    }
+
+    .body :global(.stand-in) {
+      aspect-ratio: var(--ratio);
+      background: var(--color-stand-in);
+    }
+  }
+</style>

@@ -9,6 +9,11 @@ export const site = {
   email: 'eklavya.nathani@gmail.com',
   resume: '/Eklavya-Nathani-Resume.pdf',
   linkedin: null as string | null, // full profile URL, e.g. https://www.linkedin.com/in/...
+  // The two groups of work on the canvas. Where they sit is in src/config/canvas-layout.ts.
+  areas: {
+    product: { heading: 'UI/UX', line: '[a few words on this section]' },
+    brand: { heading: 'Branding', line: '[a few words on this section]' },
+  },
   credits: [
     { label: 'Paper texture: Paper002 from ambientCG, CC0', href: 'https://ambientcg.com/view?id=Paper002' },
   ],

@@ -1,0 +1,143 @@
+// Opens a work that isn't a case study full screen. The card's image grows out of the canvas to
+// the top of the view while the paper fades in behind it, then the title and the rest of the
+// designs fade in. Closing runs it backwards, so the image shrinks back into its card.
+//
+// Each open work gets an address (#wivme), so the back button closes it and a shared link opens
+// it. Escape and the close button go back too.
+
+import { readTime } from '../shared/tokens';
+
+interface CardLookup {
+  cardFor: (slug: string) => HTMLElement | null;
+}
+
+export function createViewer(cards: CardLookup) {
+  const dialog = document.querySelector<HTMLDialogElement>('[data-viewer]');
+  if (!dialog) return;
+  const body = dialog.querySelector<HTMLElement>('[data-viewer-body]')!;
+  const paper = dialog.querySelector<HTMLElement>('[data-viewer-paper]')!;
+  const closeButton = dialog.querySelector<HTMLButtonElement>('[data-viewer-close]')!;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const ease = getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out';
+  const templateFor = (slug: string) => document.querySelector<HTMLTemplateElement>(`template[data-viewer-for="${CSS.escape(slug)}"]`);
+
+  let openSlug: string | null = null;
+  // Whether opening added a history entry. If the page loaded on the address, there's nothing to go back to.
+  let pushed = false;
+  let closing = false;
+
+  const cardImage = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-card-art] .image');
+  const fading = () => [...dialog.querySelectorAll<HTMLElement>('[data-viewer-fade]')];
+
+  /** The transform that puts `el` (laid out at `to`) over the rectangle `from`, turned by `angle`. */
+  const placeOver = (from: DOMRect, to: DOMRect, angle: number) => {
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    return `translate(${dx}px, ${dy}px) rotate(${angle}deg) scale(${from.width / to.width})`;
+  };
+
+  const open = (slug: string, { animate = true, push = true } = {}) => {
+    const template = templateFor(slug);
+    if (!template || openSlug) return;
+    body.replaceChildren(template.content.cloneNode(true));
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    openSlug = slug;
+    closing = false;
+    if (push) history.pushState({ viewer: slug }, '', `#${slug}`);
+    pushed = push;
+
+    const card = cards.cardFor(slug);
+    const from = card && cardImage(card);
+    const lead = body.querySelector<HTMLElement>('[data-viewer-lead]');
+    if (!card || !from || !lead) return;
+    const duration = readTime('--duration-open');
+    const angle = Number(card.dataset.rotate) || 0;
+    const start = from.getBoundingClientRect();
+    // The card has turned into the view, so it leaves the canvas until the view closes.
+    card.style.visibility = 'hidden';
+    if (!animate || reduceMotion.matches) return;
+
+    lead.animate([{ transform: placeOver(start, lead.getBoundingClientRect(), angle) }, { transform: 'none' }], { duration, easing: ease });
+    paper.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration * 0.7, easing: 'ease-out' });
+    for (const el of fading()) {
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration * 0.6, delay: duration * 0.5, easing: 'ease-out', fill: 'backwards' });
+    }
+  };
+
+  // Put the card back and close. Showing the card first matters: the dialog hands focus back
+  // to the card as it closes, and a hidden card can't take it.
+  const finish = () => {
+    const card = openSlug ? cards.cardFor(openSlug) : null;
+    if (card) card.style.visibility = '';
+    if (dialog.open) dialog.close();
+  };
+
+  const animateClose = () => {
+    if (!openSlug || closing) return;
+    closing = true;
+    const card = cards.cardFor(openSlug);
+    const to = card && cardImage(card);
+    const lead = body.querySelector<HTMLElement>('[data-viewer-lead]');
+    if (reduceMotion.matches || !card || !to || !lead) return finish();
+
+    const duration = readTime('--duration-open');
+    const now = lead.getBoundingClientRect();
+    const onScreen = now.bottom > 0 && now.top < innerHeight;
+    for (const el of fading()) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.3, easing: 'ease-in', fill: 'forwards' });
+    const fadePaper = paper.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.8, delay: duration * 0.2, easing: 'ease-in', fill: 'forwards' });
+
+    if (onScreen) {
+      const angle = Number(card.dataset.rotate) || 0;
+      lead.animate([{ transform: 'none' }, { transform: placeOver(to.getBoundingClientRect(), now, angle) }], { duration, easing: ease, fill: 'forwards' }).finished.then(finish, finish);
+    } else {
+      // The visitor has scrolled past the image, so there's nothing to shrink back. Just fade.
+      lead.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.3, fill: 'forwards' });
+      fadePaper.finished.then(finish, finish);
+    }
+  };
+
+  /** Close from inside the view. With a history entry, going back closes it through popstate. */
+  const requestClose = () => {
+    if (!openSlug) return;
+    if (pushed) return history.back();
+    history.replaceState(null, '', location.pathname + location.search);
+    animateClose();
+  };
+
+  closeButton.addEventListener('click', requestClose);
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    requestClose();
+  });
+
+  // However the dialog ended up closed (including the browser forcing it shut on a second
+  // Escape), tidy up here so the card is never left hidden.
+  dialog.addEventListener('close', () => {
+    const slug = openSlug;
+    if (!slug) return;
+    const card = cards.cardFor(slug);
+    if (card) card.style.visibility = '';
+    openSlug = null;
+    closing = false;
+    body.replaceChildren();
+    if (location.hash === `#${slug}`) {
+      if (pushed) history.back();
+      else history.replaceState(null, '', location.pathname + location.search);
+    }
+  });
+
+  window.addEventListener('popstate', () => {
+    const slug = location.hash.slice(1);
+    if (openSlug && slug !== openSlug) animateClose();
+    else if (!openSlug && templateFor(slug)) open(slug, { push: false });
+  });
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-opens]')) {
+    button.addEventListener('click', () => open(button.dataset.opens!));
+  }
+
+  // A link to #wivme opens Wivme straight away. Other hashes, like the skip link's #main, are left alone.
+  const initial = location.hash.slice(1);
+  if (initial && templateFor(initial)) open(initial, { animate: false, push: false });
+}
