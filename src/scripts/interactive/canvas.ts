@@ -17,7 +17,7 @@ import {
   CANVAS_MOMENTUM_DECAY,
   CANVAS_SCALE,
   CANVAS_TOUCH_MAX_SCALE,
-} from '../config/canvas';
+} from '../../config/canvas';
 
 export interface CanvasState {
   x: number;
@@ -31,6 +31,12 @@ export interface CanvasOptions {
   /** Element to centre on at load and on "back to the middle". Defaults to the sheet centre. */
   start?: HTMLElement | null;
   onChange?: (state: CanvasState) => void;
+  /**
+   * Remember where the visitor was in sessionStorage under this key when they leave, and put
+   * them back there when they return. The spot is kept as a point on the sheet, so it still
+   * lands in the right place if the window has been resized.
+   */
+  restoreKey?: string;
 }
 
 export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options: CanvasOptions = {}) {
@@ -273,6 +279,23 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   // Apply the scale before the first centring, so the start element is measured at the size it will show.
   render();
   recentre();
+
+  if (options.restoreKey) {
+    const key = options.restoreKey;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) centreOn(saved.x, saved.y);
+    } catch {
+      // A missing or broken saved spot just means the opening view.
+    }
+    window.addEventListener('pagehide', () => {
+      try {
+        sessionStorage.setItem(key, JSON.stringify({ x: (vw / 2 - x) / scale, y: (vh / 2 - y) / scale }));
+      } catch {
+        // Storage can be blocked. The visitor just lands in the middle next time.
+      }
+    });
+  }
 
   return {
     recentre,

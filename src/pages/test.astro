@@ -311,7 +311,7 @@ const texts = [
 </Base>
 
 <script>
-  import { createCanvas } from '../scripts/canvas';
+  import { createCanvas } from '../scripts/interactive/canvas';
   import fontList from '../data/test-fonts.json';
   import paperList from '../data/test-papers.json';
 
@@ -470,13 +470,20 @@ const texts = [
   const FALLBACKS: Record<string, string> = { Serif: 'serif', Sans: 'sans-serif', Mono: 'monospace', Handwriting: 'cursive' };
   const fallback = (f: Font) => FALLBACKS[f.group] ?? 'serif';
 
-  // The variables, in the order they are exported.
+  // The variables, in the order they are exported. The names are the ones in src/styles/tokens.css,
+  // with sizes in rem, so a pick can be pasted straight in. The third value, when there is one,
+  // is what gets exported instead of what the page uses, for paths that differ in the real site.
+  const rem = (px: number) => `${Number((px / 16).toFixed(4))}rem`;
+  const TOKEN_PREFIX: Record<TextKey, string> = { name: 'name', role: 'role', short: 'intro' };
+  const TOKEN_FONT: Record<TextKey, string> = { name: '--font-display', role: '--font-hand', short: '--font-text' };
+  const TOKEN_COLOR: Record<TextKey, string> = { name: '--color-name', role: '--color-role', short: '--color-intro' };
   const variables = () => {
     const [r, g, b] = hexToRgb(state.ruleColor);
-    const vars: [string, string][] = [
+    const tile = textureOf(state.texture);
+    const vars: [string, string, string?][] = [
       ['--paper', state.paper],
-      ['--paper-texture', state.texture],
-      ['--grain', String(state.grain / 100)],
+      ['--paper-tile', tile.file ? `url('${tile.file}')` : 'none', tile.file ? `url('../assets/textures/${tile.file.split('/').pop()}')` : 'none'],
+      ['--paper-grain', String(state.grain / 100)],
       ['--paper-folds', state.folds],
       ['--paper-age', state.age],
       ['--rules', state.rules ? 'on' : 'off'],
@@ -485,25 +492,25 @@ const texts = [
       ['--ink-under', state.inkUnder ? 'on' : 'off'],
       ['--rule', `rgb(${r} ${g} ${b} / ${state.ruleOpacity / 100})`],
       ['--rule-width', `${state.ruleWidth}px`],
-      ['--line', `${state.line}px`],
+      ['--line', rem(state.line)],
       ['--text-align', state.align],
-      ['--text-width', `${state.width}px`],
-      ['--short-gap', `${state.gap}px`],
+      ['--intro-width', rem(state.width)],
+      ['--intro-gap', rem(state.gap)],
     ];
     for (const k of TEXT_KEYS) {
       const t = state[k];
       const f = fontOf(t.font);
+      const p = TOKEN_PREFIX[k];
       vars.push(
-        [`--${k}-font`, `'${f.family}', ${fallback(f)}`],
-        [`--${k}-weight`, String(t.weight)],
-        [`--${k}-style`, t.italic ? 'italic' : 'normal'],
-        [`--${k}-size`, `${t.size}px`],
-        [`--${k}-leading`, `${leadingOf(t)}px`],
-        [`--${k}-tracking`, `${t.tracking}em`],
-        [`--${k}-color`, t.color],
-        [`--${k}-effect`, t.effect],
-        [`--${k}-effect-strength`, String(t.fxStrength / 100)],
-        [`--${k}-effect-size`, String(t.fxSize)],
+        [TOKEN_FONT[k], `'${f.family}', ${fallback(f)}`],
+        [`--${p}-weight`, String(t.weight)],
+        [`--${p}-style`, t.italic ? 'italic' : 'normal'],
+        [`--${p}-size`, rem(t.size)],
+        [`--${p}-leading`, String(Number((leadingOf(t) / t.size).toFixed(3)))],
+        [`--${p}-tracking`, `${t.tracking}em`],
+        [TOKEN_COLOR[k], t.color],
+        [`--${p}-ink-strength`, String(t.effect === 'ink' ? t.fxStrength / 100 : 0)],
+        [`--${p}-ink-size`, String(t.fxSize)],
       );
     }
     return vars;
@@ -596,9 +603,9 @@ const texts = [
 
   const exportText = () => {
     const used = [...new Map(TEXT_KEYS.map((k) => [state[k].font, fontOf(state[k].font)])).values()];
-    const lines = variables().map(([n, v]) => `  ${n}: ${v};`);
+    const lines = variables().map(([n, v, out]) => `  ${n}: ${out ?? v};`);
     const texts = TEXT_KEYS.map((k) => `  ${k}: "${state[k].text}"`);
-    return `/* Fonts */\n@import url('${cssUrl(used)}');\n\n:root {\n${lines.join('\n')}\n}\n\n/* Text used\n${texts.join('\n')}\n*/`;
+    return `/* Fonts, for previewing. A new family also goes in astro.config.mjs, and its variable in here. */\n@import url('${cssUrl(used)}');\n\n/* If the paper changed, copy its file from public/textures to src/assets/textures. */\n:root {\n${lines.join('\n')}\n}\n\n/* Text used\n${texts.join('\n')}\n*/`;
   };
 
   // Write state to the page and the controls.
@@ -798,7 +805,7 @@ const texts = [
     position: fixed;
     inset: 0;
     overflow: hidden;
-    background: var(--edge);
+    background: var(--color-edge);
     cursor: grab;
     touch-action: none;
   }
@@ -830,7 +837,7 @@ const texts = [
     background-size: var(--tex-size, auto);
     background-repeat: var(--tex-repeat, repeat);
     mix-blend-mode: multiply;
-    opacity: var(--grain, 1);
+    opacity: var(--paper-grain, 1);
   }
 
   .sheet[data-rules='off']::after {
@@ -893,7 +900,7 @@ const texts = [
     z-index: 2;
     left: 50%;
     top: 50%;
-    width: min(var(--text-width, 720px), 90vw);
+    width: min(var(--intro-width, 45rem), 90vw);
     transform: translate(-50%, -50%);
     text-align: var(--text-align, center);
     /* Blend with the paper underneath, like ink soaked into it rather than laid on top. */
@@ -907,34 +914,34 @@ const texts = [
   }
 
   .t-name {
-    font-family: var(--name-font);
+    font-family: var(--font-display);
     font-weight: var(--name-weight);
     font-style: var(--name-style);
     font-size: var(--name-size);
     line-height: var(--name-leading);
     letter-spacing: var(--name-tracking);
-    color: var(--name-color);
+    color: var(--color-name);
   }
 
   .t-role {
-    font-family: var(--role-font);
+    font-family: var(--font-hand);
     font-weight: var(--role-weight);
     font-style: var(--role-style);
     font-size: var(--role-size);
     line-height: var(--role-leading);
     letter-spacing: var(--role-tracking);
-    color: var(--role-color);
+    color: var(--color-role);
   }
 
   .t-short {
-    margin-top: var(--short-gap, 32px);
-    font-family: var(--short-font);
-    font-weight: var(--short-weight);
-    font-style: var(--short-style);
-    font-size: var(--short-size);
-    line-height: var(--short-leading);
-    letter-spacing: var(--short-tracking);
-    color: var(--short-color);
+    margin-top: var(--intro-gap, 2rem);
+    font-family: var(--font-text);
+    font-weight: var(--intro-weight);
+    font-style: var(--intro-style);
+    font-size: var(--intro-size);
+    line-height: var(--intro-leading);
+    letter-spacing: var(--intro-tracking);
+    color: var(--color-intro);
     cursor: text;
   }
 

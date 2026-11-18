@@ -1,11 +1,13 @@
 ---
-import '../styles/base.css';
+import { Font } from 'astro:assets';
+import '../styles/global.css';
+import { PHONE_SHORT_SIDE, THEME_COLOR } from '../config/site';
 
 interface Props {
   title: string;
   description?: string;
-  /** Home page only: pick simple or interactive view before first paint. */
-  pickView?: boolean;
+  /** The canvas page only: decide before first paint whether this visitor belongs on /simple. */
+  chooseView?: boolean;
   /** Keep test pages out of search results. */
   noindex?: boolean;
 }
@@ -13,7 +15,7 @@ interface Props {
 const {
   title,
   description = 'Eklavya Nathani is a UI/UX designer. Product screens and brand identities.',
-  pickView = false,
+  chooseView = false,
   noindex = false,
 } = Astro.props;
 ---
@@ -23,29 +25,39 @@ const {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#fdfbf3" />
+    <meta name="theme-color" content={THEME_COLOR} />
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title}</title>
     {noindex && <meta name="robots" content="noindex" />}
+    {/* The name face and the reading face are one family, so these are the two files the first screen needs. */}
+    <Font cssVariable="--font-eb-garamond" preload={[{ style: 'italic', subset: 'latin' }, { style: 'normal', subset: 'latin' }]} />
+    <Font cssVariable="--font-homemade-apple" />
+    <Font cssVariable="--font-dm-sans" />
     <slot name="head" />
     {
-      pickView && (
-        <script is:inline>
-          // Order: ?view in the URL, then the last choice, then screen width.
-          // Without JS no data-view is set and simple view shows.
-          (function () {
-            var v = null;
-            try {
-              var p = new URLSearchParams(location.search).get('view');
-              v = p === 'simple' || p === 'interactive' ? p : localStorage.getItem('view');
-            } catch (e) {}
-            if (v !== 'simple' && v !== 'interactive') {
-              v = matchMedia('(max-width: 760px)').matches ? 'simple' : 'interactive';
-            }
-            document.documentElement.dataset.view = v;
-          })();
-        </script>
+      chooseView && (
+        <>
+          <script is:inline define:vars={{ phoneShortSide: PHONE_SHORT_SIDE }}>
+            (function () {
+              var saved = null;
+              try { saved = localStorage.getItem('view'); } catch (e) {}
+              var url = new URL(location.href);
+              if (url.searchParams.get('view') === 'interactive') {
+                try { localStorage.setItem('view', 'interactive'); } catch (e) {}
+                url.searchParams.delete('view');
+                history.replaceState(null, '', url);
+                return;
+              }
+              if (saved === 'simple') return location.replace('/simple/');
+              if (saved === 'interactive') return;
+              if (Math.min(screen.width, screen.height) < phoneShortSide) location.replace('/simple/');
+            })();
+          </script>
+          <noscript>
+            <meta http-equiv="refresh" content="0;url=/simple/" />
+          </noscript>
+        </>
       )
     }
   </head>

@@ -18,25 +18,27 @@ const { title, focus, note } = Astro.props;
 </section>
 
 <style>
-  .decision {
-    margin-top: calc(var(--line) * 2);
-  }
+  @layer components {
+    .decision {
+      margin-top: calc(var(--line) * 2);
+    }
 
-  h3 {
-    font-size: 24px;
-    line-height: var(--line);
-  }
+    h3 {
+      font-size: 1.5rem;
+      line-height: var(--line);
+    }
 
-  .body :global(p:first-child) {
-    margin-top: 0;
-  }
+    .body :global(p:first-child) {
+      margin-top: 0;
+    }
 
-  .margin-note {
-    margin-top: 8px;
-    font-family: var(--font-hand);
-    color: var(--ink);
-    font-size: 18px;
-    transform: rotate(-1deg);
-    transform-origin: left center;
+    .margin-note {
+      margin-top: 0.5rem;
+      font-family: var(--font-hand);
+      color: var(--color-link);
+      font-size: 1.125rem;
+      transform: rotate(-1deg);
+      transform-origin: left center;
+    }
   }
 </style>

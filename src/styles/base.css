@@ -1,66 +1,22 @@
-@import '@fontsource-variable/eb-garamond/wght.css';
-@import '@fontsource-variable/eb-garamond/wght-italic.css';
-@import '@fontsource/homemade-apple';
-@import '@fontsource-variable/dm-sans';
-@import './tokens.css';
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html {
-  color-scheme: light;
-  -webkit-text-size-adjust: 100%;
-}
-
 body {
-  margin: 0;
-  background: var(--paper-texture) var(--paper);
+  background: var(--paper-tile) var(--color-page);
   background-blend-mode: multiply;
-  color: var(--text);
-  font: 18px / var(--line) var(--font-text);
+  color: var(--color-text);
+  font: var(--step-body) / var(--line) var(--font-text);
   text-rendering: optimizeLegibility;
 }
 
-img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-
-h1,
-h2,
-h3,
-p,
-ul,
-ol,
-figure,
-dl,
-dd {
-  margin: 0;
-}
-
-/* The paper: the tinted texture tile. Ruled lines are off for now, so there are none here.
-   The class keeps its old name so the pages that use it don't change. */
-.ruled {
-  background-color: var(--paper);
-  background-image: var(--paper-texture);
-  background-blend-mode: multiply;
-}
-
-/* Stylised text: name, headings, notes, tickets, margin notes. */
+/* Stylised text: the role line and handwritten notes. Never used for anything a visitor must read. */
 .hand {
   font-family: var(--font-hand);
-  color: var(--graphite);
+  color: var(--color-muted);
   font-weight: 500;
 }
 
 a {
-  color: var(--ink);
+  color: var(--color-link);
   text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  text-underline-offset: 0.1875rem;
 }
 
 a:hover {
@@ -68,32 +24,27 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline: 2px solid var(--color-link);
+  outline-offset: 0.1875rem;
   border-radius: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-heading) 25%, transparent);
 }
 
 .skip-link {
   position: absolute;
-  left: 16px;
+  left: 1rem;
   top: -100px;
   z-index: 100;
-  padding: 8px 12px;
-  background: var(--paper);
-  color: var(--ink);
+  padding: 0.5rem 0.75rem;
+  background: var(--color-page);
+  color: var(--color-link);
 }
 
 .skip-link:focus {
-  top: 16px;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  top: 1rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -104,5 +55,17 @@ a:hover {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Windows high contrast mode: ink goes back to plain system text, and the paper texture drops out. */
+@media (forced-colors: active) {
+  body {
+    background: Canvas;
+  }
+
+  .fx,
+  .hand {
+    color: CanvasText;
   }
 }

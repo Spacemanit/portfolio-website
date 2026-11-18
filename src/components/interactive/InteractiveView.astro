@@ -3,7 +3,7 @@
 // Pan, zoom, dragging, the vinyl player and sound come in the next pass.
 import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
-import { site } from '../data/site';
+import { site } from '../../data/site';
 
 const projects = await getCollection('projects');
 const byId = Object.fromEntries(projects.map((p) => [p.id, p]));
@@ -26,7 +26,7 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
 ---
 
 <section class="view-interactive" aria-labelledby="canvas-name">
-  <div class="sheet ruled">
+  <div class="sheet paper">
     <div class="obj name-block" style={pos(50, 48, 30)}>
       <h1 id="canvas-name" class="hand name" tabindex="-1" data-view-heading="interactive">{site.name}</h1>
       <p class="hand role">{site.role}</p>
@@ -95,7 +95,7 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
     position: fixed;
     inset: 0;
     overflow: hidden;
-    background: var(--edge);
+    background: var(--color-edge);
   }
 
   .sheet {
@@ -120,8 +120,8 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
   }
 
   .name {
-    color: var(--name-colour);
-    font-family: var(--font-name);
+    color: var(--color-name);
+    font-family: var(--font-display);
     font-style: italic;
     font-weight: 400;
     font-size: var(--name-size);
@@ -130,7 +130,7 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
   }
 
   .role {
-    color: var(--name-colour);
+    color: var(--color-name);
     font-size: var(--role-size);
     line-height: var(--role-leading);
   }
@@ -138,7 +138,7 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
   .short {
     max-width: var(--intro-width);
     margin: var(--intro-gap) auto 0;
-    color: var(--ink);
+    color: var(--color-intro);
     font-family: var(--font-text);
     font-size: var(--intro-size);
     line-height: var(--intro-leading);
@@ -147,8 +147,8 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
   .work {
     display: block;
     aspect-ratio: 16 / 10;
-    background: var(--slip);
-    color: var(--graphite);
+    background: var(--color-surface);
+    color: var(--color-muted);
     text-decoration: none;
   }
 
@@ -167,7 +167,7 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
 
   .note {
     padding: 16px 20px;
-    background: var(--slip);
+    background: var(--color-surface);
     font-size: 16px;
     line-height: 24px;
   }
@@ -183,18 +183,18 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
 
   .ticket {
     padding: 12px 14px;
-    background: var(--slip);
+    background: var(--color-surface);
     font-size: 18px;
     line-height: 1.25;
     text-align: center;
     /* Bite a half circle out of each end so it reads as a ticket stub */
-    mask: radial-gradient(circle 9px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
-      radial-gradient(circle 9px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle 9px at 0 50%, transparent 98%, black) left / 51% 100% no-repeat,
+      radial-gradient(circle 9px at 100% 50%, transparent 98%, black) right / 51% 100% no-repeat;
   }
 
   .sticky {
     padding: 16px;
-    background: var(--note);
+    background: var(--color-placeholder);
     font-size: 17px;
     line-height: 1.3;
     overflow-wrap: anywhere;
@@ -204,8 +204,8 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
     display: grid;
     place-items: center;
     aspect-ratio: 3 / 4;
-    background: #fffdf6;
-    color: var(--graphite);
+    background: var(--color-surface);
+    color: var(--color-muted);
     font-size: 20px;
     text-decoration: none;
     clip-path: polygon(0 0, 78% 0, 100% 16%, 100% 100%, 0 100%);
@@ -215,7 +215,7 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
     display: grid;
     place-items: center;
     aspect-ratio: 1;
-    color: var(--graphite);
+    color: var(--color-muted);
     font-size: 14px;
     background: rgb(0 0 0 / 0.04);
   }
