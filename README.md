@@ -5,7 +5,7 @@ The portfolio of Eklavya Nathani, a UI/UX designer. It has two views, each on it
 - **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. So far the sheet has the name, the role line and a short text. The works, the about area, the résumé and the music player come next.
 - **Simple view** (`/simple`) opens first on phones. It is a plain page in flat paper colour: the name, about, contact, then every project as a card. Projects with a case study link to their own page at `/work/<project>/`.
 
-A small link in the bottom corner switches views, and the site remembers the choice. `/?view=interactive` opens the canvas on any device.
+A small link in the bottom corner switches views, and the site remembers the choice. The canvas hides its link for now (`CANVAS_SWITCHER` in `src/config/site.ts`) and ignores a saved choice of simple view. `/?view=interactive` opens the canvas on any device.
 
 `CLAUDE.md` has the working rules. The design rules, the plan and the idea board are kept locally and aren't part of this repo.
 

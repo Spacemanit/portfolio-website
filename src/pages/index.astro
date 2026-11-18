@@ -5,6 +5,7 @@ import Base from '../layouts/Base.astro';
 import Switcher from '../components/shared/Switcher.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
+import { CANVAS_SWITCHER } from '../config/site';
 
 // One ink filter per text, so each can bleed by its own amount.
 const inks = ['name', 'role', 'intro'] as const;
@@ -20,7 +21,7 @@ const inks = ['name', 'role', 'intro'] as const;
       </div>
     </div>
   </main>
-  <Switcher to="simple" />
+  {CANVAS_SWITCHER && <Switcher to="simple" />}
 
   <!--
     The displacement roughs up the edges a touch, the blur lets them bleed, and a slow noise
