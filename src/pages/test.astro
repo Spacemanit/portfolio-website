@@ -571,6 +571,10 @@ const texts = [
     sheet.style.setProperty('--tex-image', t.file ? `url('${t.file}')` : 'none');
     sheet.style.setProperty('--tex-size', t.sheet ? '100% 100%' : 'auto');
     sheet.style.setProperty('--tex-repeat', t.sheet ? 'no-repeat' : 'repeat');
+    // Photos that keep their own colours sit on white, so the paper colour doesn't tint them.
+    sheet.style.backgroundColor = t.own ? '#ffffff' : '';
+    // Lift each texture to mid grey before it goes over the ink, whatever its own brightness.
+    sheet.style.setProperty('--lift-b', (128 / t.median).toFixed(3));
     sheet.dataset.rules = state.rules ? 'on' : 'off';
     sheet.dataset.inkUnder = state.inkUnder ? 'on' : 'off';
     const f = FOLDS[state.folds] ?? FOLDS.none;
@@ -865,7 +869,7 @@ const texts = [
     background-image: var(--tex-image, none);
     background-size: var(--tex-size, auto);
     background-repeat: var(--tex-repeat, repeat);
-    filter: brightness(0.54) contrast(3);
+    filter: grayscale(1) brightness(var(--lift-b, 0.54)) contrast(3);
     mix-blend-mode: soft-light;
     opacity: var(--ink-lift, 0.6);
   }
