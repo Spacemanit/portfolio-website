@@ -75,3 +75,25 @@ a:hover {
     color: CanvasText;
   }
 }
+
+/* Moving between the canvas and a case study is one movement: the browser grows the clicked
+   print into the case study's cover, and back again on Close, while the pages cross-fade. It's
+   timed like the full-screen view on the canvas. Browsers without view transitions just change page. */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--duration-open);
+  animation-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
