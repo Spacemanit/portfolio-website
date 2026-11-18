@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { Spring } from './spring';
-import { onTokensChange, readLength, readNumber, readShadow, readValue, type Shadow } from '../shared/tokens';
+import { readLength, readNumber, readShadow, readValue, type Shadow } from '../shared/tokens';
 import { CARD_DRAG_THRESHOLD, CARD_SPRING } from '../../config/canvas';
 import {
   ID_CARD_ASPECT,
@@ -20,6 +20,7 @@ import {
   ID_CARD_FOV,
   ID_CARD_HOVER_TILT,
   ID_CARD_LIFT,
+  ID_CARD_MAX_PIXEL_RATIO,
   ID_CARD_SLOT,
   LANYARD_ITERATIONS,
   LANYARD_LENGTH,
@@ -233,6 +234,18 @@ function loadImage(src: string) {
 }
 
 export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
+  // A canvas with no size yet, hidden or not laid out, would squeeze the whole strap into one
+  // corner, so the build waits until it has one.
+  if (!canvas.clientWidth || !canvas.clientHeight) {
+    await new Promise<void>((resolve) => {
+      const wait = new ResizeObserver(() => {
+        if (!canvas.clientWidth || !canvas.clientHeight) return;
+        wait.disconnect();
+        resolve();
+      });
+      wait.observe(canvas);
+    });
+  }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const [frontImage, backImage, strapImage] = await Promise.all([
@@ -253,7 +266,6 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
 
   // Renderer and camera
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // No tone mapping: the print must come out in the exact colours it was designed in, and every
@@ -295,6 +307,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // scene is drawn at that ratio instead of being rebuilt.
   let width = 0;
   let height = 0;
+  let zoom = 1;
   function resize() {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
@@ -303,6 +316,10 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     const k = readLength('--id-card-width') / cardW || 1;
     width = w / k;
     height = h / k;
+    // The sheet is scaled, and pinched larger on touch screens, so the canvas is drawn at its size
+    // on screen rather than its layout size, or the print goes soft when zoomed in.
+    zoom = canvas.getBoundingClientRect().width / w || 1;
+    renderer.setPixelRatio(Math.min(devicePixelRatio * zoom, ID_CARD_MAX_PIXEL_RATIO));
     renderer.setSize(w, h, false);
     camera.aspect = width / height;
     // Far enough back that the paper fills the canvas at one world unit per CSS px.
@@ -619,10 +636,12 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     const ctx = rib.getContext('2d')!;
     ctx.drawImage(strapImage, 0, 0);
     const pitch = rib.height / 24;
+    const ribDark = readValue('--lanyard-rib-dark');
+    const ribLight = readValue('--lanyard-rib-light');
     for (let y = 0; y < rib.height; y += pitch) {
-      ctx.fillStyle = 'rgb(0 0 0 / 0.1)';
+      ctx.fillStyle = ribDark;
       ctx.fillRect(0, y, rib.width, pitch * 0.35);
-      ctx.fillStyle = 'rgb(255 255 255 / 0.05)';
+      ctx.fillStyle = ribLight;
       ctx.fillRect(0, y + pitch * 0.5, rib.width, pitch * 0.25);
     }
     printMap = new THREE.CanvasTexture(rib);
@@ -849,8 +868,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     const pt = toPaper(e);
     const target = hitTest(pt.x, pt.y);
     if (!target) return;
+    // Cancelling the press tells the sheet underneath not to pan. It isn't stopped, so the sheet
+    // still halts its glide, and a print waiting on a touch hold still sees this second finger.
     e.preventDefault();
-    e.stopPropagation();
     canvas.setPointerCapture(e.pointerId);
     pending = { x: e.clientX, y: e.clientY, target };
     pointer = pt;
@@ -992,7 +1012,6 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   }
 
   function stepSprings(dt: number) {
-    if (grab?.kind === 'card') carryCard(grab);
     // Lean: with the drag speed while carried, towards the pointer while hovered, flat otherwise.
     let tx = 0;
     let ty = 0;
@@ -1059,6 +1078,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     const dt = clamp((now - last) / 1000, 0, 0.05) || STEP;
     last = now;
     carry += dt;
+    // A carried card moves first, so the strap's sewn ends are pinned to where it is now rather
+    // than where it was last frame.
+    if (grab?.kind === 'card') carryCard(grab);
     let fastest = 0;
     while (carry >= STEP) {
       fastest = Math.max(fastest, stepRibbon());
@@ -1071,6 +1093,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     if (visible && (ribbonMoving || springing)) raf = requestAnimationFrame(frame);
   }
   function wake() {
+    // A pinch zoom changes the sheet's scale without resizing the canvas, so it's checked here,
+    // on the first touch after it, and the canvas redrawn at the new size.
+    if (width && Math.abs(canvas.getBoundingClientRect().width / canvas.clientWidth - zoom) > 0.05) resize();
     if (!raf && visible) {
       last = performance.now();
       raf = requestAnimationFrame(frame);
@@ -1096,8 +1121,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     for (let i = 0; i < 40; i++) stepRibbon(true);
     wake();
   };
+  // The area is sized in rem, so a font size change resizes it too and this one observer covers both.
   new ResizeObserver(refit).observe(canvas);
-  onTokensChange(refit);
 
   // Let the strap settle on the paper before it's first drawn, so it doesn't move on its own
   // when the page opens.

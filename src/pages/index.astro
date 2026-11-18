@@ -154,7 +154,11 @@ const inks = ['name', 'role', 'intro'] as const;
         if (!entry.isIntersecting) return;
         near.disconnect();
         const { front = '', strap = '' } = idCard.dataset;
-        import('../scripts/interactive/id-card').then(({ mountIdCard }) => mountIdCard(idCard, { front, strap }));
+        // Without WebGL, or if the script fails to load, the empty area is hidden rather than
+        // left describing a card nobody can see.
+        import('../scripts/interactive/id-card')
+          .then(({ mountIdCard }) => mountIdCard(idCard, { front, strap }))
+          .catch(() => (idCard.hidden = true));
       },
       { rootMargin: '50%' },
     );

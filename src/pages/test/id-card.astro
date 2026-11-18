@@ -32,9 +32,9 @@ const back = Object.values(backs)[0] ?? '';
   const canvas = document.querySelector<HTMLCanvasElement>('[data-id-card]')!;
   const { front = '', back, strap = '' } = canvas.dataset;
   // three.js is large, so it loads on its own after the page has painted.
-  import('../../scripts/interactive/id-card').then(({ mountIdCard }) =>
-    mountIdCard(canvas, { front, back: back || undefined, strap }),
-  );
+  import('../../scripts/interactive/id-card')
+    .then(({ mountIdCard }) => mountIdCard(canvas, { front, back: back || undefined, strap }))
+    .catch(() => (canvas.hidden = true));
 </script>
 
 <style>

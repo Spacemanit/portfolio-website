@@ -61,13 +61,13 @@ const texts = [
       <feGaussianBlur in="SourceAlpha" stdDeviation="0.8" result="a" />
       <feOffset in="a" dx="2" dy="2" result="down" />
       <feComposite in="a" in2="down" operator="out" result="topEdge" />
-      <feFlood flood-color="#2b2a26" flood-opacity="0.32" />
+      <feFlood style="flood-color: var(--ink-warm-black)" flood-opacity="0.32" />
       <feComposite in2="topEdge" operator="in" result="shade" />
       <feOffset in="a" dx="-2" dy="-2" result="up" />
       <feComposite in="a" in2="up" operator="out" result="bottomEdge" />
-      <feFlood flood-color="#ffffff" flood-opacity="0.95" />
+      <feFlood style="flood-color: var(--color-surface)" flood-opacity="0.95" />
       <feComposite in2="bottomEdge" operator="in" result="light" />
-      <feFlood flood-color="#2b2a26" flood-opacity="0.035" />
+      <feFlood style="flood-color: var(--ink-warm-black)" flood-opacity="0.035" />
       <feComposite in2="a" operator="in" result="floor" />
       <feMerge>
         <feMergeNode in="floor" />
@@ -940,7 +940,7 @@ const texts = [
     font-family: var(--font-display);
     font-style: italic;
     line-height: 1;
-    color: #000;
+    color: var(--black);
     filter: url('#press');
   }
 

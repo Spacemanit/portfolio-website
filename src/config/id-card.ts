@@ -20,6 +20,9 @@ export const ID_CARD_SLOT = { width: 0.3, height: 0.05, fromTop: 0.055 };
  */
 export const ID_CARD_FOV = 10;
 
+/** The most device pixels drawn per CSS px, however far the sheet is zoomed. Past it only memory grows. */
+export const ID_CARD_MAX_PIXEL_RATIO = 3;
+
 /** How far a picked-up card rises off the paper, as a share of its width. */
 export const ID_CARD_LIFT = 0.12;
 
