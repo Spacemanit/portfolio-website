@@ -12,17 +12,20 @@
   --ink: #2e2e2e;
   /* The name and the role line: a soft grey, the same as an HB pencil swatch. */
   --name-colour: #5c5c5c;
+  /* Section headings: a deep blue-black ink. 9:1 on the paper. */
+  --heading-colour: #26418f;
   --text: #2b2a26;
   --edge: #000000;
   /* Goes away with the sticky note in the next build pass. */
   --note: #f3e27a;
   --slip: #fffaf0;
 
-  /* Type. Swap a face by changing one line. */
+  /* Type. Swap a face by changing one line. Reading text is EB Garamond; buttons, labels and
+     other interface text stay in DM Sans so they read clearly at small sizes. */
   --font-name: 'EB Garamond Variable', Garamond, Georgia, serif;
   --font-hand: 'Homemade Apple', 'Segoe Script', cursive;
-  --font-intro: 'EB Garamond Variable', Garamond, Georgia, serif;
-  --font-body: 'DM Sans Variable', system-ui, sans-serif;
+  --font-text: 'EB Garamond Variable', Garamond, Georgia, serif;
+  --font-ui: 'DM Sans Variable', system-ui, sans-serif;
 
   /* The name block, as tuned on /test on 2026-11-18, second round. Sizes are the full-size
      picks and shrink on small screens. The name's lines sit tighter than its size. */

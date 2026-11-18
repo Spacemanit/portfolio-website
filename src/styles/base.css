@@ -20,7 +20,7 @@ body {
   background: var(--paper-texture) var(--paper);
   background-blend-mode: multiply;
   color: var(--text);
-  font: 18px / var(--line) var(--font-body);
+  font: 18px / var(--line) var(--font-text);
   text-rendering: optimizeLegibility;
 }
 
