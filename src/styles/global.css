@@ -1,11 +1,10 @@
 /* Later layers always win over earlier ones, whatever the selectors, so a component style
    never has to fight a base style. Component <style> blocks sit in the components layer. */
-@layer reset, tokens, base, paper, components, utilities;
+@layer reset, tokens, base, components, utilities;
 
 @import './tokens.css';
 @import './reset.css' layer(reset);
 @import './base.css' layer(base);
-@import './paper.css' layer(paper);
 @import './utilities.css' layer(utilities);
 
 /* Switching between the views turns the page. Browsers that don't support cross-document

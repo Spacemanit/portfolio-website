@@ -1,6 +1,7 @@
+/* Simple view and the case studies are flat paper colour. Only the canvas sheet draws the
+   texture, so visitors on a slow connection never download it unless they open the canvas. */
 body {
-  background: var(--paper-tile) var(--color-page);
-  background-blend-mode: multiply;
+  background: var(--color-page);
   color: var(--color-text);
   font: var(--step-body) / var(--line) var(--font-text);
   text-rendering: optimizeLegibility;
@@ -58,7 +59,7 @@ a:hover {
   }
 }
 
-/* Windows high contrast mode: ink goes back to plain system text, and the paper texture drops out. */
+/* Windows high contrast mode: ink goes back to plain system text. */
 @media (forced-colors: active) {
   body {
     background: Canvas;
