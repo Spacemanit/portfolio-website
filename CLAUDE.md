@@ -2,6 +2,15 @@
 
 This is the portfolio of Eklavya Nathani, a UI/UX designer. The site has two modes, simple view and interactive view. The theme is paper, and the paper is a very slight yellow.
 
+## Top priority: it must not look AI-made
+
+Eklavya designs this site by hand. If it reads as an AI-generated website, it fails as a designer's portfolio. This rule outranks every other style choice in this file, and it applies to every colour, font, layout and copy decision.
+
+- The site already has two of the three parts of the most common AI look: yellowish paper and a serif name (Libre Baskerville italic). Never add the third part, a terracotta, clay, brick, rust or burnt-orange accent, anywhere on the site. That includes hover states, links, highlights and illustrations.
+- The teacher's-pen accent is either green or a true ballpoint red, which is a pure, saturated red with no orange in it, like a Reynolds or Cello red refill. Compare both side by side on `/test` before picking. If a red drifts warm or orange in any light, use green.
+- Avoid the other generated defaults too: tracked all-caps eyebrow labels, middle-dot separators, "Word — fragment" labels, monospace data labels, arrows after link text, identical rounded cards with one soft grey shadow, gradient washes, a near-black page with one acid accent, and broadsheet hairline-rule layouts.
+- Before proposing or building any visual change, check it against this list. If a choice is one you would make for any portfolio rather than for this paper notebook, change it and say why.
+
 ## How to work here
 
 - Before making anything, run /grilling (through the Skill tool) to settle the details with Eklavya first.
@@ -39,14 +48,16 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - `/test` is a dev-only tuning page and is never built for the live site.
 
 ### Look and feel
-- Paper everywhere, including case study pages. The paper has a very slight yellow tint, much less yellow than the first build (`#fdfbf3` to start, tuned on `/test`).
-- Ruled lines are light black. There is no red margin line.
+- Paper everywhere, including case study pages. The paper has a very slight yellow tint (`#fefcf5`, picked on `/test`).
+- Ruled lines are pale blue, like a school notebook. There is no red margin line.
 - Paper is pre-rendered tileable images (fibres, tint). The ruled lines are drawn in code.
-- Graphite text is for stylised text only: the name, "UI/UX Designer", headings, sticky notes, tickets and margin annotations. It is a grain texture masked over the font. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
-- Ink is used only for the name and for handwritten annotations on case studies. A pencil stroke is the writing-in effect for graphite text.
+- Graphite text is for stylised text only: headings, tickets and labels. It is a grain texture masked over the font. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
+- Ink is used for the name, the role line and handwritten annotations on case studies. A pencil stroke is the writing-in effect for graphite text.
 - Picked-up elements grow and get a slight shadow. Any other border, glow or lighting use is open, so ask.
 - The earlier dark and light mode, no-shadow and less-pixelated-type direction is dropped.
-- Fonts are not chosen. Eklavya turned down the playful handwriting pairings (Shantell Sans, Playpen Sans, Reenie Beanie, Edu, Gochi Hand). Candidates with other feels are on the `/test` page.
+- Fonts, picked on `/test` on 2026-11-18: Libre Baskerville italic for the name, Homemade Apple for the role line, DM Sans for everything a visitor reads. The face for section headings and tickets is open.
+- The accent is a teacher's marking pen with highlighters: the pen for marks, highlighter colours for the work cards. Red or green is not picked. Work cards are not cream.
+- Keep the `/test` page. Eklavya may change values later.
 - The paper tile is ambientCG Paper001 (CC0), tinted. Eklavya may replace it by hand.
 
 ### Projects
@@ -56,12 +67,13 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 ### Interactive view
 - One bounded sheet, like a page torn from a spiral notebook, about two screens wide and two tall at most. Smaller is fine, and the final size comes from a test build. The torn edge and holes show on a black background when the visitor pans or zooms out to the edge. Pan works in every direction.
 - Zoom out stops when the whole sheet fits the screen with a small black margin. Zoom in stops where body text reaches about 150%.
-- The view opens centred on the name, "UI/UX Designer" and a short text. On load the name writes itself in, one handwritten ink letter at a time, with the garbled voice and the letters shaking or bouncing. Fluff objects sit around it. A few useful objects sit at the corners, some fully visible and some partly cut off.
-- No cap on the number of objects. Fluff can be removed if the sheet feels busy. The works are the largest and most visible, and have no headings or card text.
+- The view opens centred on the name, "UI/UX Designer" and a short text. On load the name writes itself in, one handwritten ink letter at a time, with the garbled voice and the letters shaking or bouncing.
+- Under the name, links move the view to clearly divided areas of the sheet: work, about and contact, and résumé, as on Himanshu's site. The layout is symmetrical.
+- The works are the largest and most visible objects. Each has plain text below it: title, type and role. How the works look is open, with a proposal on the idea board.
 - Every work uses the same hover, a rough pencil circle drawn around it.
-- Useful objects: contact (a sticky note with the email), résumé (a folded sheet that downloads), and the sound toggle.
+- Contact lives in an about area with links, laid out like Rezwanul's. Eklavya's CodeChef club ID card sits there, with a shiny laminated plastic look. The résumé is a folded sheet that downloads, and the sound toggle is always visible.
 - The vinyl player sits near the middle. Record sleeves are music only and are separate from the projects. The player is the one memorable effect, and other motion stays quiet.
-- Fluff objects: pencil doodles, a paperclip, torn scraps. The coffee cup is held back until Eklavya sees a version that works.
+- No generic fluff: the sticky note, pencil doodles, paperclip and torn scraps are removed. The coffee cup is held back until Eklavya sees a version that works.
 - Hackathon tickets show only wins that are named exactly and confirmed. No "4x winner" or total count anywhere.
 - The Figma-style pointer is the cursor, with no trail. Touch screens keep the system cursor.
 
