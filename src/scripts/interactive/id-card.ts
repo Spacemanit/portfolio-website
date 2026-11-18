@@ -1,0 +1,1064 @@
+// The club ID card on its lanyard, as a live 3D object lying on the paper. The card is a thin
+// slab of white PVC with the print under a glossy laminate, so a leaning card catches the light
+// and a flat one shows its print. The lanyard is woven webbing: a chain of points that keep their
+// spacing, resist bending sideways, remember the shape they were left in, and stop through
+// friction with the paper.
+//
+// The view looks almost straight down, like the rest of the sheet. One world unit is one CSS px
+// of the canvas, x to the right, y up, z towards the viewer, and the paper is z = 0.
+
+import * as THREE from 'three';
+import { Spring } from './spring';
+import { readLength } from '../shared/tokens';
+import { CARD_DRAG_THRESHOLD, CARD_SPRING } from '../../config/canvas';
+import {
+  ID_CARD_ASPECT,
+  ID_CARD_BOUNCE,
+  ID_CARD_CORNER,
+  ID_CARD_DRAG_TILT_MAX,
+  ID_CARD_DRAG_TILT_PER_SPEED,
+  ID_CARD_FOV,
+  ID_CARD_HOVER_TILT,
+  ID_CARD_LIFT,
+  ID_CARD_SLOT,
+  LANYARD_ITERATIONS,
+  LANYARD_LENGTH,
+  LANYARD_SQUASH,
+  LANYARD_POINTS,
+  LANYARD_TWISTS,
+  LANYARD_TWIST_LENGTH,
+} from '../../config/id-card';
+
+interface Options {
+  /** The card front exported from Figma. */
+  front: string;
+  /** The card back. Without it the back is plain white plastic. */
+  back?: string;
+  /** One repeat of the strap's print, with the strap running left to right. */
+  strap: string;
+}
+
+const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const rad = THREE.MathUtils.degToRad;
+const clamp = THREE.MathUtils.clamp;
+const smoothstep = THREE.MathUtils.smoothstep;
+
+interface Shadow {
+  x: number;
+  y: number;
+  blur: number;
+  spread: number;
+  color: string;
+}
+
+/** Read a box-shadow token such as --shadow-lifted into its layers, with lengths in px. */
+function readShadow(name: string): Shadow[] {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const px = (v: string) => (v.endsWith('rem') ? parseFloat(v) * rem : parseFloat(v)) || 0;
+  return css(name)
+    .split(/,(?![^(]*\))/)
+    .map((layer) => {
+      const color = /rgba?\([^)]*\)|#[0-9a-f]+/i.exec(layer)?.[0] ?? 'black';
+      const [x = '0', y = '0', blur = '0', spread = '0'] = layer.replace(color, '').trim().split(/\s+/);
+      return { x: px(x), y: px(y), blur: px(blur), spread: px(spread), color };
+    });
+}
+
+/** A rounded rectangle path centred on (cx, cy). */
+function roundedRect(path: THREE.Path, w: number, h: number, r: number, cx = 0, cy = 0) {
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+  // Circular corners drawn with cubic curves, so they're round rather than the slightly pinched
+  // shape a quadratic curve gives.
+  const k = r * 0.4477;
+  path.moveTo(x + r, y);
+  path.lineTo(x + w - r, y);
+  path.bezierCurveTo(x + w - k, y, x + w, y + k, x + w, y + r);
+  path.lineTo(x + w, y + h - r);
+  path.bezierCurveTo(x + w, y + h - k, x + w - k, y + h, x + w - r, y + h);
+  path.lineTo(x + r, y + h);
+  path.bezierCurveTo(x + k, y + h, x, y + h - k, x, y + h - r);
+  path.lineTo(x, y + r);
+  path.bezierCurveTo(x, y + k, x + k, y, x + r, y);
+  return path;
+}
+
+/**
+ * A shadow drawn once into a texture, the same way the lifted prints' CSS shadow is drawn once.
+ * Only its opacity changes as the card lifts.
+ */
+function shadowTexture(w: number, h: number, r: number, layers: Shadow[], pad: number) {
+  const scale = 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil((w + pad * 2) * scale);
+  canvas.height = Math.ceil((h + pad * 2) * scale);
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(scale, scale);
+  for (const s of layers) {
+    ctx.save();
+    // CSS blur radius is twice the Gaussian's standard deviation, and canvas filters take the deviation.
+    ctx.filter = `blur(${s.blur / 2}px)`;
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.roundRect(pad + s.x - s.spread, pad + s.y - s.spread, w + s.spread * 2, h + s.spread * 2, Math.max(0, r + s.spread));
+    ctx.fill();
+    ctx.restore();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** A small seeded random generator, so the generated surface textures come out the same every visit. */
+function seeded(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Turn a tiling height field into a normal map. */
+function normalMap(size: number, height: (x: number, y: number) => number, strength: number) {
+  const data = new Uint8Array(size * size * 4);
+  const h = (x: number, y: number) => height((x + size) % size, (y + size) % size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = (h(x - 1, y) - h(x + 1, y)) * strength;
+      const ny = (h(x, y - 1) - h(x, y + 1)) * strength;
+      const len = Math.hypot(nx, ny, 1);
+      const i = (y * size + x) * 4;
+      data[i] = ((nx / len) * 0.5 + 0.5) * 255;
+      data[i + 1] = ((ny / len) * 0.5 + 0.5) * 255;
+      data[i + 2] = ((1 / len) * 0.5 + 0.5) * 255;
+      data[i + 3] = 255;
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Plain-weave polyester: threads running along and across the strap. */
+function weaveTexture() {
+  const size = 64;
+  const threads = 8;
+  const random = seeded(19);
+  const fibre = Float32Array.from({ length: size * size }, random);
+  const bump = (f: number) => Math.sqrt(Math.max(0, 1 - 4 * f * f));
+  return normalMap(
+    size,
+    (x, y) => {
+      const u = (x / size) * threads;
+      const v = (y / size) * threads;
+      const over = (Math.floor(u) + Math.floor(v)) % 2 === 0;
+      const along = bump(u - Math.floor(u) - 0.5);
+      const across = bump(v - Math.floor(v) - 0.5);
+      return (over ? Math.max(along, across * 0.6) : Math.max(across, along * 0.6)) + fibre[y * size + x] * 0.1;
+    },
+    1.4,
+  );
+}
+
+/**
+ * What the plastic and the metal reflect. Real product shots are lit with a few soft boxes in a
+ * dark room, so a glossy surface only shines where a box is reflected and keeps its true colour
+ * everywhere else. A flat card looking straight up sees the dark ceiling, so its print reads
+ * clean. Lean it and a window slides across. Built in code, so there's no image to download.
+ */
+function studioEnvironment(renderer: THREE.WebGLRenderer, forMetal = false) {
+  const room = new THREE.Scene();
+  room.background = new THREE.Color(0.012, 0.012, 0.012);
+  const plane = new THREE.PlaneGeometry(1, 1);
+  const materials: THREE.Material[] = [];
+  // Soft boxes, not hard-edged sheets: bright in the middle and feathered out to the dark room,
+  // so a reflection crossing the card fades in and out instead of cutting across it.
+  const glow = document.createElement('canvas');
+  glow.width = glow.height = 128;
+  {
+    const ctx = glow.getContext('2d')!;
+    ctx.fillStyle = 'black';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.filter = 'blur(22px)';
+    ctx.fillStyle = 'white';
+    ctx.beginPath();
+    ctx.roundRect(40, 40, 48, 48, 18);
+    ctx.fill();
+  }
+  const glowMap = new THREE.CanvasTexture(glow);
+  // A panel `angle` degrees off straight up, towards `bearing` degrees (0 is up the page,
+  // 90 is to the right), `w` by `h` degrees in size, at `power` times white at its brightest.
+  const panel = (angle: number, bearing: number, w: number, h: number, power: number, spin = 0) => {
+    const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power, power), map: glowMap, side: THREE.DoubleSide });
+    materials.push(material);
+    const mesh = new THREE.Mesh(plane, material);
+    const a = rad(angle);
+    const b = rad(bearing);
+    const d = 20;
+    mesh.position.set(Math.sin(a) * Math.sin(b) * d, Math.sin(a) * Math.cos(b) * d, Math.cos(a) * d);
+    mesh.scale.set(d * rad(w), d * rad(h), 1);
+    mesh.lookAt(0, 0, 0);
+    mesh.rotateZ(rad(spin));
+    room.add(mesh);
+  };
+  if (forMetal) {
+    // Metal shows only what it reflects, and a small clip lying flat looks straight up. So the
+    // metal's room has a bright ceiling light right above, and a lighter grey room round it, which
+    // is how nickel reads in a photo of a desk: bright, with dark edges where it turns away.
+    room.background = new THREE.Color(0.18, 0.18, 0.18);
+    panel(4, -40, 40, 40, 2.6);
+  }
+  // A tall window up and to the left, where the paper's light comes from. It sits just past what
+  // a flat card reflects, so a lean slides its soft edge onto the card.
+  panel(22, -40, 30, 70, 2.4, 40);
+  // A broad, faint glow nearer overhead: the soft sheen a laminated card shows on a desk.
+  panel(8, -35, 18, 24, 0.1, 40);
+  // A narrow strip on the right, so leaning the other way also catches something.
+  panel(24, 120, 9, 44, 1, -30);
+  // A dim floor bounce, for the edges and the metal.
+  panel(80, 180, 120, 50, 0.15);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const target = pmrem.fromScene(room, 0.02);
+  pmrem.dispose();
+  plane.dispose();
+  glowMap.dispose();
+  materials.forEach((m) => m.dispose());
+  return target.texture;
+}
+
+function loadImage(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const [frontImage, backImage, strapImage] = await Promise.all([
+    loadImage(options.front).catch(() => null),
+    options.back ? loadImage(options.back).catch(() => null) : Promise.resolve(null),
+    loadImage(options.strap).catch(() => null),
+  ]);
+  // The card takes its shape from the Figma export.
+  const aspect = frontImage ? frontImage.naturalHeight / frontImage.naturalWidth : ID_CARD_ASPECT;
+
+  const cardW = readLength('--id-card-width');
+  const cardH = cardW * aspect;
+  const thick = readLength('--id-card-thickness');
+  const ribbonW = readLength('--lanyard-width');
+  const corner = cardW * ID_CARD_CORNER;
+  const liftHeight = cardW * ID_CARD_LIFT;
+  const liftScale = parseFloat(css('--card-lift-scale')) || 1;
+
+  // Renderer and camera
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // No tone mapping: the print must come out in the exact colours it was designed in, and every
+  // tone curve shifts them, darkening the near-blacks most. The soft boxes are dim enough that
+  // nothing clips into a flat white patch without one.
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+  const scene = new THREE.Scene();
+  scene.environment = studioEnvironment(renderer);
+  const camera = new THREE.PerspectiveCamera(ID_CARD_FOV, 1, 1, 10);
+
+  // Direct light. In three.js a light of strength π lights a surface facing it to exactly its own
+  // colour, so these two add up to about π on the flat card: the print shows the colours it was
+  // designed in. The sun comes from above and a little left, the direction the lifted prints'
+  // shadow implies, and casts the clip's shadow.
+  scene.add(new THREE.AmbientLight(0xffffff, Math.PI * 0.6));
+  const sun = new THREE.DirectionalLight(0xffffff, Math.PI * 0.46);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 4;
+  sun.shadow.bias = -0.0004;
+  scene.add(sun, sun.target);
+
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.ShadowMaterial({ color: new THREE.Color(css('--color-text')), opacity: 0.3 }),
+  );
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  let width = 0;
+  let height = 0;
+  function resize() {
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    // Far enough back that the paper fills the canvas at one world unit per CSS px.
+    const distance = height / 2 / Math.tan(rad(ID_CARD_FOV / 2));
+    camera.position.set(0, 0, distance);
+    camera.near = distance - 400;
+    camera.far = distance + 400;
+    camera.updateProjectionMatrix();
+    floor.scale.set(width * 2, height * 2, 1);
+    const reach = Math.max(width, height);
+    sun.position.set(-0.2 * reach, 0.55 * reach, reach);
+    const cam = sun.shadow.camera;
+    cam.left = -width / 2 - 50;
+    cam.right = width / 2 + 50;
+    cam.top = height / 2 + 50;
+    cam.bottom = -height / 2 - 50;
+    cam.near = 1;
+    cam.far = reach * 3;
+    cam.updateProjectionMatrix();
+  }
+  resize();
+
+  // The card. The body is a rounded slab with a hairline bevel and the slot punched through it,
+  // in plain white PVC. The print sits on its own flat face just above it, so it never smears
+  // round the edge.
+  const outline = roundedRect(new THREE.Shape(), cardW, cardH, corner) as THREE.Shape;
+  const slotW = cardW * ID_CARD_SLOT.width;
+  const slotH = cardW * ID_CARD_SLOT.height;
+  const slotY = cardH / 2 - cardW * ID_CARD_SLOT.fromTop;
+  outline.holes.push(roundedRect(new THREE.Path(), slotW, slotH, slotH / 2, 0, slotY));
+  const bevel = Math.min(0.6, thick * 0.25);
+  const bodyGeometry = new THREE.ExtrudeGeometry(outline, {
+    depth: thick - bevel * 2,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelOffset: -bevel,
+    bevelSegments: 3,
+    curveSegments: 24,
+  });
+  bodyGeometry.translate(0, 0, bevel - thick / 2);
+
+  const faceGeometry = new THREE.ShapeGeometry(outline, 24);
+  {
+    const pos = faceGeometry.attributes.position;
+    const uv = faceGeometry.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + cardW / 2) / cardW, (pos.getY(i) + cardH / 2) / cardH);
+    uv.needsUpdate = true;
+  }
+
+  const imageTexture = (img: HTMLImageElement) => {
+    const t = new THREE.Texture(img);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = anisotropy;
+    t.needsUpdate = true;
+    return t;
+  };
+  const pvc = new THREE.Color(css('--id-card-edge'));
+  // Printed PVC under a clear laminate. The print itself is satin, so its own reflection is weak
+  // and broad. The laminate on top is smooth and glossy. The back gets the same laminate over
+  // bare white plastic until it has its own print.
+  const plastic = (map: THREE.Texture | null) =>
+    new THREE.MeshPhysicalMaterial({
+      color: map ? 0xffffff : pvc,
+      map,
+      roughness: 0.55,
+      specularIntensity: 0.4,
+      clearcoat: 1,
+      clearcoatRoughness: 0.1,
+    });
+  const frontMaterial = plastic(frontImage ? imageTexture(frontImage) : null);
+  const backMaterial = plastic(backImage ? imageTexture(backImage) : null);
+  // The cut edge is the PVC core: white, a little shinier than the faces.
+  const edgeMaterial = new THREE.MeshPhysicalMaterial({ color: pvc, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+
+  const bodyMesh = new THREE.Mesh(bodyGeometry, edgeMaterial);
+  const frontMesh = new THREE.Mesh(faceGeometry, frontMaterial);
+  frontMesh.position.z = thick / 2 + 0.02;
+  const backMesh = new THREE.Mesh(faceGeometry, backMaterial);
+  backMesh.rotation.y = Math.PI;
+  backMesh.position.z = -thick / 2 - 0.02;
+
+  // The clip: a steel split ring through the slot, and the crimp the strap's two ends are sewn
+  // into. The ring stands steeply through the slot, so half of it is under the card.
+  // Polished nickel, with its own brighter room to reflect.
+  const metal = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(css('--id-card-metal')),
+    metalness: 1,
+    roughness: 0.25,
+    envMap: studioEnvironment(renderer, true),
+  });
+  const ringR = slotW * 0.3;
+  const ringTube = Math.max(1.1, cardW * 0.0075);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, ringTube, 12, 48), metal);
+  ring.rotation.x = rad(72);
+  ring.position.set(0, slotY + slotH * 0.15, 0);
+  ring.castShadow = true;
+  // The ring's top, where the crimp hangs from, as it looks from above.
+  const ringTop = ring.position.y + ringR * Math.cos(ring.rotation.x);
+
+  // The crimp: a pressed steel sleeve over the strap's ends, rounded over on every side, so its
+  // edges pick up the light the way stamped metal does.
+  const crimpW = ribbonW * 1.08;
+  const crimpH = ribbonW * 0.42;
+  const crimpDepth = ribbonW * 0.1;
+  const crimpRound = crimpDepth * 0.45;
+  const crimpShape = roundedRect(new THREE.Shape(), crimpW, crimpH, crimpH * 0.3) as THREE.Shape;
+  const crimpGeometry = new THREE.ExtrudeGeometry(crimpShape, {
+    depth: crimpDepth - crimpRound * 2,
+    bevelEnabled: true,
+    bevelThickness: crimpRound,
+    bevelSize: crimpH * 0.22,
+    bevelOffset: -crimpH * 0.22,
+    bevelSegments: 5,
+    curveSegments: 12,
+  });
+  crimpGeometry.translate(0, 0, crimpRound);
+  const crimp = new THREE.Mesh(crimpGeometry, metal);
+  // A small eye at the bottom of the crimp links it to the ring.
+  const eyeR = ringTube * 2.4;
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(eyeR, ringTube * 0.8, 10, 24), metal);
+  const crimpY = ringTop + eyeR * 1.6 + crimpH / 2;
+  crimp.position.set(0, crimpY, thick / 2 + 0.4);
+  eye.position.set(0, crimpY - crimpH / 2 - eyeR * 0.6, thick / 2 + 1.2);
+  crimp.castShadow = eye.castShadow = true;
+
+  // Group order: position and turn on the paper, then the lean, then the card itself. The lean
+  // pivots on the card's middle.
+  const cardRoot = new THREE.Group();
+  const cardLean = new THREE.Group();
+  cardLean.add(bodyMesh, frontMesh, backMesh, ring, crimp, eye);
+  cardRoot.add(cardLean);
+  scene.add(cardRoot);
+
+  // Shadows drawn once: a tight one for the card at rest, and the prints' lifted shadow, which
+  // fades in as the card rises.
+  const pad = 80;
+  const shadowZ = 2;
+  const shadowPlane = (layers: Shadow[]) => {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(cardW + pad * 2, cardH + pad * 2),
+      new THREE.MeshBasicMaterial({ map: shadowTexture(cardW, cardH, corner, layers, pad), transparent: true, depthWrite: false }),
+    );
+    // Above the strap, so a lifted card shades the strap under it as well as the paper.
+    mesh.position.z = shadowZ;
+    mesh.renderOrder = 1;
+    scene.add(mesh);
+    return mesh;
+  };
+  const contactShadow = shadowPlane(readShadow('--id-card-contact-shadow'));
+  const liftedShadow = shadowPlane(readShadow('--shadow-lifted'));
+
+  // Where the card sits. x, y and angle are on the paper, lift is height above it.
+  const card = { x: width * 0.2, y: -height * 0.16, angle: rad(-6) };
+  const lift = new Spring(0);
+  const scale = new Spring(1);
+  const leanX = new Spring(0);
+  const leanY = new Spring(0);
+  // The card lies on top of the strap where they cross.
+  const restZ = shadowZ + 0.6 + thick / 2;
+
+  /** A point on the card, from card coordinates to the paper. */
+  const toWorld = (lx: number, ly: number) => {
+    const c = Math.cos(card.angle);
+    const s = Math.sin(card.angle);
+    return { x: card.x + lx * c - ly * s, y: card.y + lx * s + ly * c };
+  };
+  const toCard = (wx: number, wy: number) => {
+    const c = Math.cos(-card.angle);
+    const s = Math.sin(-card.angle);
+    const dx = wx - card.x;
+    const dy = wy - card.y;
+    return { x: dx * c - dy * s, y: dx * s + dy * c };
+  };
+
+  // The strap. Both ends are sewn into the crimp, one over the other, and the rest lies in a
+  // loose loop beside the card.
+  const n = LANYARD_POINTS;
+  const px = new Float32Array(n);
+  const py = new Float32Array(n);
+  const ox = new Float32Array(n);
+  const oy = new Float32Array(n);
+  const endOffset = ribbonW * 0.06;
+  const endTop = crimpY + crimpH / 2;
+  const totalLength = cardH * LANYARD_LENGTH;
+  const segment = totalLength / (n - 1);
+
+  /**
+   * The shape the strap is dropped in: out of the crimp, up and round to the left in a wide loop,
+   * crossing itself once on the way back the way a put-down lanyard does. Given in card heights
+   * from the crimp, with the card's up as up. It's scaled until it's exactly the strap's length.
+   */
+  const dropShape: [number, number][] = [
+    [-0.02, 0.12],
+    [-0.12, 0.42],
+    [-0.42, 0.66],
+    [-0.9, 0.7],
+    [-1.35, 0.5],
+    [-1.55, 0.12],
+    [-1.4, -0.24],
+    [-1.0, -0.36],
+    [-0.62, -0.18],
+    [-0.42, 0.18],
+    [-0.18, 0.46],
+    [0.1, 0.5],
+    [0.2, 0.28],
+    [0.02, 0.12],
+  ];
+  {
+    const a = toWorld(-endOffset, endTop);
+    const b = toWorld(endOffset, endTop);
+    const pathAt = (k: number) => {
+      const points = [new THREE.Vector3(a.x, a.y, 0)];
+      for (const [sx, sy] of dropShape) {
+        const w = toWorld(sx * cardH * k, endTop + sy * cardH * k);
+        points.push(new THREE.Vector3(w.x, w.y, 0));
+      }
+      points.push(new THREE.Vector3(b.x, b.y, 0));
+      return new THREE.CatmullRomCurve3(points, false, 'centripetal');
+    };
+    // Grow or shrink the shape until its length matches the strap's.
+    let lo = 0.2;
+    let hi = 4;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (pathAt(mid).getLength() < totalLength) lo = mid;
+      else hi = mid;
+    }
+    const path = pathAt((lo + hi) / 2);
+    for (let i = 0; i < n; i++) {
+      const p = path.getPointAt(i / (n - 1));
+      px[i] = p.x;
+      py[i] = p.y;
+    }
+  }
+  ox.set(px);
+  oy.set(py);
+
+  let bx = 0;
+  let by = 0;
+  const bounds = () => {
+    bx = width / 2 - ribbonW * 0.6;
+    by = height / 2 - ribbonW * 0.6;
+  };
+  bounds();
+
+  // The first two points of each strand are fixed to the crimp, so both leave it straight up the
+  // card, the way they're sewn in.
+  const pinEnds = () => {
+    const pins: [number, number, number][] = [
+      [0, -endOffset, endTop],
+      [1, -endOffset, endTop + segment],
+      [n - 2, endOffset, endTop + segment],
+      [n - 1, endOffset, endTop],
+    ];
+    for (const [i, lx, ly] of pins) {
+      const w = toWorld(lx, ly);
+      px[i] = ox[i] = w.x;
+      py[i] = oy[i] = w.y;
+    }
+  };
+  pinEnds();
+
+  // The strap's print and weave.
+  // The print is dyed into ribbed polyester, so fine ribs run along the strap, light and dark,
+  // over the artwork. That, with the weave below, is what makes it read as cloth, not plastic.
+  let printMap: THREE.Texture | null = null;
+  if (strapImage) {
+    const rib = document.createElement('canvas');
+    rib.width = strapImage.naturalWidth;
+    rib.height = strapImage.naturalHeight;
+    const ctx = rib.getContext('2d')!;
+    ctx.drawImage(strapImage, 0, 0);
+    const pitch = rib.height / 24;
+    for (let y = 0; y < rib.height; y += pitch) {
+      ctx.fillStyle = 'rgb(0 0 0 / 0.1)';
+      ctx.fillRect(0, y, rib.width, pitch * 0.35);
+      ctx.fillStyle = 'rgb(255 255 255 / 0.05)';
+      ctx.fillRect(0, y + pitch * 0.5, rib.width, pitch * 0.25);
+    }
+    printMap = new THREE.CanvasTexture(rib);
+    printMap.colorSpace = THREE.SRGBColorSpace;
+    printMap.anisotropy = anisotropy;
+  }
+  const tileRatio = strapImage ? strapImage.naturalWidth / strapImage.naturalHeight : 4;
+  if (printMap) printMap.wrapS = THREE.RepeatWrapping;
+  const weave = weaveTexture();
+  // About three threads across a millimetre, scaled to the strap on screen.
+  weave.repeat.set(tileRatio * 2.5, 2.5);
+  const ribbonMaterial = new THREE.MeshPhysicalMaterial({
+    color: printMap ? 0xffffff : new THREE.Color(css('--lanyard-color')),
+    map: printMap,
+    roughness: 0.9,
+    normalMap: weave,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    // Polyester webbing has a soft sheen along its threads, tinted by its own dye.
+    sheen: 1,
+    sheenRoughness: 0.5,
+    sheenColor: new THREE.Color(1, 0.55, 0.35),
+    side: THREE.DoubleSide,
+  });
+
+  // The strap mesh: three columns across, so the webbing can cup very slightly, the way woven
+  // tape never lies perfectly flat.
+  const columns = [0, 0.5, 1];
+  const cup = [-0.22, 0, 0.22];
+  const perSegment = 3;
+  const samples = (n - 1) * perSegment + 1;
+  const cols = columns.length;
+  const ribbonGeometry = new THREE.BufferGeometry();
+  const rPos = new Float32Array(samples * cols * 3);
+  const rNormal = new Float32Array(samples * cols * 3);
+  const rUv = new Float32Array(samples * cols * 2);
+  const index: number[] = [];
+  for (let s = 0; s < samples - 1; s++) {
+    for (let c = 0; c < cols - 1; c++) {
+      const a = s * cols + c;
+      const b = a + cols;
+      index.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  ribbonGeometry.setIndex(index);
+  ribbonGeometry.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+  ribbonGeometry.setAttribute('normal', new THREE.BufferAttribute(rNormal, 3));
+  ribbonGeometry.setAttribute('uv', new THREE.BufferAttribute(rUv, 2));
+  const ribbon = new THREE.Mesh(ribbonGeometry, ribbonMaterial);
+  ribbon.castShadow = true;
+  ribbon.frustumCulled = false;
+  scene.add(ribbon);
+
+  // The strap's own shade on the paper: a copy of it, a little wider, a hair down and to the
+  // right of it, soft at both edges. The sun's shadow map can't see a strap this close to the paper.
+  const shadeAlpha = document.createElement('canvas');
+  shadeAlpha.width = 1;
+  shadeAlpha.height = 64;
+  {
+    const ctx = shadeAlpha.getContext('2d')!;
+    const g = ctx.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, 'black');
+    g.addColorStop(0.4, 'white');
+    g.addColorStop(0.6, 'white');
+    g.addColorStop(1, 'black');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1, 64);
+  }
+  const shadeGeometry = new THREE.BufferGeometry();
+  const sPos = new Float32Array(samples * 2 * 3);
+  const sUv = new Float32Array(samples * 2 * 2);
+  const shadeIndex: number[] = [];
+  for (let s = 0; s < samples - 1; s++) {
+    const a = s * 2;
+    shadeIndex.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    sUv.set([0, 1, 0, 0], s * 4);
+  }
+  sUv.set([0, 1, 0, 0], (samples - 1) * 4);
+  shadeGeometry.setIndex(shadeIndex);
+  shadeGeometry.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  shadeGeometry.setAttribute('uv', new THREE.BufferAttribute(sUv, 2));
+  const shade = new THREE.Mesh(
+    shadeGeometry,
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(css('--color-text')),
+      alphaMap: new THREE.CanvasTexture(shadeAlpha),
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    }),
+  );
+  shade.frustumCulled = false;
+  scene.add(shade);
+  const shadeSpread = 1.5;
+  const shadeShift = { x: 0.8, y: -1.4 };
+
+  // The half twists: how far the strap has turned over at a point along it, from 0 to π each.
+  const twistHalf = (LANYARD_TWIST_LENGTH * ribbonW) / 2 / totalLength;
+  const twistAt = (u: number) => {
+    let t = 0;
+    for (const c of LANYARD_TWISTS) t += Math.PI * smoothstep(u, c - twistHalf, c + twistHalf);
+    return t;
+  };
+
+  const curvePoints = Array.from({ length: n }, () => new THREE.Vector3());
+  const curve = new THREE.CatmullRomCurve3(curvePoints, false, 'centripetal');
+  const sampleX = new Float32Array(samples);
+  const sampleY = new Float32Array(samples);
+  const p = new THREE.Vector3();
+  const tangent = new THREE.Vector3();
+
+  function updateRibbonMesh() {
+    // Near the crimp the strap rises to meet it, and follows the card up when it's lifted.
+    const endZ = restZ + lift.value + thick / 2 + crimpDepth / 2;
+    const rise = 4;
+    for (let i = 0; i < n; i++) {
+      const fromEnd = Math.min(i, n - 1 - i);
+      const k = fromEnd < rise ? 1 - fromEnd / rise : 0;
+      // Each point a hair higher than the last, so where the strap crosses itself one strand lies
+      // cleanly over the other.
+      const z = 0.4 + (i / n) * 1.2 + (endZ - 0.4) * k * k;
+      curvePoints[i].set(px[i], py[i], z);
+    }
+    let along = 0;
+    for (let s = 0; s < samples; s++) {
+      const t = s / (samples - 1);
+      curve.getPoint(t, p);
+      curve.getTangent(t, tangent);
+      const len = Math.hypot(tangent.x, tangent.y) || 1;
+      const tx = tangent.x / len;
+      const ty = tangent.y / len;
+      if (s > 0) along += Math.hypot(p.x - sampleX[s - 1], p.y - sampleY[s - 1]);
+      sampleX[s] = p.x;
+      sampleY[s] = p.y;
+      // Turning over: the strap's width shrinks to its edge and comes back the other side up.
+      const turn = twistAt(t);
+      const ct = Math.cos(turn);
+      const st = Math.sin(turn);
+      const face = Math.sign(ct) || 1;
+      const span = Math.max(Math.abs(ct), 0.05) * face;
+      // Across the strap, flat on the paper.
+      const ax = -ty;
+      const ay = tx;
+      const u = along / (ribbonW * tileRatio);
+      for (let c = 0; c < cols; c++) {
+        const off = (columns[c] - 0.5) * ribbonW * span;
+        const o = (s * cols + c) * 3;
+        rPos[o] = p.x + ax * off;
+        rPos[o + 1] = p.y + ay * off;
+        // A turned strap stands up a little at its edge.
+        rPos[o + 2] = p.z + Math.abs(st) * (columns[c] - 0.5) * ribbonW * 0.12 * face;
+        // The face's normal tips sideways as it turns, and the cupping tips it at the edges.
+        const tip = turn + cup[c] * face;
+        rNormal[o] = -ax * Math.sin(tip);
+        rNormal[o + 1] = -ay * Math.sin(tip);
+        rNormal[o + 2] = Math.cos(tip);
+        const q = (s * cols + c) * 2;
+        rUv[q] = u;
+        // The print's top edge runs along the strap's left side as it travels, so the lettering
+        // reads forwards. Both sides are printed, so the far side isn't mirrored either.
+        rUv[q + 1] = face > 0 ? columns[c] : 1 - columns[c];
+      }
+      const so = s * 6;
+      const sw = (ribbonW / 2) * Math.max(Math.abs(ct), 0.2) + shadeSpread;
+      sPos[so] = p.x + ax * sw + shadeShift.x;
+      sPos[so + 1] = p.y + ay * sw + shadeShift.y;
+      sPos[so + 2] = 0.05;
+      sPos[so + 3] = p.x - ax * sw + shadeShift.x;
+      sPos[so + 4] = p.y - ay * sw + shadeShift.y;
+      sPos[so + 5] = 0.05;
+    }
+    ribbonGeometry.attributes.position.needsUpdate = true;
+    ribbonGeometry.attributes.normal.needsUpdate = true;
+    ribbonGeometry.attributes.uv.needsUpdate = true;
+    shadeGeometry.attributes.position.needsUpdate = true;
+  }
+
+  // Interaction state
+  type Grab = { kind: 'card'; dx: number; dy: number } | { kind: 'ribbon'; index: number };
+  let grab: Grab | null = null;
+  let pending: { x: number; y: number; target: Grab } | null = null;
+  let hover: { x: number; y: number } | null = null;
+  let pointer = { x: 0, y: 0 };
+  let lastMove = { x: 0, y: 0, t: 0 };
+  let dragSpeed = { x: 0, y: 0 };
+
+  const toPaper = (e: PointerEvent) => {
+    const r = canvas.getBoundingClientRect();
+    // The canvas may sit inside a scaled sheet, so measure against its drawn size.
+    const x = ((e.clientX - r.left) / r.width) * width - width / 2;
+    const y = height / 2 - ((e.clientY - r.top) / r.height) * height;
+    return { x, y };
+  };
+
+  const onCard = (x: number, y: number) => {
+    const l = toCard(x, y);
+    const s = scale.value;
+    return Math.abs(l.x) <= (cardW / 2) * s && Math.abs(l.y) <= (cardH / 2) * s ? l : null;
+  };
+
+  const onRibbon = (x: number, y: number) => {
+    let best = -1;
+    let bestD = (ribbonW / 2 + 4) ** 2;
+    for (let s = 0; s < samples; s++) {
+      const d = (sampleX[s] - x) ** 2 + (sampleY[s] - y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    if (best < 0) return -1;
+    return clamp(Math.round(best / perSegment), 2, n - 3);
+  };
+
+  function hitTest(x: number, y: number): Grab | null {
+    if (onCard(x, y)) return { kind: 'card', dx: card.x - x, dy: card.y - y };
+    const i = onRibbon(x, y);
+    return i >= 0 ? { kind: 'ribbon', index: i } : null;
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const pt = toPaper(e);
+    const target = hitTest(pt.x, pt.y);
+    if (!target) return;
+    e.preventDefault();
+    e.stopPropagation();
+    canvas.setPointerCapture(e.pointerId);
+    pending = { x: e.clientX, y: e.clientY, target };
+    pointer = pt;
+    lastMove = { x: pt.x, y: pt.y, t: performance.now() };
+    wake();
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const pt = toPaper(e);
+    pointer = pt;
+    if (pending && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) >= CARD_DRAG_THRESHOLD) {
+      grab = pending.target;
+      pending = null;
+      if (grab.kind === 'card') {
+        lift.target = liftHeight;
+        scale.target = liftScale;
+      }
+      canvas.style.cursor = 'grabbing';
+    }
+    if (grab) {
+      const now = performance.now();
+      const dt = Math.max(1, now - lastMove.t);
+      // Smooth the speed a little so one jittery event doesn't flick the card.
+      dragSpeed.x = dragSpeed.x * 0.6 + ((pt.x - lastMove.x) / dt) * 0.4;
+      dragSpeed.y = dragSpeed.y * 0.6 + ((pt.y - lastMove.y) / dt) * 0.4;
+      lastMove = { x: pt.x, y: pt.y, t: now };
+    } else if (!pending) {
+      hover = onCard(pt.x, pt.y);
+      canvas.style.cursor = hover || onRibbon(pt.x, pt.y) >= 0 ? 'grab' : '';
+    }
+    wake();
+  });
+
+  /** Move a carried card under the pointer, keeping all of it on the canvas whichever way it's turned. */
+  const carryCard = (g: { dx: number; dy: number }) => {
+    const reach = Math.hypot(cardW, cardH) / 2;
+    card.x = clamp(pointer.x + g.dx, -width / 2 + reach, width / 2 - reach);
+    card.y = clamp(pointer.y + g.dy, -height / 2 + reach, height / 2 - reach);
+  };
+
+  const release = (e: PointerEvent) => {
+    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    if (grab?.kind === 'card') {
+      // A quick flick can end before a frame has drawn, so put the card where it was let go.
+      carryCard(grab);
+      lift.target = 0;
+      scale.target = 1;
+    }
+    grab = null;
+    pending = null;
+    dragSpeed = { x: 0, y: 0 };
+    canvas.style.cursor = '';
+    wake();
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('pointerleave', () => {
+    if (grab) return;
+    hover = null;
+    wake();
+  });
+
+  // Physics. The strap steps at a fixed rate so it behaves the same at any frame rate.
+  const STEP = 1 / 120;
+  let carry = 0;
+
+  function stepRibbon(settling = false) {
+    const held = grab?.kind === 'ribbon' ? grab.index : -1;
+    // A strap on a desk has almost no momentum: friction stops it as soon as nothing pulls it.
+    // So there's no velocity here. A point moves only when the strap beside it is pulled taut,
+    // and the slack parts stay exactly where they lie.
+    let fastest = 0;
+    ox.set(px);
+    oy.set(py);
+    if (held > 0) {
+      px[held] = pointer.x;
+      py[held] = pointer.y;
+    }
+    // Pulling: whatever is held leads, and each point behind it follows the one in front, kept
+    // exactly a segment away if the strap between them has gone taut. One sweep keeps the whole
+    // length exact however far the pull, the way a dragged lanyard trails behind the hand.
+    const follow = (from: number, to: number) => {
+      const dir = to > from ? 1 : -1;
+      for (let j = from + dir; j !== to + dir; j += dir) {
+        const lead = j - dir;
+        const dx = px[j] - px[lead];
+        const dy = py[j] - py[lead];
+        const d = Math.hypot(dx, dy);
+        if (d <= segment) continue;
+        px[j] = px[lead] + (dx / d) * segment;
+        py[j] = py[lead] + (dy / d) * segment;
+      }
+    };
+    const ex0 = px[0], ey0 = py[0], ex1 = px[n - 1], ey1 = py[n - 1];
+    if (held > 0) {
+      // The strap leads, out to both its ends. The card is then towed after them, below.
+      follow(held, 0);
+      follow(held, n - 1);
+    } else if (grab?.kind === 'card') {
+      // The card leads both strands. They meet somewhere round the loop, so a few passes from
+      // each end let them agree.
+      pinEnds();
+      for (let k = 0; k < 4; k++) {
+        follow(1, n - 2);
+        follow(n - 2, 1);
+      }
+    }
+    const tow = !settling && held > 0;
+
+    // Then, with the ends held where they are: webbing doesn't squash. It has no limit on how
+    // tightly it turns, because where flat webbing can't curve any tighter it creases over instead.
+    const weight = (i: number) => (i === held || i <= 1 || i >= n - 2 ? 0 : 1);
+    for (let k = 0; k < LANYARD_ITERATIONS; k++) {
+      for (let i = 0; i < n - 1; i++) {
+        const dx = px[i + 1] - px[i];
+        const dy = py[i + 1] - py[i];
+        const d = Math.hypot(dx, dy) || 0.0001;
+        if (d >= segment * LANYARD_SQUASH) continue;
+        const wa = weight(i);
+        const wb = weight(i + 1);
+        if (wa + wb === 0) continue;
+        const diff = (d - segment * LANYARD_SQUASH) / d / (wa + wb);
+        px[i] += dx * diff * wa;
+        py[i] += dy * diff * wa;
+        px[i + 1] -= dx * diff * wb;
+        py[i + 1] -= dy * diff * wb;
+      }
+      // The strap stays on the canvas, so it's never cut off at its edge.
+      for (let i = 2; i < n - 2; i++) {
+        px[i] = clamp(px[i], -bx, bx);
+        py[i] = clamp(py[i], -by, by);
+      }
+    }
+
+    if (tow) {
+      // Where the strap dragged the crimp to. The card's middle follows at its fixed distance
+      // behind it, which also turns the card to face the pull.
+      const mx = (px[0] + px[n - 1]) / 2;
+      const my = (py[0] + py[n - 1]) / 2;
+      const moved = Math.hypot(mx - (ex0 + ex1) / 2, my - (ey0 + ey1) / 2);
+      if (moved > 0.01) {
+        let dx = card.x - mx;
+        let dy = card.y - my;
+        const d = Math.hypot(dx, dy) || 1;
+        dx /= d;
+        dy /= d;
+        // It stays on the canvas, the same as a carried card.
+        const reach = Math.hypot(cardW, cardH) / 2;
+        card.x = clamp(mx + dx * endTop, -width / 2 + reach, width / 2 - reach);
+        card.y = clamp(my + dy * endTop, -height / 2 + reach, height / 2 - reach);
+        // The crimp sits straight up the card from its middle, so the card's up points at it.
+        card.angle = Math.atan2(dx, -dy);
+        fastest = Math.max(fastest, moved);
+      }
+    }
+    pinEnds();
+    for (let i = 2; i < n - 2; i++) fastest = Math.max(fastest, Math.abs(px[i] - ox[i]) + Math.abs(py[i] - oy[i]));
+    return fastest;
+  }
+
+  function stepSprings(dt: number) {
+    if (grab?.kind === 'card') carryCard(grab);
+    // Lean: with the drag speed while carried, towards the pointer while hovered, flat otherwise.
+    let tx = 0;
+    let ty = 0;
+    if (grab?.kind === 'card') {
+      ty = clamp(dragSpeed.x * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
+      tx = clamp(-dragSpeed.y * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
+    } else if (hover && !grab) {
+      const l = toCard(pointer.x, pointer.y);
+      tx = -clamp(l.y / (cardH / 2), -1, 1) * ID_CARD_HOVER_TILT;
+      ty = clamp(l.x / (cardW / 2), -1, 1) * ID_CARD_HOVER_TILT;
+    }
+    leanX.target = rad(tx);
+    leanY.target = rad(ty);
+    const springs = [lift, scale, leanX, leanY];
+    for (const s of springs) {
+      if (reduced) s.snap();
+      else s.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
+    }
+    // The paper stops a dropped card, which bounces back up a little.
+    if (lift.value < 0) {
+      lift.value = 0;
+      lift.velocity = -lift.velocity * ID_CARD_BOUNCE;
+    }
+    return springs.some((s) => !s.settled);
+  }
+
+  function place() {
+    // A card can't lean into the paper, so leaning raises it until its lowest corner clears it.
+    const clearance =
+      (Math.abs(Math.sin(leanX.value)) * cardH + Math.abs(Math.sin(leanY.value)) * cardW) * 0.5 * scale.value;
+    cardRoot.position.set(card.x, card.y, restZ + lift.value + clearance);
+    cardRoot.rotation.z = card.angle;
+    cardLean.rotation.set(leanX.value, leanY.value, 0);
+    cardLean.scale.setScalar(scale.value);
+    const up = clamp(lift.value / liftHeight, 0, 1);
+    for (const s of [contactShadow, liftedShadow]) {
+      s.position.x = card.x;
+      s.position.y = card.y;
+      s.rotation.z = card.angle;
+      s.scale.setScalar(scale.value);
+    }
+    (contactShadow.material as THREE.MeshBasicMaterial).opacity = 1 - up;
+    (liftedShadow.material as THREE.MeshBasicMaterial).opacity = up;
+    updateRibbonMesh();
+  }
+
+  // Draw only while something moves, and not at all off screen.
+  let raf = 0;
+  let last = 0;
+  let visible = true;
+  function frame(now: number) {
+    raf = 0;
+    // A frame's timestamp is when the frame began, which can be before the wake that asked for it,
+    // so the gap is kept from going negative and leaving the strap owing time it never steps off.
+    const dt = clamp((now - last) / 1000, 0, 0.05) || STEP;
+    last = now;
+    carry += dt;
+    let fastest = 0;
+    while (carry >= STEP) {
+      fastest = Math.max(fastest, stepRibbon());
+      carry -= STEP;
+    }
+    const ribbonMoving = fastest > 0.01 || grab?.kind === 'ribbon';
+    const springing = stepSprings(dt);
+    place();
+    renderer.render(scene, camera);
+    if (visible && (ribbonMoving || springing)) raf = requestAnimationFrame(frame);
+  }
+  function wake() {
+    if (!raf && visible) {
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+  }
+
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) wake();
+  }).observe(canvas);
+  new ResizeObserver(() => {
+    resize();
+    bounds();
+    wake();
+  }).observe(canvas);
+
+  // Let the strap settle on the paper before it's first drawn, so it doesn't move on its own
+  // when the page opens.
+  for (let i = 0; i < 400; i++) stepRibbon(true);
+  ox.set(px);
+  oy.set(py);
+
+  wake();
+}

@@ -38,6 +38,21 @@
   inherits: true;
   initial-value: 0px;
 }
+@property --id-card-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --id-card-thickness {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --lanyard-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 @property --duration-quick {
   syntax: '<time>';
   inherits: true;
@@ -70,6 +85,14 @@
 
     /* Pale blue rules. Not drawn anywhere for now, kept because Eklavya likes the colour. */
     --rule-blue: rgb(153 193 241 / 0.4);
+
+    /* Real objects on the sheet: the white core of a plastic card, nickel-plated clip metal, and
+       the CodeChef VIT lanyard's orange and print. The orange is a little brighter than the artwork's
+       #ce5132, the way dyed polyester glows next to the same colour on screen. */
+    --pvc-white: #f2f1ec;
+    --nickel: #c8c8c4;
+    --codechef-orange: #ee5a24;
+    --codechef-print: #000000;
 
     /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
     --step-name: clamp(4.75rem, 2.7rem + 6.75vw, 9.5rem);
@@ -210,6 +233,21 @@
     --shadow-lifted:
       0 1.75rem 3rem -1.25rem rgb(43 42 38 / 0.45),
       0 0.5rem 1rem -0.5rem rgb(43 42 38 / 0.25);
+
+    /* The club ID card, a live 3D object. The lanyard is the real one, so its orange is the
+       object's own colour, the same way colour on the sheet comes from the work images. The strap
+       is narrower than a real 20 mm one so it doesn't outweigh the card. The resting card gets a
+       tight contact shadow, and the lifted card fades into --shadow-lifted. */
+    --id-card-width: 13rem;
+    --id-card-thickness: 0.1875rem;
+    --id-card-area-width: 64rem;
+    --id-card-area-height: 44rem;
+    --id-card-edge: var(--pvc-white);
+    --id-card-metal: var(--nickel);
+    --id-card-contact-shadow: 0 0.0625rem 0.25rem 0 rgb(43 42 38 / 0.4);
+    --lanyard-width: 2.5rem;
+    --lanyard-color: var(--codechef-orange);
+    --lanyard-print: var(--codechef-print);
 
 
     /* An opened work: the full-screen view on the canvas and the case study pages share these,
