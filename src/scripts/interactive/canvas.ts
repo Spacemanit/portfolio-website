@@ -73,29 +73,37 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   };
 
   // Wheel and pointer events can fire several times a frame, so only write the transform once per frame.
+  // Positions are rounded to whole device pixels: a sheet sitting between pixels gets resampled
+  // every frame, and its text and images shimmer while it moves.
   let frame = 0;
+  const snap = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio;
   const render = () => {
+    cancelAnimationFrame(frame);
     frame = 0;
-    sheet.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+    sheet.style.transform = `translate3d(${snap(x)}px, ${snap(y)}px, 0) scale(${scale})`;
     options.onChange?.({ x, y, scale });
   };
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(render);
   };
 
-  // Only keep will-change on while the sheet is moving. If it stays on, Chrome can keep the text
-  // as a blurry bitmap at the scaled size, so it gets switched off once things settle.
-  let settle = 0;
-  const markActive = () => {
-    sheet.style.willChange = 'transform';
-    clearTimeout(settle);
-    settle = window.setTimeout(() => (sheet.style.willChange = 'auto'), 200);
+  // The sheet stays on its own GPU layer for good (will-change in the page CSS), so panning only
+  // moves a picture that was drawn once. Switching the layer off between pans, as this used to,
+  // made the browser redraw the whole sheet at the start of every pan, which is what stuttered.
+  // The one time it must be redrawn is after a pinch changes the scale, or the text stays blurry
+  // at the old size. Dropping the layer for a frame makes the browser draw it again, sharp.
+  let resharpen = 0;
+  const redrawSharp = () => {
+    clearTimeout(resharpen);
+    resharpen = window.setTimeout(() => {
+      sheet.style.willChange = 'auto';
+      requestAnimationFrame(() => (sheet.style.willChange = ''));
+    }, 150);
   };
 
   const set = (nx: number, ny: number) => {
     x = clampAxis(nx, vw, sw);
     y = clampAxis(ny, vh, sh);
-    markActive();
     schedule();
   };
 
@@ -105,6 +113,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     const k = ns / scale;
     scale = ns;
     set(cx - (cx - x) * k, cy - (cy - y) * k);
+    redrawSharp();
   };
 
   /** Put sheet point (px, py) in the middle of the screen. */
@@ -143,7 +152,9 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
       vx *= decay;
       vy *= decay;
       if (Math.hypot(vx, vy) < 0.02) return stopMomentum();
+      // This already runs in a frame, so draw now rather than waiting for the next one.
       set(x + vx * dt, y + vy * dt);
+      render();
       momentum = requestAnimationFrame(step);
     };
     momentum = requestAnimationFrame(step);
@@ -242,7 +253,8 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     }
     viewport.classList.remove('is-panning');
     const recent = samples.filter((s) => e.timeStamp - s.t < 100);
-    if (recent.length > 1) {
+    // A drag that ended slowly, or paused before letting go, shouldn't glide.
+    if (recent.length > 1 && e.timeStamp - recent[recent.length - 1].t < 50) {
       const span = Math.max(16, e.timeStamp - recent[0].t);
       const vx = recent.reduce((sum, s) => sum + s.dx, 0) / span;
       const vy = recent.reduce((sum, s) => sum + s.dy, 0) / span;

@@ -128,8 +128,10 @@
 
     /* 3. Components */
 
-    /* The paper, as picked on /test. Grain runs 0 to 1. */
-    --paper-grain: 1;
+    /* The paper. Grain runs 0 to 1: how much of the recycled board texture shows through the wash
+       of plain paper laid over it. At full strength the flecks read as dirt next to the work. */
+    --paper-grain: 0.5;
+    --paper-wash: color-mix(in srgb, var(--paper) calc((1 - var(--paper-grain)) * 100%), transparent);
     --paper-folds: none;
     --paper-age: none;
     --rules: off;

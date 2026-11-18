@@ -103,25 +103,20 @@ const inks = ['name', 'role', 'intro'] as const;
       user-select: none;
     }
 
-    /* Two screens each way. The paper colour, then the recycled board texture multiplied into it. */
+    /* The recycled board texture multiplied into the paper colour, with a wash of paper on top
+       to soften it. It's all one background, painted once into the sheet's GPU layer. A separate
+       blended layer the size of the sheet made every repaint expensive. */
     .sheet {
       position: absolute;
       left: 0;
       top: 0;
       width: var(--sheet-width);
       height: var(--sheet-height);
-      background: var(--color-page);
-      isolation: isolate;
-    }
-
-    .sheet::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background-image: var(--paper-tile);
-      mix-blend-mode: multiply;
-      opacity: var(--paper-grain);
+      background:
+        linear-gradient(var(--paper-wash), var(--paper-wash)),
+        var(--paper-tile) var(--color-page);
+      background-blend-mode: normal, multiply;
+      will-change: transform;
     }
 
     .centre {
