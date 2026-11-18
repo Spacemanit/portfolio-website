@@ -1,26 +1,71 @@
 {
   "textures": [
-    { "id": "fine", "label": "Fine paper (current)", "file": "/textures/paper.webp", "sheet": false },
-    { "id": "smooth", "label": "Smooth, no texture", "file": "", "sheet": false },
-    { "id": "grain", "label": "Fine grain", "file": "/textures/paper-grain.webp", "sheet": false },
-    { "id": "recycled", "label": "Recycled board, flecked", "file": "/textures/paper-recycled.webp", "sheet": false },
-    { "id": "newsprint", "label": "Newsprint", "file": "/textures/paper-newsprint.webp", "sheet": false },
-    { "id": "laid", "label": "Laid writing paper", "file": "/textures/paper-laid.webp", "sheet": false },
-    { "id": "ribbed", "label": "Ribbed kraft", "file": "/textures/paper-ribbed.webp", "sheet": false },
-    { "id": "mottled", "label": "Mottled", "file": "/textures/paper-mottled.webp", "sheet": false },
-    { "id": "coldpress", "label": "Cold-press watercolour", "file": "/textures/paper-coldpress.webp", "sheet": false },
-    { "id": "crumpled", "label": "Crumpled", "file": "/textures/paper-crumpled.webp", "sheet": true }
+    {
+      "id": "fine",
+      "label": "Fine paper (current)",
+      "file": "/textures/paper.webp",
+      "sheet": false
+    },
+    {
+      "id": "recycled",
+      "label": "Recycled board, flecked",
+      "file": "/textures/paper-recycled.webp",
+      "sheet": false
+    },
+    {
+      "id": "mottled",
+      "label": "Mottled",
+      "file": "/textures/paper-mottled.webp",
+      "sheet": false
+    },
+    {
+      "id": "coldpress",
+      "label": "Cold-press watercolour",
+      "file": "/textures/paper-coldpress.webp",
+      "sheet": false
+    }
   ],
   "colours": [
-    { "label": "Current", "hex": "#fefcf5" },
-    { "label": "Bright white", "hex": "#ffffff" },
-    { "label": "Cool white", "hex": "#f4f6f8" },
-    { "label": "Recycled grey", "hex": "#e7e6e2" },
-    { "label": "Newsprint", "hex": "#e2dfd6" },
-    { "label": "Novel page", "hex": "#f3ead7", "age": "spots" },
-    { "label": "Airmail blue", "hex": "#e1e8ef" },
-    { "label": "Ledger green", "hex": "#e4ede1" },
-    { "label": "Carbon pink", "hex": "#f6e3e5" },
-    { "label": "Kraft", "hex": "#cdab7e" }
+    {
+      "label": "Current",
+      "hex": "#fefcf5"
+    },
+    {
+      "label": "Bright white",
+      "hex": "#ffffff"
+    },
+    {
+      "label": "Cool white",
+      "hex": "#f4f6f8"
+    },
+    {
+      "label": "Recycled grey",
+      "hex": "#e7e6e2"
+    },
+    {
+      "label": "Newsprint",
+      "hex": "#e2dfd6"
+    },
+    {
+      "label": "Novel page",
+      "hex": "#f3ead7",
+      "age": "spots"
+    },
+    {
+      "label": "Airmail blue",
+      "hex": "#e1e8ef"
+    },
+    {
+      "label": "Ledger green",
+      "hex": "#e4ede1"
+    },
+    {
+      "label": "Carbon pink",
+      "hex": "#f6e3e5"
+    },
+    {
+      "label": "Kraft",
+      "hex": "#cdab7e"
+    }
   ]
 }
