@@ -30,7 +30,7 @@ a:hover {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-heading) 25%, transparent);
+  background: color-mix(in srgb, var(--color-text) 18%, transparent);
 }
 
 .skip-link {

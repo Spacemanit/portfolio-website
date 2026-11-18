@@ -65,6 +65,7 @@
     --graphite-mid: #4b4b4b;
     --graphite-6b: #2e2e2e;
     --ink-warm-black: #2b2a26;
+    /* Not used yet. Eklavya may use a blue for some sub-headings; the shade isn't picked. */
     --ink-fountain-blue: #26418f;
 
     /* Pale blue rules. Not drawn anywhere for now, kept because Eklavya likes the colour. */
@@ -89,7 +90,8 @@
     --color-role: var(--graphite-hb);
     --color-intro: var(--graphite-6b);
     --color-link: var(--graphite-6b);
-    --color-heading: var(--ink-fountain-blue);
+    /* Headings are the same grey-black as the text. Only some sub-headings may turn blue later. */
+    --color-heading: var(--color-text);
     --color-surface: var(--paper-slip);
     --color-edge: var(--black);
     --color-rule: var(--rule-blue);
