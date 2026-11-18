@@ -1,15 +1,23 @@
-// Panning for a bounded sheet inside a fixed viewport. The canvas never zooms: the sheet stays at
-// CANVAS_SCALE. Browser zoom (Ctrl + scroll, Ctrl + plus, pinch) is left alone, so it keeps working.
+// Panning for a bounded sheet inside a fixed viewport. The sheet opens at CANVAS_SCALE. With a mouse
+// or trackpad it never zooms, and browser zoom (Ctrl + scroll, Ctrl + plus) is left alone, so it keeps
+// working. On touch screens two fingers can pinch it larger, up to CANVAS_TOUCH_MAX_SCALE.
 // The sheet is real DOM moved with a CSS transform, so text stays selectable and focus stays visible.
 //
 // Input:
 //   wheel / two-finger scroll   pan (Shift turns vertical wheel into horizontal)
 //   drag (mouse, pen, touch)    pan, with a little momentum on release
-//   two-finger touch            pan
+//   two-finger touch            pan, and pinch to zoom between CANVAS_SCALE and CANVAS_TOUCH_MAX_SCALE
 //   arrow keys                  pan (Shift pans further)
-//   0 or Home                   back to the middle
+//   0 or Home                   back to the middle at CANVAS_SCALE
 
-import { CANVAS_EDGE, CANVAS_KEY_STEP, CANVAS_KEY_STEP_LARGE, CANVAS_MOMENTUM_DECAY, CANVAS_SCALE } from '../config/canvas';
+import {
+  CANVAS_EDGE,
+  CANVAS_KEY_STEP,
+  CANVAS_KEY_STEP_LARGE,
+  CANVAS_MOMENTUM_DECAY,
+  CANVAS_SCALE,
+  CANVAS_TOUCH_MAX_SCALE,
+} from '../config/canvas';
 
 export interface CanvasState {
   x: number;
@@ -27,11 +35,11 @@ export interface CanvasOptions {
 
 export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options: CanvasOptions = {}) {
   const edge = options.edge ?? CANVAS_EDGE;
-  const scale = CANVAS_SCALE;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   let x = 0;
   let y = 0;
+  let scale = CANVAS_SCALE;
   let vw = 0;
   let vh = 0;
   let sw = 0;
@@ -78,6 +86,14 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     schedule();
   };
 
+  /** Pinch zoom by a factor, keeping the point (cx, cy) in viewport px still. Touch only. */
+  const zoomAt = (factor: number, cx: number, cy: number) => {
+    const ns = Math.min(CANVAS_TOUCH_MAX_SCALE, Math.max(CANVAS_SCALE, scale * factor));
+    const k = ns / scale;
+    scale = ns;
+    set(cx - (cx - x) * k, cy - (cy - y) * k);
+  };
+
   /** Put sheet point (px, py) in the middle of the screen. */
   const centreOn = (px: number, py: number) => set(vw / 2 - px * scale, vh / 2 - py * scale);
 
@@ -92,12 +108,10 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   const recentre = () => {
     stopMomentum();
-    if (options.start) {
-      const p = sheetPointOf(options.start);
-      centreOn(p.x, p.y);
-    } else {
-      centreOn(sw / 2, sh / 2);
-    }
+    // Measure first, at whatever scale is showing, then go back to the opening scale.
+    const p = options.start ? sheetPointOf(options.start) : { x: sw / 2, y: sh / 2 };
+    scale = CANVAS_SCALE;
+    centreOn(p.x, p.y);
   };
 
   // After a drag the sheet keeps gliding a little, like flicking paper across a desk.
@@ -143,7 +157,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   );
 
   // Pointer events cover mouse, pen and touch in one go. Two fingers pan by their midpoint.
-  const pointers = new Map<number, { x: number; y: number }>();
+  const pointers = new Map<number, { x: number; y: number; touch: boolean }>();
   let samples: { t: number; dx: number; dy: number }[] = [];
 
   const noPan = 'a, button, input, select, textarea, label, summary, [data-select], [data-no-pan]';
@@ -152,7 +166,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if ((e.target as Element).closest(noPan)) return;
     viewport.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' });
     stopMomentum();
     samples = [];
     viewport.classList.add('is-panning');
@@ -165,7 +179,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     if (pointers.size === 1) {
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
       set(x + dx, y + dy);
       samples.push({ t: e.timeStamp, dx, dy });
       samples = samples.filter((s) => e.timeStamp - s.t < 100);
@@ -175,10 +189,16 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const midBefore = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const distBefore = Math.hypot(a.x - b.x, a.y - b.y);
+      pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
       const [c, d] = [...pointers.values()];
       const midAfter = { x: (c.x + d.x) / 2, y: (c.y + d.y) / 2 };
       set(x + midAfter.x - midBefore.x, y + midAfter.y - midBefore.y);
+      // Only fingers zoom. A mouse and a pen together shouldn't.
+      if (c.touch && d.touch && distBefore > 0) {
+        const v = viewport.getBoundingClientRect();
+        zoomAt(Math.hypot(c.x - d.x, c.y - d.y) / distBefore, midAfter.x - v.left, midAfter.y - v.top);
+      }
     }
   });
 

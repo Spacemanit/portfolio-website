@@ -1,4 +1,5 @@
-@import '@fontsource-variable/libre-baskerville/wght-italic.css';
+@import '@fontsource-variable/eb-garamond/wght.css';
+@import '@fontsource-variable/eb-garamond/wght-italic.css';
 @import '@fontsource/homemade-apple';
 @import '@fontsource-variable/dm-sans';
 @import './tokens.css';
@@ -16,7 +17,7 @@ html {
 
 body {
   margin: 0;
-  background: url('/textures/paper.webp') var(--paper);
+  background: var(--paper-texture) var(--paper);
   background-blend-mode: multiply;
   color: var(--text);
   font: 18px / var(--line) var(--font-body);
@@ -41,13 +42,12 @@ dd {
   margin: 0;
 }
 
-/* Notebook paper: pale blue rules over the tinted tile. No red margin line, that's on purpose. */
+/* The paper: the tinted texture tile. Ruled lines are off for now, so there are none here.
+   The class keeps its old name so the pages that use it don't change. */
 .ruled {
   background-color: var(--paper);
-  background-image:
-    repeating-linear-gradient(180deg, transparent 0 calc(var(--line) - var(--rule-width)), var(--rule) calc(var(--line) - var(--rule-width)) var(--line)),
-    url('/textures/paper.webp');
-  background-blend-mode: normal, multiply;
+  background-image: var(--paper-texture);
+  background-blend-mode: multiply;
 }
 
 /* Stylised text: name, headings, notes, tickets, margin notes. */

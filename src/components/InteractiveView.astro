@@ -116,10 +116,11 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
 
   .name-block {
     text-align: center;
+    mix-blend-mode: var(--ink-blend);
   }
 
   .name {
-    color: var(--ink);
+    color: var(--name-colour);
     font-family: var(--font-name);
     font-style: italic;
     font-weight: 400;
@@ -129,15 +130,18 @@ const pos = (x: number, y: number, w: number, r = 0) => `--x:${x}%;--y:${y}%;--w
   }
 
   .role {
-    color: var(--ink);
+    color: var(--name-colour);
     font-size: var(--role-size);
     line-height: var(--role-leading);
   }
 
   .short {
     max-width: var(--intro-width);
-    margin-inline: auto;
+    margin: var(--intro-gap) auto 0;
+    color: var(--ink);
+    font-family: var(--font-intro);
     font-size: var(--intro-size);
+    line-height: var(--intro-leading);
   }
 
   .work {

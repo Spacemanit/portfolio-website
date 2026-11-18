@@ -2,11 +2,16 @@
 :root {
   /* Colours come from real stationery, nothing made up */
   /* The paper tile is untinted. --paper tints it through multiply. */
-  --paper: #fefcf5;
+  --paper: #fefbef;
+  /* Recycled board with flecks, from ambientCG Paper002 (CC0), greyscale so --paper tints it. */
+  --paper-texture: url('/textures/paper-recycled.webp');
+  /* Pale blue rules. Not drawn anywhere for now, but kept because Eklavya likes the colour. */
   --rule: rgb(153 193 241 / 0.4);
   --rule-width: 1px;
   --graphite: #4b4b4b;
   --ink: #2e2e2e;
+  /* The name and the role line: a soft grey, the same as an HB pencil swatch. */
+  --name-colour: #5c5c5c;
   --text: #2b2a26;
   --edge: #000000;
   /* Goes away with the sticky note in the next build pass. */
@@ -14,25 +19,32 @@
   --slip: #fffaf0;
 
   /* Type. Swap a face by changing one line. */
-  --font-name: 'Libre Baskerville Variable', Georgia, serif;
+  --font-name: 'EB Garamond Variable', Garamond, Georgia, serif;
   --font-hand: 'Homemade Apple', 'Segoe Script', cursive;
+  --font-intro: 'EB Garamond Variable', Garamond, Georgia, serif;
   --font-body: 'DM Sans Variable', system-ui, sans-serif;
 
-  /* The name block, as tuned on /test. Line heights round up to whole ruled
-     lines, so at full size each line of the name and the role takes three. */
-  --name-size: clamp(3rem, 2rem + 4vw, 6rem);
-  --name-leading: round(up, var(--name-size), var(--line));
+  /* The name block, as tuned on /test on 2026-11-18, second round. Sizes are the full-size
+     picks and shrink on small screens. The name's lines sit tighter than its size. */
+  --name-size: clamp(3.5rem, 2rem + 5vw, 7rem);
+  --name-leading: 0.82;
   --name-tracking: -0.01em;
-  --role-size: clamp(1.75rem, 1.25rem + 2vw, 3rem);
-  --role-leading: round(up, var(--role-size) * 2, var(--line));
-  --intro-size: 1.25rem;
-  --intro-width: 46rem;
+  --role-size: clamp(1.75rem, 1.25rem + 1.5vw, 2.375rem);
+  --role-leading: 2.5;
+  --intro-size: clamp(1.25rem, 1rem + 0.75vw, 1.5rem);
+  --intro-leading: 1.3;
+  --intro-width: 38rem;
+  --intro-gap: 1.25rem;
 
-  /* Ink on the name and the role. Strength runs 0 to 1, size 1 to 10, as on /test. */
+  /* Ink on the name block. Strength runs 0 to 1, size 1 to 10, as on /test. */
   --name-ink-strength: 1;
-  --name-ink-size: 6;
+  --name-ink-size: 4;
   --role-ink-strength: 1;
   --role-ink-size: 10;
+  --intro-ink-strength: 0.31;
+  --intro-ink-size: 6;
+  /* The text block multiplies into the paper. The paper texture isn't laid back over the ink. */
+  --ink-blend: multiply;
 
   /* Ruled grid. Text sits on multiples of --line. */
   --line: 32px;
