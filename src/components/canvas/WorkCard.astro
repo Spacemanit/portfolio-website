@@ -10,6 +10,7 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import type { CollectionEntry } from 'astro:content';
 import { STAND_IN_RATIO } from '../../config/canvas-layout';
+import { CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, PRINT_IMAGE_DENSITY } from '../../config/canvas';
 
 interface Props {
   project: CollectionEntry<'projects'>;
@@ -30,6 +31,18 @@ const attrs: Record<string, string> = isCase
   ? { href: `/work/${project.id}/` }
   : { type: 'button', 'aria-haspopup': 'dialog', 'data-opens': project.id };
 if (!isCover) Object.assign(attrs, { tabindex: '-1', 'aria-hidden': 'true' });
+const round = (n: number) => Math.round(n * 100) / 100;
+// The browser picks an image from the width a print takes on screen, times the screen's own
+// pixel density. It doesn't know the sheet is scaled, so the hint does the sum for it:
+//   touch screens   the widest a pinch can make the print, so zooming in stays sharp
+//   low-density     PRINT_IMAGE_DENSITY pixels per screen pixel
+//   high-density    the screen's own density is already enough, so just the width on screen
+const onScreen = width * CANVAS_SCALE;
+const sizes = [
+  `(pointer: coarse) ${round(width * CANVAS_TOUCH_MAX_SCALE)}rem`,
+  `(max-resolution: 1.5dppx) ${round(onScreen * PRINT_IMAGE_DENSITY)}rem`,
+  `${round(onScreen)}rem`,
+].join(', ');
 const key = isCover ? project.id : `${project.id}-${print}`;
 const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: ${STAND_IN_RATIO}`;
 ---
@@ -49,7 +62,9 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       image ? (
         // The caption already names the work, so the image is left out of the link's name.
         // The full-screen view and the case study show it again with its real alt text.
-        <Image src={image} alt="" widths={[480, 960, 1440]} sizes={`${width}rem`} loading="eager" draggable="false" class="image" />
+        // Every print sits within a screen or so of the name, so they all load straight away
+        // rather than popping in as the sheet is panned.
+        <Image src={image} alt="" widths={[480, 640, 800, 960, 1280, 1600]} sizes={sizes} loading="eager" decoding="async" draggable="false" class="image" />
       ) : (
         <span class="image stand-in" />
       )
@@ -89,10 +104,6 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       -webkit-user-select: none;
       -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
-      cursor: zoom-in;
-    }
-
-    .work--case {
       cursor: pointer;
     }
 

@@ -16,6 +16,7 @@
     "@astrojs/check": "^0.9.12",
     "@csstools/postcss-global-data": "^4.0.0",
     "postcss-custom-media": "^12.0.4",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "wrangler": "^4.164.0"
   }
 }

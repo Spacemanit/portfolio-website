@@ -4,6 +4,12 @@
 /** The sheet opens at this scale, 85% of its natural size. With a mouse or trackpad it stays there. */
 export const CANVAS_SCALE = 0.85;
 
+/**
+ * Where the home page keeps the visitor's spot on the sheet in sessionStorage, so coming back
+ * from a case study lands on the print they opened.
+ */
+export const CANVAS_RESTORE_KEY = 'canvas-position';
+
 /** How quickly a flick slows down. Closer to 1 glides further. */
 export const CANVAS_MOMENTUM_DECAY = 0.92;
 
@@ -13,6 +19,14 @@ export const CANVAS_MOMENTUM_DECAY = 0.92;
  * own pinch zoom, so without this their visitors couldn't make the text bigger.
  */
 export const CANVAS_TOUCH_MAX_SCALE = 1.5;
+
+/**
+ * How many image pixels a print gets for each screen pixel it covers. Every print is turned a
+ * little, and turning an image resamples it, so twice the pixels keeps the small text in the
+ * boards crisp. Much more than that only adds weight: shrinking a big file down that far
+ * softens it again.
+ */
+export const PRINT_IMAGE_DENSITY = 2;
 
 /**
  * How far a finger may move, in CSS px, and still count as holding still. Past this the touch

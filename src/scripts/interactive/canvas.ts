@@ -32,6 +32,8 @@ export interface CanvasOptions {
    * lands in the right place if the window has been resized.
    */
   restoreKey?: string;
+  /** The saved spot is only used when this returns true. Anything else opens on the start element. */
+  restoreWhen?: () => boolean;
 }
 
 export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options: CanvasOptions = {}) {
@@ -87,8 +89,9 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     if (!frame) frame = requestAnimationFrame(render);
   };
 
-  // The sheet stays on its own GPU layer for good (will-change in the page CSS), so panning only
-  // moves a picture that was drawn once. Switching the layer off between pans, as this used to,
+  // The sheet stays on its own GPU layer for good, through will-change in the CSS of each page
+  // that uses this (index.astro and test.astro), so panning only moves a picture that was drawn
+  // once. Switching the layer off between pans, as this used to,
   // made the browser redraw the whole sheet at the start of every pan, which is what stuttered.
   // The one time it must be redrawn is after a pinch changes the scale, or the text stays blurry
   // at the old size. Dropping the layer for a frame makes the browser draw it again, sharp.
@@ -147,7 +150,8 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     if (reduceMotion.matches) return;
     let last = performance.now();
     const step = (now: number) => {
-      const dt = Math.min(32, now - last);
+      // Same as in cards.ts: the first frame can be stamped slightly before `last`.
+      const dt = Math.max(0, Math.min(32, now - last));
       last = now;
       const decay = Math.pow(CANVAS_MOMENTUM_DECAY, dt / 16);
       vx *= decay;
@@ -192,6 +196,9 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   viewport.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Any press stops a glide, even one on a card or a button. Otherwise the sheet keeps sliding
+    // under a card that's being dragged, and the card drifts away from the pointer.
+    stopMomentum();
     // A mouse or pen on a card drags the card. A finger on a card pans, unless it holds still.
     const blocker = (e.target as Element).closest(noPan);
     const fingerOnCard = e.pointerType === 'touch' && !!blocker?.matches('[data-card]');
@@ -205,7 +212,6 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
       startY: e.clientY,
       captured: !fingerOnCard,
     });
-    stopMomentum();
     samples = [];
     viewport.classList.add('is-panning');
   });
@@ -221,6 +227,9 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     }
 
     if (pointers.size === 1) {
+      // A finger on a card that hasn't moved past the slop may still be a tap or a hold, so the
+      // sheet stays put. Once it does pan, the first step catches the sheet up to the finger.
+      if (!prev.captured) return;
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
@@ -328,7 +337,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   if (options.restoreKey) {
     const key = options.restoreKey;
     try {
-      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+      const saved = options.restoreWhen && !options.restoreWhen() ? null : JSON.parse(sessionStorage.getItem(key) ?? 'null');
       if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) centreOn(saved.x, saved.y);
     } catch {
       // A missing or broken saved spot just means the opening view.
@@ -341,6 +350,9 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
       }
     });
   }
+  // Draw the opening spot now, not on the next frame. Centring only schedules a frame, and the
+  // browser could paint the page in between with the sheet still at its corner.
+  render();
 
   return {
     recentre,

@@ -37,7 +37,7 @@ Eklavya designs this site by hand. If it reads as an AI-generated website, it fa
 
 ## Git and GitHub
 
-- `dev` is where all work goes. `prod` is the live site that GitHub Pages serves.
+- `dev` is where all work goes. `prod` is the live site, which Cloudflare builds and serves. Cloudflare gives every push to `dev` a preview address.
 - Never commit or push to `prod`. Changes reach it only through a pull request from `dev`, merged when Eklavya asks.
 - One commit per meaningful change, such as a feature, a fix or a content update.
 - Commit messages: a short subject in sentence case and the imperative, such as "Add pan and zoom to the canvas", and a body only when the reason isn't obvious. No prefixes like "feat:" and no emoji.

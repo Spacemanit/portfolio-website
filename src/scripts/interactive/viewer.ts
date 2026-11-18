@@ -28,6 +28,9 @@ export function createViewer(cards: CardLookup) {
   // Whether opening added a history entry. If the page loaded on the address, there's nothing to go back to.
   let pushed = false;
   let closing = false;
+  // Set as soon as a close is asked for. The animation only starts once going back has gone
+  // through, and a second request in that gap mustn't go back again.
+  let closeRequested = false;
 
   const cardImage = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-card-art] .image');
   const fading = () => [...dialog.querySelectorAll<HTMLElement>('[data-viewer-fade]')];
@@ -45,11 +48,15 @@ export function createViewer(cards: CardLookup) {
   const open = (slug: string, { animate = true, push = true, from = null as HTMLElement | null } = {}) => {
     const template = templateFor(slug);
     if (!template || openSlug) return;
+    // The last close's fades hold their final frame, and the paper and the Close button aren't
+    // rebuilt between opens, so they'd stay invisible. Clear them before anything new starts.
+    for (const animation of dialog.getAnimations({ subtree: true })) animation.cancel();
     body.replaceChildren(template.content.cloneNode(true));
     dialog.showModal();
     dialog.scrollTop = 0;
     openSlug = slug;
     closing = false;
+    closeRequested = false;
     if (push) history.pushState({ viewer: slug }, '', `#${slug}`);
     pushed = push;
 
@@ -110,7 +117,9 @@ export function createViewer(cards: CardLookup) {
 
   /** Close from inside the view. With a history entry, going back closes it through popstate. */
   const requestClose = () => {
-    if (!openSlug) return;
+    // Already on its way out. Going back a second time would leave the site.
+    if (!openSlug || closeRequested) return;
+    closeRequested = true;
     if (pushed) return history.back();
     history.replaceState(null, '', location.pathname + location.search);
     animateClose();
@@ -118,6 +127,13 @@ export function createViewer(cards: CardLookup) {
 
   closeButton.addEventListener('click', requestClose);
   dialog.addEventListener('cancel', (e) => {
+    // A second Escape during the closing animation can't be held off: the browser shuts the
+    // dialog straight away and hands focus back to the card. The card is still hidden then and
+    // can't take it, so focus would fall to the top of the page. Show it first.
+    if (!e.cancelable) {
+      if (source) source.style.visibility = '';
+      return;
+    }
     e.preventDefault();
     requestClose();
   });
@@ -132,7 +148,8 @@ export function createViewer(cards: CardLookup) {
     openSlug = null;
     closing = false;
     body.replaceChildren();
-    if (location.hash === `#${slug}`) {
+    // If a close was already asked for, going back is under way, so don't go back twice.
+    if (location.hash === `#${slug}` && !closeRequested) {
       if (pushed) history.back();
       else history.replaceState(null, '', location.pathname + location.search);
     }
@@ -154,8 +171,12 @@ export function createViewer(cards: CardLookup) {
   const name = (slug: string) => `work-${slug}`;
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-card]')) {
     link.addEventListener('click', (e) => {
+      // Ctrl, Cmd or Shift opens the case study in a new tab or window, so this page doesn't
+      // change and the name would stay behind on the print. Two named prints would spoil the
+      // next transition.
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const image = cardImage(link);
-      if (!e.defaultPrevented && image) image.style.viewTransitionName = name(link.dataset.work!);
+      if (image) image.style.viewTransitionName = name(link.dataset.work!);
     });
   }
   // A link to #wivme opens Wivme straight away. Other hashes, like the skip link's #main, are left alone.

@@ -4,7 +4,8 @@ export const site = {
   name: 'Eklavya Nathani',
   role: 'UI/UX Designer',
   description: '[site description for search results]',
-  shortText: '[short text]',
+  // Stand-in copy that matches the two groups of work on the canvas, until Eklavya writes their own.
+  shortText: 'I design apps and websites, and the brands that go with them.',
   about: '[about me]',
   email: 'eklavya.nathani@gmail.com',
   resume: '/Eklavya-Nathani-Resume.pdf',

@@ -74,9 +74,9 @@
     --dot-blue: rgb(104 146 206 / 0.6);
 
     /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
-    --step-name: clamp(3.5rem, 2rem + 5vw, 7rem);
-    --step-role: clamp(1.75rem, 1.25rem + 1.5vw, 2.375rem);
-    --step-intro: clamp(1.25rem, 1rem + 0.75vw, 1.5rem);
+    --step-name: clamp(4.75rem, 2.7rem + 6.75vw, 9.5rem);
+    --step-role: clamp(2.375rem, 1.7rem + 2vw, 3.2rem);
+    --step-intro: clamp(1.45rem, 1.15rem + 0.85vw, 1.75rem);
     --step-title: clamp(2.75rem, 1.75rem + 3vw, 4.5rem);
     --step-card-title: 1.75rem;
     --step-card-title-feature: 2.25rem;
@@ -168,8 +168,8 @@
     --intro-size: var(--step-intro);
     --intro-leading: 1.3;
     --intro-tracking: 0em;
-    --intro-width: 38rem;
-    --intro-gap: 1.25rem;
+    --intro-width: 46rem;
+    --intro-gap: 1.5rem;
     --text-align: center;
 
     /* Ink on the name block. Strength runs 0 to 1 and texture size 1 to 10, as on /test. */
@@ -195,13 +195,13 @@
 
     /* The work areas on the canvas. These sit on the sheet, which is scaled as a whole, so they
        are plain rem and don't need clamp(). */
-    --area-heading-size: 2rem;
+    --area-heading-size: 2.25rem;
     --area-heading-leading: 1.1;
     --area-line-gap: 0.25rem;
-    --work-title-size: 1.25rem;
+    --work-title-size: 1.45rem;
     --work-title-leading: 1.25;
-    --work-meta-size: 0.875rem;
-    --work-caption-gap: 0.75rem;
+    --work-meta-size: 1rem;
+    --work-caption-gap: 0.875rem;
     --work-caption-leading: 1.4;
     --work-more-gap: 0.125rem;
 
@@ -227,6 +227,7 @@
 
     /* The view switcher, fixed in the bottom corner. Its height is the minimum touch target. */
     --switcher-height: var(--target-min);
+    --switcher-size: 1.0625rem;
     --switcher-inset: 1rem;
     --switcher-padding: 1rem;
   }
