@@ -48,13 +48,13 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 - `/test` is a tuning page. It stays, and it ships with the site, because Eklavya may change values later.
 
 ### Look and feel
-- Paper everywhere, including case study pages. For now the paper is a very slight yellow (`#fefcf5`) with pale blue ruled lines and no red margin line. Eklavya worries cream paper reads as AI-made, so paper textures, colours and whether to keep the ruled lines are being compared on `/test`.
+- Paper everywhere, including case study pages. The paper is a very slight yellow (`#fefbef`) with the recycled board texture (flecked, ambientCG Paper002), picked on `/test`. No ruled lines and no red margin line. Eklavya likes the pale blue of the old rules and may use it for body sections that have headings.
 - Paper is pre-rendered tileable images (fibres, tint). The ruled lines are drawn in code.
 - The graphite effect is scrapped, because it didn't look like graphite. Pencil is gone from the site: no pencil doodles, pencil circle or pencil strokes. Paragraphs, case study body copy, project descriptions, buttons and labels stay plain and readable.
 - Ink is used for the name, the role line and handwritten annotations on case studies.
 - Picked-up elements grow and get a slight shadow. Any other border, glow or lighting use is open, so ask.
 - The earlier dark and light mode, no-shadow and less-pixelated-type direction is dropped.
-- Fonts, picked on `/test` on 2026-11-18: Libre Baskerville italic for the name, Homemade Apple for the role line, DM Sans for everything a visitor reads. The face for section headings is open.
+- Fonts, picked on `/test` on 2026-11-18: EB Garamond italic for the name, Homemade Apple for the role line, EB Garamond for the short intro, and DM Sans for buttons and labels. The name and role line are soft grey (`#5c5c5c`), the intro near-black. Open: the face for section headings, and whether paragraphs and case study copy use EB Garamond or DM Sans.
 - Buttons, links and labels are always in DM Sans, never the handwriting face, so they stay readable.
 - Work cards are not cream. Their colours are open.
 - The paper tile is ambientCG Paper001 (CC0), tinted. Eklavya may replace it by hand.
@@ -65,7 +65,7 @@ Settled in the grilling on 2026-11-18 and updated in the build review the same d
 
 ### Interactive view
 - One bounded sheet, like a page torn from a spiral notebook, about two screens wide and two tall at most. Smaller is fine, and the final size comes from a test build. The torn edge and holes show on a black background when the visitor pans to the edge. Pan works in every direction.
-- The canvas never zooms. The sheet is fixed at 85% of its natural size (`CANVAS_SCALE` in `src/config/canvas.ts`), and the visitor only pans. Ctrl + scroll, Ctrl + plus and pinch are left to the browser, so browser zoom still works.
+- The sheet opens at 85% of its natural size (`CANVAS_SCALE` in `src/config/canvas.ts`). With a mouse or trackpad it never zooms and the visitor only pans; Ctrl + scroll and Ctrl + plus are left to the browser, so browser zoom still works. On touch screens two fingers can pinch it up to 150% (`CANVAS_TOUCH_MAX_SCALE`) and back to 85%, because phones and tablets have no other way to make the canvas text bigger.
 - The view opens centred on the name, "UI/UX Designer" and a short text. The name is already on the page. On load a pen writes "UI/UX Designer" stroke by stroke, then rests on the last "r" and leaves an ink blot that soaks into the paper. There is no garbled voice and no letter shake or bounce.
 - Under the name, links move the view to clearly divided areas of the sheet: work, about and contact, and résumé, as on Himanshu's site. The layout is symmetrical.
 - The works are the largest and most visible objects. Each has plain text below it: title, type and role. How the works look is open, with a proposal on the idea board.
