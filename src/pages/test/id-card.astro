@@ -30,30 +30,38 @@ const back = Object.values(backs)[0] ?? '';
 
 <script>
   const canvas = document.querySelector<HTMLCanvasElement>('[data-id-card]')!;
+  const paper = document.querySelector<HTMLElement>('.paper')!;
   const { front = '', back, strap = '' } = canvas.dataset;
+  // The page itself is the sheet here: it doesn't pan, so the card can go anywhere on screen.
+  const view = { viewport: paper, sheet: paper, state: () => ({ x: 0, y: 0, scale: 1 }), onChange: () => {} };
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const place = { x: paper.clientWidth / 2 / rem, y: paper.clientHeight / 2 / rem };
   // three.js is large, so it loads on its own after the page has painted.
   import('../../scripts/interactive/id-card')
-    .then(({ mountIdCard }) => mountIdCard(canvas, { front, back: back || undefined, strap }))
+    .then(({ mountIdCard }) => mountIdCard(canvas, { front, back: back || undefined, strap, view, place }))
     .catch(() => (canvas.hidden = true));
 </script>
 
 <style>
   @layer components {
     .paper {
-      min-height: 100dvh;
-      display: grid;
-      place-items: center;
+      position: relative;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
       background:
         linear-gradient(var(--paper-wash), var(--paper-wash)),
         var(--paper-tile) var(--color-page);
       background-blend-mode: normal, multiply;
     }
 
+    /* The script sizes this to the page. Presses are caught on the page, not here. */
     .card {
-      width: min(var(--id-card-area-width), 100%);
-      height: var(--id-card-area-height);
+      position: absolute;
+      left: 0;
+      top: 0;
       display: block;
-      touch-action: none;
+      pointer-events: none;
     }
   }
 </style>

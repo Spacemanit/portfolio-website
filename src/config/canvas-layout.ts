@@ -35,12 +35,10 @@ const SECTION_GAP = 48;
 const SECTION_TOP = CANVAS_START.y - (ROW_PITCH + PRINT_HEIGHT) / 2 - HEADING_TO_ROW;
 
 /**
- * The club ID card's area: its middle across, and its top. It sits in the gap below the name,
- * between the two sections, and runs down to the sheet's bottom edge. Its size is
- * --id-card-area-width by --id-card-area-height in tokens.css, and it must not cover a print,
- * because the area takes the clicks of anything under it.
+ * Where the club ID card's middle lies when the page opens: in the gap below the name, a little
+ * right of centre, with its strap looped off to the left. It can be moved anywhere on the sheet.
  */
-export const ID_CARD_PLACE = { x: CANVAS_START.x, top: 76 };
+export const ID_CARD_PLACE = { x: CANVAS_START.x + 8, y: 98 };
 
 /** The shape stand-ins take while a work has no image yet. */
 export const STAND_IN_RATIO = 4 / 3;

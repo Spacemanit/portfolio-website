@@ -49,3 +49,6 @@ export const CARD_SPRING = { stiffness: 420, damping: 24 };
 /** While dragged, a card tilts with its speed: this many degrees per CSS px per ms, up to the limit. */
 export const CARD_TILT_PER_SPEED = 2;
 export const CARD_TILT_MAX = 4;
+
+/** Presses on these keep their own behaviour (a click, a text selection) instead of panning the sheet. */
+export const CANVAS_NO_PAN = 'a, button, input, select, textarea, label, summary, [data-select], [data-no-pan]';

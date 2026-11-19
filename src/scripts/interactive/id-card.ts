@@ -3,13 +3,17 @@
 // and a flat one shows its print. The lanyard is woven webbing: a chain of points that keep their
 // spacing, trail behind whatever pulls them, and stay where they're left.
 //
-// The view looks almost straight down, like the rest of the sheet. One world unit is one CSS px
-// of the canvas, x to the right, y up, z towards the viewer, and the paper is z = 0.
+// The card can go anywhere on the sheet, but a canvas the size of the sheet would be far too big
+// to draw. So the canvas is a box that travels with the card and strap (see frameView). The world is
+// the whole sheet: one world unit is one CSS px of the sheet at the size the page
+// opened at, the origin is the sheet's top-left corner, x runs right, y up (so the sheet lies at
+// negative y), z towards the viewer, and the paper is z = 0. The camera looks almost straight
+// down at that box.
 
 import * as THREE from 'three';
 import { Spring } from './spring';
 import { readLength, readNumber, readShadow, readValue, type Shadow } from '../shared/tokens';
-import { CARD_DRAG_THRESHOLD, CARD_SPRING } from '../../config/canvas';
+import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING } from '../../config/canvas';
 import {
   ID_CARD_ASPECT,
   ID_CARD_BOUNCE,
@@ -21,6 +25,9 @@ import {
   ID_CARD_HOVER_TILT,
   ID_CARD_LIFT,
   ID_CARD_MAX_PIXEL_RATIO,
+  ID_CARD_PAN_QUIET,
+  ID_CARD_VIEW_BLOCK,
+  ID_CARD_VIEW_SPARE,
   ID_CARD_SLOT,
   LANYARD_ITERATIONS,
   LANYARD_LENGTH,
@@ -37,7 +44,28 @@ interface Options {
   back?: string;
   /** One repeat of the strap's print, with the strap running left to right. */
   strap: string;
+  /** The sheet the card lies on and how it's panned. */
+  view: SheetView;
+  /** Where the card's middle starts, in rem from the sheet's top-left corner. */
+  place: { x: number; y: number };
 }
+
+export interface SheetView {
+  /** The fixed box the sheet is panned inside. Presses on the card are caught here. */
+  viewport: HTMLElement;
+  /** The sheet itself, which the canvas sits in. The card stays inside it. */
+  sheet: HTMLElement;
+  /** The sheet's pan in viewport px and its scale. */
+  state: () => { x: number; y: number; scale: number };
+  /** Calls back on every pan, pinch and resize, in the frame the sheet moves. */
+  onChange: (callback: () => void) => void;
+}
+
+/** Presses on these belong to them, even where the card or strap lies underneath. */
+const NOT_THE_CARD = `${CANVAS_NO_PAN}, [data-card], dialog`;
+
+/** How far off the sun sits, in world units. Far enough that its light falls nearly parallel. */
+const SUN_REACH = 1000;
 
 const rad = THREE.MathUtils.degToRad;
 const clamp = THREE.MathUtils.clamp;
@@ -234,16 +262,18 @@ function loadImage(src: string) {
 }
 
 export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
-  // A canvas with no size yet, hidden or not laid out, would squeeze the whole strap into one
+  const { view } = options;
+  // A sheet with no size yet, hidden or not laid out, would squeeze the whole strap into one
   // corner, so the build waits until it has one.
-  if (!canvas.clientWidth || !canvas.clientHeight) {
+  if (!view.sheet.offsetWidth || !view.viewport.clientWidth) {
     await new Promise<void>((resolve) => {
       const wait = new ResizeObserver(() => {
-        if (!canvas.clientWidth || !canvas.clientHeight) return;
+        if (!view.sheet.offsetWidth || !view.viewport.clientWidth) return;
         wait.disconnect();
         resolve();
       });
-      wait.observe(canvas);
+      wait.observe(view.sheet);
+      wait.observe(view.viewport);
     });
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -287,7 +317,6 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   scene.add(new THREE.AmbientLight(0xffffff, Math.PI * 0.6));
   const sun = new THREE.DirectionalLight(0xffffff, Math.PI * 0.46);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.radius = 4;
   sun.shadow.bias = -0.0004;
   scene.add(sun, sun.target);
@@ -302,46 +331,120 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // The canvas size in world units. Everything is built at the card's size when the page opened.
-  // If the browser's font size changes afterwards, the card token changes with it, so the whole
-  // scene is drawn at that ratio instead of being rebuilt.
-  let width = 0;
-  let height = 0;
-  let zoom = 1;
-  function resize() {
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
-    // A hidden canvas measures nothing. Keep the last size until it's shown.
-    if (!w || !h) return false;
-    const k = readLength('--id-card-width') / cardW || 1;
-    width = w / k;
-    height = h / k;
-    // The sheet is scaled, and pinched larger on touch screens, so the canvas is drawn at its size
-    // on screen rather than its layout size, or the print goes soft when zoomed in.
-    zoom = canvas.getBoundingClientRect().width / w || 1;
-    renderer.setPixelRatio(Math.min(devicePixelRatio * zoom, ID_CARD_MAX_PIXEL_RATIO));
-    renderer.setSize(w, h, false);
-    camera.aspect = width / height;
+  // Everything is built at the card's size when the page opened. If the browser's font size
+  // changes afterwards, the sheet and the card token change with it, so the whole scene is drawn
+  // at that ratio, k, instead of being rebuilt.
+  let k = 1;
+  // The sheet's size in world units.
+  let sheetW = view.sheet.offsetWidth;
+  let sheetH = view.sheet.offsetHeight;
+  const measureSheet = () => {
+    k = readLength('--id-card-width') / cardW || 1;
+    sheetW = view.sheet.offsetWidth / k;
+    sheetH = view.sheet.offsetHeight / k;
+  };
+
+  // The canvas is a box on the sheet round the card and strap, so panning moves it with the paper
+  // as a finished picture and draws nothing. It's kept a little larger than what it holds. While
+  // things move it slides along with them, and grows when they outgrow it, but it never shrinks
+  // mid-move, because every new size costs a new drawing buffer. Once everything settles it shrinks
+  // back round them. A resting card and loop needs a box far smaller than the screen.
+  // The box in world units: its middle and its size.
+  let viewX = 0;
+  let viewY = 0;
+  let viewW = 0;
+  let viewH = 0;
+  // Device pixels per CSS px of the canvas. It follows the sheet's scale, but only once a pinch
+  // has stopped (see view.onChange), so a pinch doesn't reallocate the buffer every frame.
+  const pixelRatio = () => Math.min(devicePixelRatio * (view.state().scale || 1), ID_CARD_MAX_PIXEL_RATIO);
+  let ratio = pixelRatio();
+  // Many phone GPUs can't draw into a buffer wider than this, and silently shrink a bigger one.
+  const gl = renderer.getContext();
+  const [maxViewW, maxViewH] = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
+  const maxBuffer = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), maxViewW, maxViewH, 4096);
+  let drawn = { left: NaN, top: NaN, w: 0, h: 0, ratio: 0 };
+  // Where the canvas sits on screen. Reading it forces layout, so it's kept until the canvas or
+  // the sheet moves rather than read on every pointer move.
+  let box: DOMRect | null = null;
+  const onScreen = () => {
+    box ??= canvas.getBoundingClientRect();
+    return box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight;
+  };
+
+  /** What the canvas has to hold right now: [minX, maxX, minY, maxY] in world units. */
+  let cardRoom = 0;
+  let strapRoom = 0;
+  const content = () => {
+    let x0 = card.x - cardRoom;
+    let x1 = card.x + cardRoom;
+    let y0 = card.y - cardRoom;
+    let y1 = card.y + cardRoom;
+    for (let i = 0; i < n; i++) {
+      x0 = Math.min(x0, px[i] - strapRoom);
+      x1 = Math.max(x1, px[i] + strapRoom);
+      y0 = Math.min(y0, py[i] - strapRoom);
+      y1 = Math.max(y1, py[i] + strapRoom);
+    }
+    return [x0, x1, y0, y1];
+  };
+
+  /**
+   * Lay the canvas over the card and strap, and point the camera at it. `settled` lets the box
+   * shrink to fit, and `force` redoes it even if nothing seems to have changed. Returns whether
+   * anything changed, so nothing is drawn for nothing.
+   */
+  function frameView(settled = false, force = false) {
+    const scale = view.state().scale;
+    if (!scale) return false;
+    const [x0, x1, y0, y1] = content();
+    const cw = x1 - x0;
+    const ch = y1 - y0;
+    // Sizes in sheet px, rounded up to a whole block so small changes don't each need a new buffer.
+    const block = ID_CARD_VIEW_BLOCK;
+    const fit = (v: number) => Math.ceil((v * k * (1 + ID_CARD_VIEW_SPARE)) / block) * block;
+    let w = drawn.w;
+    let h = drawn.h;
+    const tooSmall = cw * k > w || ch * k > h;
+    if (settled || tooSmall || force || !w) {
+      w = settled || !w ? fit(cw) : Math.max(w, fit(cw));
+      h = settled || !h ? fit(ch) : Math.max(h, fit(ch));
+    }
+    // Only move the box when what it holds is near its edge, or it's being refitted.
+    const inside =
+      x0 * k >= drawn.left && x1 * k <= drawn.left + w && -y1 * k >= drawn.top && -y0 * k <= drawn.top + h;
+    const sized = w === drawn.w && h === drawn.h && ratio === drawn.ratio;
+    if (inside && sized && !settled && !force) return false;
+    // The sheet sits on whole device pixels, so the canvas is placed on whole device pixels within
+    // it. Anywhere between them, the browser would resample the card and soften it.
+    const step = devicePixelRatio * scale;
+    const snap = (v: number) => Math.round(v * step) / step;
+    const left = snap(((x0 + x1) / 2) * k - w / 2);
+    const top = snap((-(y0 + y1) / 2) * k - h / 2);
+    if (left === drawn.left && top === drawn.top && sized && !force) return false;
+    if (!sized) {
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      // Never past what the GPU can hold. A bigger box draws a little softer instead.
+      renderer.setPixelRatio(Math.min(ratio, maxBuffer / Math.max(w, h)));
+      renderer.setSize(w, h, false);
+    }
+    canvas.style.transform = `translate(${left}px, ${top}px)`;
+    drawn = { left, top, w, h, ratio };
+    box = null;
+    viewW = w / k;
+    viewH = h / k;
+    viewX = left / k + viewW / 2;
+    viewY = -(top / k + viewH / 2);
+    camera.aspect = viewW / viewH;
     // Far enough back that the paper fills the canvas at one world unit per CSS px.
-    const distance = height / 2 / Math.tan(rad(ID_CARD_FOV / 2));
-    camera.position.set(0, 0, distance);
+    const distance = viewH / 2 / Math.tan(rad(ID_CARD_FOV / 2));
+    camera.position.set(viewX, viewY, distance);
     camera.near = distance - 400;
     camera.far = distance + 400;
     camera.updateProjectionMatrix();
-    floor.scale.set(width * 2, height * 2, 1);
-    const reach = Math.max(width, height);
-    sun.position.set(-0.2 * reach, 0.55 * reach, reach);
-    const cam = sun.shadow.camera;
-    cam.left = -width / 2 - 50;
-    cam.right = width / 2 + 50;
-    cam.top = height / 2 + 50;
-    cam.bottom = -height / 2 - 50;
-    cam.near = 1;
-    cam.far = reach * 3;
-    cam.updateProjectionMatrix();
     return true;
   }
-  resize();
+  measureSheet();
 
   // The card. The body is a rounded slab with a hairline bevel and the slot punched through it,
   // in plain white PVC. The print sits on its own flat face just above it, so it never smears
@@ -474,7 +577,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const liftedShadow = shadowPlane(readShadow('--shadow-lifted'));
 
   // Where the card sits. x, y and angle are on the paper, lift is height above it.
-  const card = { x: width * 0.2, y: -height * 0.16, angle: rad(-6) };
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const card = { x: options.place.x * rem, y: -options.place.y * rem, angle: rad(-6) };
   const lift = new Spring(0);
   const scale = new Spring(1);
   const leanX = new Spring(0);
@@ -482,22 +586,37 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // The card lies on top of the strap where they cross.
   const restZ = shadowZ + 0.6 + thick / 2;
 
+  /** Clamp v between lo and hi, or take the middle if they've crossed. */
+  const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi));
+
   /**
-   * Put the card's middle at (x, y), or as near as it can go with all of the card on the canvas
-   * at its current turn. On a canvas too narrow for it, it sits in the middle.
+   * Put the card's middle at (x, y), or as near as it can go with all of the card on the sheet
+   * at its current turn.
    */
   // The crimp stands out past the card's top, so it counts as part of the card here.
   const fitH = 2 * Math.max(cardH / 2, crimpY + crimpH / 2 + ringTube);
   const fitCard = (x: number, y: number) => {
     const c = Math.abs(Math.cos(card.angle));
     const s = Math.abs(Math.sin(card.angle));
-    const k = Math.max(scale.value, 1) / 2;
-    const fx = Math.max(0, width / 2 - (c * cardW + s * fitH) * k);
-    const fy = Math.max(0, height / 2 - (s * cardW + c * fitH) * k);
-    card.x = clamp(x, -fx, fx);
-    card.y = clamp(y, -fy, fy);
+    const half = Math.max(scale.value, 1) / 2;
+    const fx = (c * cardW + s * fitH) * half;
+    const fy = (s * cardW + c * fitH) * half;
+    card.x = within(x, fx, sheetW - fx);
+    card.y = within(y, -sheetH + fy, -fy);
   };
   fitCard(card.x, card.y);
+
+  // The sun's shadow is only needed for the clip, so its camera covers just the card and follows
+  // it, which keeps the shadow sharp wherever the card goes on the big sheet.
+  {
+    const cam = sun.shadow.camera;
+    cam.left = cam.bottom = -fitH;
+    cam.right = cam.top = fitH;
+    cam.near = 1;
+    cam.far = SUN_REACH * 3;
+    cam.updateProjectionMatrix();
+    sun.shadow.mapSize.set(1024, 1024);
+  }
 
   /** A point on the card, from card coordinates to the paper. */
   const toWorld = (lx: number, ly: number) => {
@@ -524,6 +643,10 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const endTop = crimpY + crimpH / 2;
   const totalLength = cardH * LANYARD_LENGTH;
   const segment = totalLength / (n - 1);
+  // Room the canvas leaves round the card's middle: its turned corners and clip at the lifted size,
+  // plus the lifted shadow. And round each point of strap: its width.
+  cardRoom = (Math.hypot(cardW, fitH) / 2) * Math.max(liftScale, 1) + pad;
+  strapRoom = ribbonW;
 
   /**
    * The shape the strap is dropped in: out of the crimp, up and round to the left in a wide loop,
@@ -576,13 +699,12 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   ox.set(px);
   oy.set(py);
 
-  let bx = 0;
-  let by = 0;
-  const bounds = () => {
-    bx = width / 2 - ribbonW * 0.6;
-    by = height / 2 - ribbonW * 0.6;
+  /** Keep a point of strap on the sheet, so it's never cut off at its edge. */
+  const keepOnSheet = (i: number) => {
+    const m = ribbonW * 0.6;
+    px[i] = within(px[i], m, sheetW - m);
+    py[i] = within(py[i], -sheetH + m, -m);
   };
-  bounds();
 
   // The first two points of each strand are fixed to the crimp, so both leave it straight up the
   // card, the way they're sewn in.
@@ -829,11 +951,15 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   let lastMove = { x: 0, y: 0, t: 0 };
   let dragSpeed = { x: 0, y: 0 };
 
-  const toPaper = (e: PointerEvent) => {
-    const r = canvas.getBoundingClientRect();
-    // The canvas may sit inside a scaled sheet, so measure against its drawn size.
-    const x = ((e.clientX - r.left) / r.width) * width - width / 2;
-    const y = height / 2 - ((e.clientY - r.top) / r.height) * height;
+  // The last place a pointer was on screen, so a wheel pan, which sends no moves, can still work
+  // out where on the sheet the pointer now is.
+  let client = { clientX: 0, clientY: 0 };
+  const toPaper = (e: { clientX: number; clientY: number }) => {
+    client = { clientX: e.clientX, clientY: e.clientY };
+    const r = (box ??= canvas.getBoundingClientRect());
+    // The canvas sits inside a scaled sheet, so measure against its drawn size.
+    const x = viewX - viewW / 2 + ((e.clientX - r.left) / r.width) * viewW;
+    const y = viewY + viewH / 2 - ((e.clientY - r.top) / r.height) * viewH;
     return { x, y };
   };
 
@@ -863,22 +989,51 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     return i >= 0 ? { kind: 'ribbon', index: i, dx: px[i] - x, dy: py[i] - y } : null;
   }
 
-  canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    const pt = toPaper(e);
-    const target = hitTest(pt.x, pt.y);
-    if (!target) return;
-    // Cancelling the press tells the sheet underneath not to pan. It isn't stopped, so the sheet
-    // still halts its glide, and a print waiting on a touch hold still sees this second finger.
-    e.preventDefault();
-    canvas.setPointerCapture(e.pointerId);
-    pending = { x: e.clientX, y: e.clientY, target };
-    pointer = pt;
-    lastMove = { x: pt.x, y: pt.y, t: performance.now() };
-    wake();
-  });
+  // The canvas takes no clicks, so everything under it still works.
+  // Presses are caught on the viewport on their way down instead, and the card takes only the
+  // ones that land on it or the strap. Prints, links and buttons keep theirs, even where the card
+  // lies underneath them.
+  let pressed = -1;
+  // While the sheet pans under a resting pointer, the browser sends it moves. The card sliding
+  // under it shouldn't lean and draw every frame of the pan, so hover ignores moves until the pan
+  // has been still a moment.
+  let quietUntil = 0;
+  const viewCursor = view.viewport.style.cursor;
+  // Pointers already down on the sheet and not holding the card. A second finger joining a pan is
+  // the start of a pinch, so the card leaves it to the sheet even when it lands on the card.
+  const others = new Set<number>();
+  view.viewport.addEventListener(
+    'pointerdown',
+    (e) => {
+      const free = e.button === 0 && pressed < 0 && others.size === 0;
+      const pt = toPaper(e);
+      const target = free && !(e.target as Element).closest(NOT_THE_CARD) ? hitTest(pt.x, pt.y) : null;
+      if (!target) {
+        if (e.pointerId !== pressed) others.add(e.pointerId);
+        return;
+      }
+      try {
+        view.viewport.setPointerCapture(e.pointerId);
+      } catch {
+        // The pointer is already gone, so its release may never arrive. Leave it to the sheet.
+        return;
+      }
+      // Cancelling the press tells the sheet underneath not to pan. It isn't stopped, so the sheet
+      // still halts its glide.
+      e.preventDefault();
+      pressed = e.pointerId;
+      pending = { x: e.clientX, y: e.clientY, target };
+      pointer = pt;
+      lastMove = { x: pt.x, y: pt.y, t: performance.now() };
+      wake();
+    },
+    { capture: true },
+  );
 
-  canvas.addEventListener('pointermove', (e) => {
+  window.addEventListener('pointermove', (e) => {
+    // Only the pointer holding the card moves it. Any other just leans the card on hover.
+    if (pressed >= 0 && e.pointerId !== pressed) return;
+    if (pressed < 0 && !view.viewport.contains(e.target as Node)) return;
     const pt = toPaper(e);
     pointer = pt;
     if (pending && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) >= CARD_DRAG_THRESHOLD) {
@@ -889,7 +1044,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
         lift.target = liftHeight;
         scale.target = liftScale;
       }
-      canvas.style.cursor = 'grabbing';
+      view.viewport.style.cursor = 'grabbing';
     }
     if (grab) {
       const now = performance.now();
@@ -899,17 +1054,26 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       dragSpeed.y = dragSpeed.y * 0.6 + ((pt.y - lastMove.y) / dt) * 0.4;
       lastMove = { x: pt.x, y: pt.y, t: now };
     } else if (!pending) {
-      hover = onCard(pt.x, pt.y);
-      canvas.style.cursor = hover || onRibbon(pt.x, pt.y) >= 0 ? 'grab' : '';
+      if (performance.now() < quietUntil) return;
+      const was = hover;
+      const free = !(e.target as Element).closest(NOT_THE_CARD);
+      hover = free ? onCard(pt.x, pt.y) : null;
+      const cursor = hover || (free && onRibbon(pt.x, pt.y) >= 0) ? 'grab' : viewCursor;
+      if (view.viewport.style.cursor !== cursor) view.viewport.style.cursor = cursor;
+      // Moving about the rest of the sheet draws nothing.
+      if (!was && !hover) return;
     }
     wake();
   });
 
-  /** Move a carried card under the pointer, keeping all of it on the canvas whichever way it's turned. */
+  /** Move a carried card under the pointer, keeping all of it on the sheet whichever way it's turned. */
   const carryCard = (g: { dx: number; dy: number }) => fitCard(pointer.x + g.dx, pointer.y + g.dy);
 
   const release = (e: PointerEvent) => {
-    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    others.delete(e.pointerId);
+    if (e.pointerId !== pressed) return;
+    pressed = -1;
+    if (view.viewport.hasPointerCapture(e.pointerId)) view.viewport.releasePointerCapture(e.pointerId);
     if (grab?.kind === 'card') {
       // A quick flick can end before a frame has drawn, so put the card where it was let go.
       carryCard(grab);
@@ -919,13 +1083,17 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     grab = null;
     pending = null;
     dragSpeed = { x: 0, y: 0 };
-    canvas.style.cursor = '';
+    view.viewport.style.cursor = viewCursor;
     wake();
   };
-  canvas.addEventListener('pointerup', release);
-  canvas.addEventListener('pointercancel', release);
-  canvas.addEventListener('pointerleave', () => {
-    if (grab) return;
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  // A release outside the window may never arrive, but losing the capture always does.
+  view.viewport.addEventListener('lostpointercapture', release);
+  window.addEventListener('resize', () => (box = null));
+  window.addEventListener('scroll', () => (box = null), { capture: true, passive: true });
+  view.viewport.addEventListener('pointerleave', () => {
+    if (grab || !hover) return;
     hover = null;
     wake();
   });
@@ -977,11 +1145,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
         px[i + 1] -= dx * diff * wb;
         py[i + 1] -= dy * diff * wb;
       }
-      // The strap stays on the canvas, so it's never cut off at its edge.
-      for (let i = 2; i < n - 2; i++) {
-        px[i] = clamp(px[i], -bx, bx);
-        py[i] = clamp(py[i], -by, by);
-      }
+      for (let i = 2; i < n - 2; i++) keepOnSheet(i);
     }
 
     if (tow) {
@@ -1064,13 +1228,26 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     }
     (contactShadow.material as THREE.MeshBasicMaterial).opacity = 1 - up;
     (liftedShadow.material as THREE.MeshBasicMaterial).opacity = up;
+    sun.target.position.set(card.x, card.y, 0);
+    // From above and a little left, the direction the lifted prints' shadow implies.
+    sun.position.set(card.x - 0.2 * SUN_REACH, card.y + 0.55 * SUN_REACH, SUN_REACH);
+    // Only the clip casts onto the floor, so it only needs to lie under the card. A floor the size
+    // of the canvas would run the shadow lookup over every pixel of it, every frame.
+    floor.position.set(card.x, card.y, 0);
+    floor.scale.set(fitH * 2, fitH * 2, 1);
+    // The canvas follows the card and strap.
+    frameView();
     updateRibbonMesh();
   }
 
-  // Draw only while something moves, and not at all off screen.
+  function draw() {
+    renderer.render(scene, camera);
+  }
+
+  // Draw only while something moves.
   let raf = 0;
   let last = 0;
-  let visible = true;
+  let stale = false;
   function frame(now: number) {
     raf = 0;
     // A frame's timestamp is when the frame began, which can be before the wake that asked for it,
@@ -1087,42 +1264,70 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       carry -= STEP;
     }
     const ribbonMoving = fastest > 0.01 || grab?.kind === 'ribbon';
-    const springing = stepSprings(dt);
+    const moving = ribbonMoving || stepSprings(dt);
     place();
-    renderer.render(scene, camera);
-    if (visible && (ribbonMoving || springing)) raf = requestAnimationFrame(frame);
+    // Everything has stopped, so the canvas shrinks back round it.
+    if (!moving) frameView(true);
+    // Off screen the strap still settles, but nobody would see it drawn.
+    stale = !onScreen();
+    if (!stale) draw();
+    if (moving) raf = requestAnimationFrame(frame);
   }
   function wake() {
-    // A pinch zoom changes the sheet's scale without resizing the canvas, so it's checked here,
-    // on the first touch after it, and the canvas redrawn at the new size.
-    if (width && Math.abs(canvas.getBoundingClientRect().width / canvas.clientWidth - zoom) > 0.05) resize();
-    if (!raf && visible) {
+    if (!raf) {
       last = performance.now();
       raf = requestAnimationFrame(frame);
     }
   }
 
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    if (visible) wake();
-  }).observe(canvas);
-  // A narrower canvas, or a font size change, can leave the card and strap past its new edges, so
-  // they're brought back inside. The strap then settles round the moved card.
+  // A pan moves the canvas with the sheet and needs nothing from here. A pinch changes how many
+  // pixels the card needs, but the browser scales the canvas with the sheet meanwhile, so the
+  // buffer is only remade, sharp at the new size, once the pinch has stopped.
+  let sharpen = 0;
+  view.onChange(() => {
+    quietUntil = performance.now() + ID_CARD_PAN_QUIET;
+    box = null;
+    if (grab) {
+      // A wheel pan slides the sheet from under a carried card, so it's moved back under the pointer.
+      pointer = toPaper(client);
+      wake();
+    } else if (hover) {
+      // The sheet moved away from under the pointer, so the card stops leaning towards it.
+      hover = null;
+      wake();
+    }
+    // A card that settled off screen is drawn once it comes back into view.
+    if (stale && !raf && onScreen()) {
+      stale = false;
+      draw();
+    }
+    if (pixelRatio() === ratio) return;
+    clearTimeout(sharpen);
+    sharpen = window.setTimeout(() => {
+      ratio = pixelRatio();
+      if (frameView(false, true)) draw();
+    }, ID_CARD_PAN_QUIET);
+  });
+
+  // A font size change resizes the sheet, which is sized in rem, and can leave the card and strap
+  // past its new edges, so they're brought back inside. The strap then settles round the moved card.
+  // The observer also reports once when it starts, and the strap has already settled by then.
+  let sheetSize = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
   const refit = () => {
-    if (!resize()) return;
-    bounds();
+    const size = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
+    if (size === sheetSize) return;
+    sheetSize = size;
+    measureSheet();
     fitCard(card.x, card.y);
     pinEnds();
-    for (let i = 2; i < n - 2; i++) {
-      px[i] = clamp(px[i], -bx, bx);
-      py[i] = clamp(py[i], -by, by);
-    }
+    for (let i = 2; i < n - 2; i++) keepOnSheet(i);
     drawIn();
     for (let i = 0; i < 40; i++) stepRibbon(true);
+    place();
+    frameView(true, true);
     wake();
   };
-  // The area is sized in rem, so a font size change resizes it too and this one observer covers both.
-  new ResizeObserver(refit).observe(canvas);
+  new ResizeObserver(refit).observe(view.sheet);
 
   // Let the strap settle on the paper before it's first drawn, so it doesn't move on its own
   // when the page opens.

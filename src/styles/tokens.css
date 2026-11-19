@@ -240,14 +240,12 @@
        object's own colour, the same way colour on the sheet comes from the work images. The strap
        is narrower than a real 20 mm one so it doesn't outweigh the card. The resting card gets a
        tight contact shadow, and the lifted card fades into --shadow-lifted. */
-    --id-card-width: 13rem;
-    --id-card-thickness: 0.1875rem;
-    --id-card-area-width: 64rem;
-    --id-card-area-height: 44rem;
+    --id-card-width: 10rem;
+    --id-card-thickness: 0.15rem;
     --id-card-edge: var(--pvc-white);
     --id-card-metal: var(--nickel);
     --id-card-contact-shadow: 0 0.0625rem 0.25rem 0 rgb(43 42 38 / 0.4);
-    --lanyard-width: 2.5rem;
+    --lanyard-width: 1.875rem;
     --lanyard-color: var(--codechef-orange);
     --lanyard-print: var(--codechef-print);
     /* Polyester's sheen along its threads, tinted by the orange dye. */

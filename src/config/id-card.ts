@@ -23,6 +23,19 @@ export const ID_CARD_FOV = 10;
 /** The most device pixels drawn per CSS px, however far the sheet is zoomed. Past it only memory grows. */
 export const ID_CARD_MAX_PIXEL_RATIO = 3;
 
+/**
+ * The canvas is a box round the card and strap. It's sized up to whole blocks of this many sheet
+ * px, with this share to spare, so a strap moving about inside it rarely needs a new buffer.
+ */
+export const ID_CARD_VIEW_BLOCK = 64;
+export const ID_CARD_VIEW_SPARE = 0.25;
+
+/**
+ * How long in ms the sheet must be still before a pinch remakes the card's buffer at the new size,
+ * and before a resting pointer can lean the card again after a pan.
+ */
+export const ID_CARD_PAN_QUIET = 150;
+
 /** How far a picked-up card rises off the paper, as a share of its width. */
 export const ID_CARD_LIFT = 0.12;
 
