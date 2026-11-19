@@ -248,16 +248,11 @@
     --lanyard-width: 1.875rem;
     --lanyard-color: var(--codechef-orange);
     --lanyard-print: var(--codechef-print);
-    /* Polyester's sheen along its threads, tinted by the orange dye. */
-    --lanyard-sheen: #ffc4a0;
-    /* The fine ribs woven along the strap, a dark and a light line over the print. */
-    --lanyard-rib-dark: rgb(0 0 0 / 0.1);
-    --lanyard-rib-light: rgb(255 255 255 / 0.05);
     /* The strap's shade on the paper, a hair down and to the right like every shadow on the sheet. */
     --lanyard-shade-opacity: 0.22;
     --lanyard-shade-x: 0.8px;
     --lanyard-shade-y: 1.4px;
-    /* The clip's shadow on the card and the paper. */
+    /* How dark the clip's shadow is: the card's contact shadow, drawn round the clip at this strength. */
     --id-card-clip-shadow-opacity: 0.3;
     /* The dark studio the card reflects, and the lighter one the clip's metal reflects. */
     --id-card-studio: #1d1d1d;
