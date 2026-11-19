@@ -30,6 +30,8 @@ import {
   ID_CARD_EDGE_BOUNCE,
   ID_CARD_EDGE_ROUGHNESS,
   ID_CARD_FOV,
+  ID_CARD_FRAME_GAP_MAX,
+  ID_CARD_FRAME_GAP_MIN,
   ID_CARD_FRICTION,
   ID_CARD_HELD_SPIN_SMOOTHING,
   ID_CARD_HELD_STILL,
@@ -46,6 +48,7 @@ import {
   ID_CARD_PIXEL_RATIO_FLOOR,
   ID_CARD_PIXEL_RATIO_STEP,
   ID_CARD_QUICK_FRAME_COUNT,
+  ID_CARD_RATIO_SETTLE_FRAMES,
   ID_CARD_ROUGHNESS,
   ID_CARD_SLEEP_AFTER,
   ID_CARD_SLEEP_LIMIT,
@@ -224,7 +227,7 @@ function studioEnvironment(pmrem: THREE.PMREMGenerator, forMetal = false) {
   plane.dispose();
   glowMap.dispose();
   materials.forEach((m) => m.dispose());
-  return target.texture;
+  return target;
 }
 
 function loadImage(src: string) {
@@ -294,7 +297,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const scene = new THREE.Scene();
   // One generator for both reflection maps, released once the second is made.
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = studioEnvironment(pmrem);
+  let studio = studioEnvironment(pmrem);
+  scene.environment = studio.texture;
   const camera = new THREE.PerspectiveCamera(ID_CARD_FOV, 1, 1, 10);
 
   // Direct light. In three.js a light of strength π lights a surface facing it to exactly its own
@@ -332,7 +336,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   let viewH = 0;
   // Device pixels per CSS px of the canvas. It follows the sheet's scale, but only once a pinch
   // has stopped (see view.onChange), so a pinch doesn't reallocate the buffer every frame.
-  let ratioCap = matchMedia('(pointer: coarse)').matches ? ID_CARD_MAX_PIXEL_RATIO_TOUCH : ID_CARD_MAX_PIXEL_RATIO;
+  // A slow device lowers the cap (see judge), and it climbs back to this once frames are quick again.
+  const ratioCeiling = matchMedia('(pointer: coarse)').matches ? ID_CARD_MAX_PIXEL_RATIO_TOUCH : ID_CARD_MAX_PIXEL_RATIO;
+  let ratioCap = ratioCeiling;
   const pixelRatio = () => Math.min(devicePixelRatio * (view.state().scale || 1), ratioCap);
   let ratio = pixelRatio();
   // Many phone GPUs can't draw into a buffer wider than this, and silently shrink a bigger one.
@@ -348,19 +354,19 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     return box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight;
   };
 
-  /** What the canvas has to hold right now: [minX, maxX, minY, maxY] in world units. */
+  /** What the canvas has to hold, as drawn: [minX, maxX, minY, maxY] in world units. */
   let cardRoom = 0;
   let strapRoom = 0;
   const content = () => {
-    let x0 = card.x - cardRoom;
-    let x1 = card.x + cardRoom;
-    let y0 = card.y - cardRoom;
-    let y1 = card.y + cardRoom;
+    let x0 = shown.x - cardRoom;
+    let x1 = shown.x + cardRoom;
+    let y0 = shown.y - cardRoom;
+    let y1 = shown.y + cardRoom;
     for (let i = 0; i < n; i++) {
-      x0 = Math.min(x0, px[i] - strapRoom);
-      x1 = Math.max(x1, px[i] + strapRoom);
-      y0 = Math.min(y0, py[i] - strapRoom);
-      y1 = Math.max(y1, py[i] + strapRoom);
+      x0 = Math.min(x0, shownX[i] - strapRoom);
+      x1 = Math.max(x1, shownX[i] + strapRoom);
+      y0 = Math.min(y0, shownY[i] - strapRoom);
+      y1 = Math.max(y1, shownY[i] + strapRoom);
     }
     return [x0, x1, y0, y1];
   };
@@ -484,8 +490,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     color: new THREE.Color(readValue('--id-card-metal')),
     metalness: 1,
     roughness: 0.25,
-    envMap: studioEnvironment(pmrem, true),
   });
+  let metalStudio = studioEnvironment(pmrem, true);
+  metal.envMap = metalStudio.texture;
   pmrem.dispose();
   const ringR = slotW * 0.3;
   const ringTube = Math.max(1.1, cardW * 0.0075);
@@ -588,16 +595,16 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   fitCard(card.x, card.y);
 
   /** A point on the card, from card coordinates to the paper. */
-  const toWorld = (lx: number, ly: number) => {
-    const c = Math.cos(card.angle);
-    const s = Math.sin(card.angle);
-    return { x: card.x + lx * c - ly * s, y: card.y + lx * s + ly * c };
+  const toWorld = (lx: number, ly: number, at: { x: number; y: number; angle: number } = card) => {
+    const c = Math.cos(at.angle);
+    const s = Math.sin(at.angle);
+    return { x: at.x + lx * c - ly * s, y: at.y + lx * s + ly * c };
   };
-  const toCard = (wx: number, wy: number) => {
-    const c = Math.cos(-card.angle);
-    const s = Math.sin(-card.angle);
-    const dx = wx - card.x;
-    const dy = wy - card.y;
+  const toCard = (wx: number, wy: number, at: { x: number; y: number; angle: number } = card) => {
+    const c = Math.cos(-at.angle);
+    const s = Math.sin(-at.angle);
+    const dx = wx - at.x;
+    const dy = wy - at.y;
     return { x: dx * c - dy * s, y: dx * s + dy * c };
   };
 
@@ -677,13 +684,13 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
 
   // The first two points of each strand are fixed to the crimp, so both leave it straight up the
   // card, the way they're sewn in.
+  const pins: [number, number, number][] = [
+    [0, -endOffset, endTop],
+    [1, -endOffset, endTop + segment],
+    [n - 2, endOffset, endTop + segment],
+    [n - 1, endOffset, endTop],
+  ];
   const pinEnds = () => {
-    const pins: [number, number, number][] = [
-      [0, -endOffset, endTop],
-      [1, -endOffset, endTop + segment],
-      [n - 2, endOffset, endTop + segment],
-      [n - 1, endOffset, endTop],
-    ];
     for (const [i, lx, ly] of pins) {
       const w = toWorld(lx, ly);
       px[i] = ox[i] = w.x;
@@ -691,6 +698,51 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     }
   };
   pinEnds();
+
+  // The physics steps 60 times a second, but a 120 Hz screen draws twice as often. What's drawn is
+  // the card and strap part way from where they were before the last step to where they are now,
+  // so they move on every frame instead of in 60 Hz jumps. That trails by up to a step, so a card
+  // in the hand is drawn under the pointer instead, where any lag would show.
+  const before = { x: card.x, y: card.y, angle: card.angle };
+  const beforeX = Float32Array.from(px);
+  const beforeY = Float32Array.from(py);
+  const shown = { ...before };
+  const shownX = Float32Array.from(px);
+  const shownY = Float32Array.from(py);
+  /** Remember the card and strap as they are, before a step moves them. */
+  const remember = () => {
+    before.x = card.x;
+    before.y = card.y;
+    before.angle = card.angle;
+    beforeX.set(px);
+    beforeY.set(py);
+  };
+  /** Work out what to draw, `t` of the way from before the last step to now. */
+  const blend = (t: number) => {
+    shown.x = before.x + (card.x - before.x) * t;
+    shown.y = before.y + (card.y - before.y) * t;
+    shown.angle = before.angle + wrap(card.angle - before.angle) * t;
+    if (grab?.kind === 'card') {
+      // The point it was picked up by goes where the pointer is now, kept on the sheet.
+      const c = Math.cos(shown.angle);
+      const s = Math.sin(shown.angle);
+      const lx = grab.dx * scale.value;
+      const ly = grab.dy * scale.value;
+      const { fx, fy } = halfExtent();
+      shown.x = within(pointer.x - (lx * c - ly * s), fx, sheetW - fx);
+      shown.y = within(pointer.y - (lx * s + ly * c), -sheetH + fy, -fy);
+    }
+    for (let i = 2; i < n - 2; i++) {
+      shownX[i] = beforeX[i] + (px[i] - beforeX[i]) * t;
+      shownY[i] = beforeY[i] + (py[i] - beforeY[i]) * t;
+    }
+    // The sewn ends follow the card as it's drawn, so the strap never comes away from the crimp.
+    for (const [i, lx, ly] of pins) {
+      const w = toWorld(lx, ly, shown);
+      shownX[i] = w.x;
+      shownY[i] = w.y;
+    }
+  };
 
   // The strap's print. Satin tape is smooth and glossy, so the print and the soft boxes it
   // reflects are all it needs.
@@ -795,7 +847,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       // Each point a hair higher than the last, so where the strap crosses itself one strand lies
       // cleanly over the other.
       const z = 0.4 + (i / n) * 1.2 + (endZ - 0.4) * k * k;
-      curvePoints[i].set(px[i], py[i], z);
+      curvePoints[i].set(shownX[i], shownY[i], z);
     }
     let along = 0;
     // How the tape tips onto its edge along its length, from how sharply it curves there.
@@ -887,9 +939,12 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     return { x, y };
   };
 
-  /** The point on the card under (x, y), in the card's own units at its resting size, or null. */
+  /**
+   * The point on the card under (x, y), in the card's own units at its resting size, or null. It's
+   * the card as drawn, which can be a step behind the physics, since that's the card being pressed.
+   */
   const onCard = (x: number, y: number) => {
-    const l = toCard(x, y);
+    const l = toCard(x, y, shown);
     const s = scale.value;
     return Math.abs(l.x) <= (cardW / 2) * s && Math.abs(l.y) <= (cardH / 2) * s ? { x: l.x / s, y: l.y / s } : null;
   };
@@ -912,7 +967,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     const l = onCard(x, y);
     if (l) return { kind: 'card', index: -1, dx: l.x, dy: l.y };
     const i = onRibbon(x, y);
-    return i >= 0 ? { kind: 'ribbon', index: i, dx: px[i] - x, dy: py[i] - y } : null;
+    return i >= 0 ? { kind: 'ribbon', index: i, dx: shownX[i] - x, dy: shownY[i] - y } : null;
   }
 
   // The canvas takes no clicks, so everything under it still works.
@@ -1021,6 +1076,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       const lx = grab.dx * scale.value;
       const ly = grab.dy * scale.value;
       fitCard(pointer.x - (lx * c - ly * s), pointer.y - (lx * s + ly * c));
+      // That's a jump, not a move, so it isn't drawn part way.
+      remember();
       // The card flies on at the speed it was thrown and slides to a stop.
       const v = throwSpeed();
       const speed = Math.hypot(v.x, v.y);
@@ -1063,9 +1120,6 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const spreadMin = ribbonW * LANYARD_SPREAD;
   let releasedAt = 0;
   let stillFor = 0;
-  // Whether a step has moved the card or the strap since the strap mesh was last built. A frame can
-  // take several steps or none, so steps only ever set it and place() clears it.
-  let strapMoved = true;
   // How freely each point of strap moves when it's pulled back into shape, set at the start of each
   // pass by setWeights: the held point and the sewn ends not at all, unless a held strap is dragging
   // the card by its ends, when they give half way.
@@ -1236,7 +1290,6 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     }
     let strap = 0;
     for (let i = 2; i < n - 2; i++) strap = Math.max(strap, Math.abs(px[i] - ox[i]) + Math.abs(py[i] - oy[i]));
-    if (strap > 0 || moved > 0) strapMoved = true;
     return Math.max(moved, strap);
   }
 
@@ -1288,11 +1341,12 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     py[i] = py[j] + (dy / d) * segment;
   };
 
-  /** Stop everything dead: no speed, no spin, the strap where it lies. */
+  /** Stop everything dead: no speed, no spin, the strap where it lies, and drawn where it is. */
   const sleep = () => {
     card.vx = card.vy = card.spin = 0;
     ox.set(px);
     oy.set(py);
+    remember();
   };
 
   function stepSprings(dt: number) {
@@ -1313,7 +1367,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       ty = clamp(vx * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
       tx = clamp(-vy * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
     } else if (hover && !grab) {
-      const l = toCard(pointer.x, pointer.y);
+      const l = toCard(pointer.x, pointer.y, shown);
       tx = -clamp(l.y / (cardH / 2), -1, 1) * ID_CARD_HOVER_TILT;
       ty = clamp(l.x / (cardW / 2), -1, 1) * ID_CARD_HOVER_TILT;
     }
@@ -1332,21 +1386,28 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     return springs.some((s) => !s.settled);
   }
 
-  // The lift the strap mesh was last built at.
+  // The strap and lift the strap mesh was last built at.
+  const builtX = new Float32Array(n).fill(NaN);
+  const builtY = new Float32Array(n);
   let ribbonLift = NaN;
+  const strapChanged = () => {
+    for (let i = 0; i < n; i++) if (shownX[i] !== builtX[i] || shownY[i] !== builtY[i]) return true;
+    return false;
+  };
   function place() {
+    blend(carry / STEP);
     // A card can't lean into the paper, so leaning raises it until its lowest corner clears it.
     const clearance =
       (Math.abs(Math.sin(leanX.value)) * cardH + Math.abs(Math.sin(leanY.value)) * cardW) * 0.5 * scale.value;
-    cardRoot.position.set(card.x, card.y, restZ + lift.value + clearance);
-    cardRoot.rotation.z = card.angle;
+    cardRoot.position.set(shown.x, shown.y, restZ + lift.value + clearance);
+    cardRoot.rotation.z = shown.angle;
     cardLean.rotation.set(leanX.value, leanY.value, 0);
     cardLean.scale.setScalar(scale.value);
     const up = clamp(lift.value / liftHeight, 0, 1);
     for (const s of [contactShadow, liftedShadow]) {
-      s.position.x = card.x;
-      s.position.y = card.y;
-      s.rotation.z = card.angle;
+      s.position.x = shown.x;
+      s.position.y = shown.y;
+      s.rotation.z = shown.angle;
       s.scale.setScalar(scale.value);
     }
     (contactShadow.material as THREE.MeshBasicMaterial).opacity = 1 - up;
@@ -1357,9 +1418,10 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     // The canvas follows the card and strap.
     frameView();
     // The strap only needs rebuilding when it moved, or when the card's lift moved its ends up or down.
-    if (strapMoved || lift.value !== ribbonLift) {
+    if (strapChanged() || lift.value !== ribbonLift) {
       updateRibbonMesh();
-      strapMoved = false;
+      builtX.set(shownX);
+      builtY.set(shownY);
       ribbonLift = lift.value;
     }
   }
@@ -1375,17 +1437,83 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // How long frames have been taking while things move, to spot a device that can't keep up.
   let frameMs = 0;
   let frames = 0;
+  // The quickest the screen has gone, which tells a 30 Hz screen, slow but steady, from a device
+  // that can't keep up with a faster one. It's the middle of the last few gaps, so one frame that
+  // lands early to catch up doesn't count. A screen can switch rate while the tab is away.
+  let quickest = Infinity;
+  const recent: number[] = [];
+  document.addEventListener('visibilitychange', () => {
+    quickest = Infinity;
+    recent.length = 0;
+  });
+  // Frames in a row that kept up. Kept across sleeps, since one throw rarely moves for long enough.
+  let quickFrames = 0;
+  // How many that takes. It doubles each time the device turns out too slow again, so one that's
+  // on the edge settles instead of switching between sharp and soft.
+  let quickNeeded = ID_CARD_QUICK_FRAME_COUNT;
+  // Frames to leave out of the count: the first after a wake, whose gap runs from before it was
+  // asked for, and the first few after a new buffer, which are slow to make.
+  let unjudged = 0;
+
+  /** Remake the buffer at the pixel ratio needed now, and draw into it. */
+  const remakeBuffer = () => {
+    ratio = pixelRatio();
+    unjudged = ID_CARD_RATIO_SETTLE_FRAMES;
+    // A new buffer starts out blank, so it's drawn at once rather than shown empty for a frame.
+    if (frameView(false, true) && !(stale = !onScreen())) draw();
+  };
+
+  /** Change the pixel ratio cap, and remake the buffer if that changes what's drawn. */
+  const setRatioCap = (cap: number) => {
+    ratioCap = cap;
+    frames = quickFrames = 0;
+    if (pixelRatio() === ratio) return;
+    // Mid-pinch the buffer waits until the sheet is still, like any other pinch.
+    if (performance.now() < quietUntil) sharpenSoon();
+    else remakeBuffer();
+  };
+
+  /**
+   * A device that can't keep up gets fewer pixels, a step at a time, so the motion stays smooth,
+   * and gets them back once it has kept up for a while.
+   */
+  function judge(gap: number) {
+    if (unjudged > 0) {
+      unjudged--;
+      return;
+    }
+    // A switched-away tab or a stalled page leaves one huge gap that says nothing about the
+    // device, and two frames can land almost together.
+    if (gap > ID_CARD_FRAME_GAP_MAX || gap < ID_CARD_FRAME_GAP_MIN) return;
+    recent.push(gap);
+    if (recent.length > 5) recent.shift();
+    if (recent.length === 5) quickest = Math.min(quickest, [...recent].sort((a, b) => a - b)[2]);
+    frameMs = frames ? frameMs * 0.9 + gap * 0.1 : gap;
+    frames++;
+    const slow = frameMs > ID_CARD_SLOW_FRAME && frameMs > quickest * ID_CARD_SLOW_FRAME_RATIO;
+    if (slow) {
+      quickFrames = 0;
+      if (frames >= ID_CARD_SLOW_FRAME_COUNT && ratioCap > ID_CARD_PIXEL_RATIO_FLOOR) {
+        if (ratioCap < ratioCeiling) quickNeeded *= 2;
+        setRatioCap(Math.max(ID_CARD_PIXEL_RATIO_FLOOR, Math.min(ratioCap, ratio) - ID_CARD_PIXEL_RATIO_STEP));
+      }
+    } else if (++quickFrames >= quickNeeded && ratioCap < ratioCeiling) {
+      setRatioCap(Math.min(ratioCeiling, ratioCap + ID_CARD_PIXEL_RATIO_STEP));
+    }
+  }
+
   function frame(now: number) {
     raf = 0;
     // A frame's timestamp is when the frame began, which can be before the wake that asked for it,
     // so the gap is kept from going negative and leaving the physics owing time it never steps off.
     const gap = Math.max(0, now - last);
-    const dt = Math.min(gap / 1000, 0.05) || STEP;
+    const dt = Math.min(gap / 1000, 0.05);
     last = now;
     carry += dt;
     let moved = 0;
     // At most a few steps a frame, so a slow frame doesn't snowball into a slower one.
     for (let i = 0; carry >= STEP && i < ID_CARD_MAX_STEPS_PER_FRAME; i++) {
+      remember();
       moved = Math.max(moved, step());
       carry -= STEP;
     }
@@ -1404,20 +1532,14 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     stale = !onScreen();
     if (!stale) draw();
     if (moving || springing) {
-      // A device that can't keep up gets fewer pixels, a step at a time, so the motion stays smooth.
-      frameMs = frames ? frameMs * 0.9 + gap * 0.1 : gap;
-      if (++frames > 30 && frameMs > ID_CARD_SLOW_FRAME && ratioCap > ID_CARD_PIXEL_RATIO_FLOOR) {
-        ratioCap = Math.max(ID_CARD_PIXEL_RATIO_FLOOR, Math.min(ratioCap, ratio) - ID_CARD_PIXEL_RATIO_STEP);
-        ratio = pixelRatio();
-        frameView(false, true);
-        frames = 0;
-      }
+      judge(gap);
       raf = requestAnimationFrame(frame);
     } else frames = 0;
   }
   function wake() {
     if (!raf) {
       last = performance.now();
+      unjudged = Math.max(unjudged, 1);
       raf = requestAnimationFrame(frame);
     }
   }
@@ -1443,13 +1565,12 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       stale = false;
       draw();
     }
-    if (pixelRatio() === ratio) return;
-    clearTimeout(sharpen);
-    sharpen = window.setTimeout(() => {
-      ratio = pixelRatio();
-      if (frameView(false, true)) draw();
-    }, ID_CARD_PAN_QUIET);
+    if (pixelRatio() !== ratio) sharpenSoon();
   });
+  function sharpenSoon() {
+    clearTimeout(sharpen);
+    sharpen = window.setTimeout(remakeBuffer, ID_CARD_PAN_QUIET);
+  }
 
   // A font size change resizes the sheet, which is sized in rem, and can leave the card and strap
   // past its new edges, so they're brought back inside. The strap then settles round the moved card.
@@ -1470,6 +1591,27 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     wake();
   };
   new ResizeObserver(refit).observe(view.sheet);
+
+  // A phone short on memory can take the graphics context away and give it back later. three.js
+  // uploads the textures again by itself, but the two reflection maps were drawn on the GPU and
+  // would come back black, so they're drawn again here. three.js's own handler runs first, since
+  // it was added when the renderer was made.
+  canvas.addEventListener('webglcontextrestored', () => {
+    studio.dispose();
+    metalStudio.dispose();
+    const generator = new THREE.PMREMGenerator(renderer);
+    studio = studioEnvironment(generator);
+    metalStudio = studioEnvironment(generator, true);
+    generator.dispose();
+    scene.environment = studio.texture;
+    metal.envMap = metalStudio.texture;
+    metal.needsUpdate = true;
+    frameView(false, true);
+    stale = !onScreen();
+    if (!stale) draw();
+    // Anything that was still moving when the context went carries on.
+    wake();
+  });
 
   // Let the strap settle on the paper before it's first drawn, so it doesn't move on its own
   // when the page opens.

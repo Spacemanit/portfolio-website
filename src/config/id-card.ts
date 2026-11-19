@@ -55,6 +55,16 @@ export const ID_CARD_PIXEL_RATIO_STEP = 0.5;
 export const ID_CARD_PIXEL_RATIO_FLOOR = 1;
 
 /**
+ * Frame gaps outside these ms say nothing about the device and aren't counted: a longer one is a
+ * switched-away tab or a stalled page, and a shorter one is two frames landing almost together.
+ */
+export const ID_CARD_FRAME_GAP_MIN = 3;
+export const ID_CARD_FRAME_GAP_MAX = 100;
+
+/** Frames left out of the count after the pixel ratio changes, while the new buffer is made. */
+export const ID_CARD_RATIO_SETTLE_FRAMES = 5;
+
+/**
  * Where the sun comes from: up the page, a little to the left, and high overhead, the direction
  * the lifted prints' shadow implies. x right, y up the page, z towards the viewer.
  */
