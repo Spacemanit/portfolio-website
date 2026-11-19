@@ -52,3 +52,16 @@ export const CARD_TILT_MAX = 4;
 
 /** Presses on these keep their own behaviour (a click, a text selection) instead of panning the sheet. */
 export const CANVAS_NO_PAN = 'a, button, input, select, textarea, label, summary, [data-select], [data-no-pan]';
+
+/**
+ * The ink on the name, role and intro is drawn once into a picture (src/scripts/interactive/ink.ts).
+ * It gets at most this many image pixels per CSS px, which is sharp on any phone and keeps the
+ * picture's memory small.
+ */
+export const INK_MAX_PIXEL_RATIO = 3;
+
+/** After a pinch, resize or font size change, the ink is drawn again once things hold still this long, in ms. */
+export const INK_REDRAW_DELAY = 200;
+
+/** Room left round the text in the ink picture, as a share of the largest text's font size, for glyphs that reach past their line. */
+export const INK_BAKE_PAD = 0.5;
