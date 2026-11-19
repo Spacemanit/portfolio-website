@@ -600,11 +600,11 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     const s = Math.sin(at.angle);
     return { x: at.x + lx * c - ly * s, y: at.y + lx * s + ly * c };
   };
-  const toCard = (wx: number, wy: number) => {
-    const c = Math.cos(-card.angle);
-    const s = Math.sin(-card.angle);
-    const dx = wx - card.x;
-    const dy = wy - card.y;
+  const toCard = (wx: number, wy: number, at: { x: number; y: number; angle: number } = card) => {
+    const c = Math.cos(-at.angle);
+    const s = Math.sin(-at.angle);
+    const dx = wx - at.x;
+    const dy = wy - at.y;
     return { x: dx * c - dy * s, y: dx * s + dy * c };
   };
 
@@ -939,9 +939,12 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     return { x, y };
   };
 
-  /** The point on the card under (x, y), in the card's own units at its resting size, or null. */
+  /**
+   * The point on the card under (x, y), in the card's own units at its resting size, or null. It's
+   * the card as drawn, which can be a step behind the physics, since that's the card being pressed.
+   */
   const onCard = (x: number, y: number) => {
-    const l = toCard(x, y);
+    const l = toCard(x, y, shown);
     const s = scale.value;
     return Math.abs(l.x) <= (cardW / 2) * s && Math.abs(l.y) <= (cardH / 2) * s ? { x: l.x / s, y: l.y / s } : null;
   };
@@ -964,7 +967,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     const l = onCard(x, y);
     if (l) return { kind: 'card', index: -1, dx: l.x, dy: l.y };
     const i = onRibbon(x, y);
-    return i >= 0 ? { kind: 'ribbon', index: i, dx: px[i] - x, dy: py[i] - y } : null;
+    return i >= 0 ? { kind: 'ribbon', index: i, dx: shownX[i] - x, dy: shownY[i] - y } : null;
   }
 
   // The canvas takes no clicks, so everything under it still works.
@@ -1364,7 +1367,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       ty = clamp(vx * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
       tx = clamp(-vy * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
     } else if (hover && !grab) {
-      const l = toCard(pointer.x, pointer.y);
+      const l = toCard(pointer.x, pointer.y, shown);
       tx = -clamp(l.y / (cardH / 2), -1, 1) * ID_CARD_HOVER_TILT;
       ty = clamp(l.x / (cardW / 2), -1, 1) * ID_CARD_HOVER_TILT;
     }
@@ -1434,24 +1437,40 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // How long frames have been taking while things move, to spot a device that can't keep up.
   let frameMs = 0;
   let frames = 0;
-  // The quickest frame seen, which tells a 30 Hz screen, slow but steady, from a device that can't
-  // keep up with a faster one.
+  // The quickest the screen has gone, which tells a 30 Hz screen, slow but steady, from a device
+  // that can't keep up with a faster one. It's the middle of the last few gaps, so one frame that
+  // lands early to catch up doesn't count. A screen can switch rate while the tab is away.
   let quickest = Infinity;
+  const recent: number[] = [];
+  document.addEventListener('visibilitychange', () => {
+    quickest = Infinity;
+    recent.length = 0;
+  });
   // Frames in a row that kept up. Kept across sleeps, since one throw rarely moves for long enough.
   let quickFrames = 0;
+  // How many that takes. It doubles each time the device turns out too slow again, so one that's
+  // on the edge settles instead of switching between sharp and soft.
+  let quickNeeded = ID_CARD_QUICK_FRAME_COUNT;
   // Frames to leave out of the count: the first after a wake, whose gap runs from before it was
   // asked for, and the first few after a new buffer, which are slow to make.
   let unjudged = 0;
+
+  /** Remake the buffer at the pixel ratio needed now, and draw into it. */
+  const remakeBuffer = () => {
+    ratio = pixelRatio();
+    unjudged = ID_CARD_RATIO_SETTLE_FRAMES;
+    // A new buffer starts out blank, so it's drawn at once rather than shown empty for a frame.
+    if (frameView(false, true) && !(stale = !onScreen())) draw();
+  };
 
   /** Change the pixel ratio cap, and remake the buffer if that changes what's drawn. */
   const setRatioCap = (cap: number) => {
     ratioCap = cap;
     frames = quickFrames = 0;
-    const r = pixelRatio();
-    if (r === ratio) return;
-    ratio = r;
-    frameView(false, true);
-    unjudged = ID_CARD_RATIO_SETTLE_FRAMES;
+    if (pixelRatio() === ratio) return;
+    // Mid-pinch the buffer waits until the sheet is still, like any other pinch.
+    if (performance.now() < quietUntil) sharpenSoon();
+    else remakeBuffer();
   };
 
   /**
@@ -1466,15 +1485,19 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     // A switched-away tab or a stalled page leaves one huge gap that says nothing about the
     // device, and two frames can land almost together.
     if (gap > ID_CARD_FRAME_GAP_MAX || gap < ID_CARD_FRAME_GAP_MIN) return;
-    quickest = Math.min(quickest, gap);
+    recent.push(gap);
+    if (recent.length > 5) recent.shift();
+    if (recent.length === 5) quickest = Math.min(quickest, [...recent].sort((a, b) => a - b)[2]);
     frameMs = frames ? frameMs * 0.9 + gap * 0.1 : gap;
     frames++;
     const slow = frameMs > ID_CARD_SLOW_FRAME && frameMs > quickest * ID_CARD_SLOW_FRAME_RATIO;
     if (slow) {
       quickFrames = 0;
-      if (frames >= ID_CARD_SLOW_FRAME_COUNT && ratioCap > ID_CARD_PIXEL_RATIO_FLOOR)
+      if (frames >= ID_CARD_SLOW_FRAME_COUNT && ratioCap > ID_CARD_PIXEL_RATIO_FLOOR) {
+        if (ratioCap < ratioCeiling) quickNeeded *= 2;
         setRatioCap(Math.max(ID_CARD_PIXEL_RATIO_FLOOR, Math.min(ratioCap, ratio) - ID_CARD_PIXEL_RATIO_STEP));
-    } else if (++quickFrames >= ID_CARD_QUICK_FRAME_COUNT && ratioCap < ratioCeiling) {
+      }
+    } else if (++quickFrames >= quickNeeded && ratioCap < ratioCeiling) {
       setRatioCap(Math.min(ratioCeiling, ratioCap + ID_CARD_PIXEL_RATIO_STEP));
     }
   }
@@ -1484,7 +1507,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     // A frame's timestamp is when the frame began, which can be before the wake that asked for it,
     // so the gap is kept from going negative and leaving the physics owing time it never steps off.
     const gap = Math.max(0, now - last);
-    const dt = Math.min(gap / 1000, 0.05) || STEP;
+    const dt = Math.min(gap / 1000, 0.05);
     last = now;
     carry += dt;
     let moved = 0;
@@ -1542,14 +1565,12 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       stale = false;
       draw();
     }
-    if (pixelRatio() === ratio) return;
-    clearTimeout(sharpen);
-    sharpen = window.setTimeout(() => {
-      ratio = pixelRatio();
-      unjudged = ID_CARD_RATIO_SETTLE_FRAMES;
-      if (frameView(false, true)) draw();
-    }, ID_CARD_PAN_QUIET);
+    if (pixelRatio() !== ratio) sharpenSoon();
   });
+  function sharpenSoon() {
+    clearTimeout(sharpen);
+    sharpen = window.setTimeout(remakeBuffer, ID_CARD_PAN_QUIET);
+  }
 
   // A font size change resizes the sheet, which is sized in rem, and can leave the card and strap
   // past its new edges, so they're brought back inside. The strap then settles round the moved card.
@@ -1586,7 +1607,10 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     metal.envMap = metalStudio.texture;
     metal.needsUpdate = true;
     frameView(false, true);
-    draw();
+    stale = !onScreen();
+    if (!stale) draw();
+    // Anything that was still moving when the context went carries on.
+    wake();
   });
 
   // Let the strap settle on the paper before it's first drawn, so it doesn't move on its own
