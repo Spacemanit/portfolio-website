@@ -40,6 +40,13 @@ const SECTION_TOP = CANVAS_START.y - (ROW_PITCH + PRINT_HEIGHT) / 2 - HEADING_TO
  */
 export const ID_CARD_PLACE = { x: CANVAS_START.x + 8, y: 98 };
 
+/**
+ * Where the music player's middle lies: right of the ID card, below the intro, with its discs fanned
+ * out towards the Branding prints and one dropped by the card. It stays put. The discs can be
+ * thrown anywhere on the sheet.
+ */
+export const MUSIC_PLAYER_PLACE = { x: CANVAS_START.x + 26, y: 88 };
+
 /** The shape stand-ins take while a work has no image yet. */
 export const STAND_IN_RATIO = 4 / 3;
 

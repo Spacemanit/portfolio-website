@@ -25,3 +25,7 @@ npm-debug.log*
 # Secrets
 .env
 .env.*
+
+# Deep-research output, local only
+research_notes/
+reports/
