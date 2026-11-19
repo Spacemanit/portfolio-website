@@ -1,0 +1,79 @@
+---
+// Test page for the music player and its discs, on a patch of the canvas paper. It stays on its
+// own until the player moves onto the canvas, so it can be tuned without the rest of the sheet.
+import Base from '../../layouts/Base.astro';
+---
+
+<Base title="Music player test" noindex>
+  <main id="main" class="paper">
+    <canvas class="scene" data-music-player aria-hidden="true"></canvas>
+    <div class="controls" data-player-controls></div>
+    <p class="visually-hidden" data-player-status aria-live="polite"></p>
+  </main>
+</Base>
+
+<script>
+  import { TRACKS } from '../../data/music';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-music-player]')!;
+  const paper = document.querySelector<HTMLElement>('.paper')!;
+  const controls = document.querySelector<HTMLElement>('[data-player-controls]')!;
+  const status = document.querySelector<HTMLElement>('[data-player-status]')!;
+  // The page itself is the sheet here: it doesn't pan.
+  const view = { viewport: paper, sheet: paper, state: () => ({ x: 0, y: 0, scale: 1 }), onChange: () => {} };
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const place = { x: paper.clientWidth / 2 / rem - 4, y: paper.clientHeight / 2 / rem };
+  // three.js is large, so it loads on its own after the page has painted.
+  import('../../scripts/interactive/music-player')
+    .then(({ mountMusicPlayer }) => mountMusicPlayer(canvas, { view, place, tracks: TRACKS, controls, status }))
+    .catch(() => (canvas.hidden = true));
+</script>
+
+<style>
+  @layer components {
+    .paper {
+      position: relative;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+      background:
+        linear-gradient(var(--paper-wash), var(--paper-wash)),
+        var(--paper-tile) var(--color-page);
+      background-blend-mode: normal, multiply;
+    }
+
+    /* The script sizes and places this round the player and discs. Presses are caught on the page. */
+    .scene {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Buttons for the keyboard and screen readers, laid over each object. They're invisible until
+       focused, and take no pointer presses, which the 3D objects handle. */
+    .controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .controls :global([data-player-control]) {
+      position: absolute;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: transparent;
+      font-size: 0;
+      opacity: 0;
+    }
+
+    .controls :global([data-player-control]:focus-visible) {
+      opacity: 1;
+      outline: 0.1875rem solid var(--color-text);
+      outline-offset: 0.25rem;
+    }
+  }
+</style>
