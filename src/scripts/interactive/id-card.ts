@@ -701,7 +701,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
 
   // The physics steps 60 times a second, but a 120 Hz screen draws twice as often. What's drawn is
   // the card and strap part way from where they were before the last step to where they are now,
-  // so they move on every frame instead of in 60 Hz jumps. The cost is up to one step of lag.
+  // so they move on every frame instead of in 60 Hz jumps. That trails by up to a step, so a card
+  // in the hand is drawn under the pointer instead, where any lag would show.
   const before = { x: card.x, y: card.y, angle: card.angle };
   const beforeX = Float32Array.from(px);
   const beforeY = Float32Array.from(py);
@@ -721,6 +722,16 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     shown.x = before.x + (card.x - before.x) * t;
     shown.y = before.y + (card.y - before.y) * t;
     shown.angle = before.angle + wrap(card.angle - before.angle) * t;
+    if (grab?.kind === 'card') {
+      // The point it was picked up by goes where the pointer is now, kept on the sheet.
+      const c = Math.cos(shown.angle);
+      const s = Math.sin(shown.angle);
+      const lx = grab.dx * scale.value;
+      const ly = grab.dy * scale.value;
+      const { fx, fy } = halfExtent();
+      shown.x = within(pointer.x - (lx * c - ly * s), fx, sheetW - fx);
+      shown.y = within(pointer.y - (lx * s + ly * c), -sheetH + fy, -fy);
+    }
     for (let i = 2; i < n - 2; i++) {
       shownX[i] = beforeX[i] + (px[i] - beforeX[i]) * t;
       shownY[i] = beforeY[i] + (py[i] - beforeY[i]) * t;
