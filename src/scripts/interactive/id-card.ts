@@ -173,7 +173,7 @@ function shadowTexture(w: number, h: number, r: number, layers: Shadow[], pad: n
  * everywhere else. A flat card looking straight up sees the dark ceiling, so its print reads
  * clean. Lean it and a window slides across. Built in code, so there's no image to download.
  */
-function studioEnvironment(renderer: THREE.WebGLRenderer, forMetal = false) {
+function studioEnvironment(pmrem: THREE.PMREMGenerator, forMetal = false) {
   const room = new THREE.Scene();
   room.background = new THREE.Color(readValue('--id-card-studio'));
   const plane = new THREE.PlaneGeometry(1, 1);
@@ -220,9 +220,7 @@ function studioEnvironment(renderer: THREE.WebGLRenderer, forMetal = false) {
   panel(24, 120, 9, 44, 1, -30);
   // A dim floor bounce, for the edges and the metal.
   panel(80, 180, 120, 50, 0.15);
-  const pmrem = new THREE.PMREMGenerator(renderer);
   const target = pmrem.fromScene(room, 0.02);
-  pmrem.dispose();
   plane.dispose();
   glowMap.dispose();
   materials.forEach((m) => m.dispose());
@@ -233,7 +231,14 @@ function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => resolve(img);
+    // Loaded isn't decoded: without this the card front can decode on the main thread the first
+    // time it's uploaded. Safari sometimes rejects decode() on a good image, so a failure still
+    // resolves rather than leaving the card blank.
+    img.onload = () =>
+      img
+        .decode()
+        .catch(() => {})
+        .then(() => resolve(img));
     img.onerror = reject;
     img.src = src;
   });
@@ -275,7 +280,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const liftScale = readNumber('--card-lift-scale') || 1;
 
   // Renderer and camera
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  // Multisampling costs four times the buffer memory, and dense screens don't need it.
+  const antialias = devicePixelRatio < ID_CARD_ANTIALIAS_BELOW;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias, alpha: true });
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // No tone mapping: the print must come out in the exact colours it was designed in, and every
@@ -285,7 +292,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
 
   const scene = new THREE.Scene();
-  scene.environment = studioEnvironment(renderer);
+  // One generator for both reflection maps, released once the second is made.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = studioEnvironment(pmrem);
   const camera = new THREE.PerspectiveCamera(ID_CARD_FOV, 1, 1, 10);
 
   // Direct light. In three.js a light of strength π lights a surface facing it to exactly its own
@@ -392,9 +401,14 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     if (!sized) {
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
-      // Never past what the GPU can hold. A bigger box draws a little softer instead.
-      renderer.setPixelRatio(Math.min(ratio, maxBuffer / Math.max(w, h)));
-      renderer.setSize(w, h, false);
+      // Never past what the GPU can hold, in width or in total memory. A bigger box draws a little
+      // softer instead.
+      const r = Math.min(ratio, maxBuffer / Math.max(w, h), Math.sqrt(ID_CARD_MAX_BUFFER_PIXELS / (w * h)));
+      // The buffer is sized in device pixels here, rounded to the nearest, because three.js would
+      // round down and leave it a fraction smaller than the canvas, which the browser then resamples.
+      // The canvas's CSS size is set just above.
+      renderer.setPixelRatio(1);
+      renderer.setSize(Math.round(w * r), Math.round(h * r), false);
     }
     canvas.style.transform = `translate(${left}px, ${top}px)`;
     drawn = { left, top, w, h, ratio };
@@ -470,8 +484,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     color: new THREE.Color(readValue('--id-card-metal')),
     metalness: 1,
     roughness: 0.25,
-    envMap: studioEnvironment(renderer, true),
+    envMap: studioEnvironment(pmrem, true),
   });
+  pmrem.dispose();
   const ringR = slotW * 0.3;
   const ringTube = Math.max(1.1, cardW * 0.0075);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, ringTube, 12, 48), metal);
@@ -1048,7 +1063,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const spreadMin = ribbonW * LANYARD_SPREAD;
   let releasedAt = 0;
   let stillFor = 0;
-  // Whether the last step moved the card or the strap, so a frame knows if the strap mesh needs rebuilding.
+  // Whether a step has moved the card or the strap since the strap mesh was last built. A frame can
+  // take several steps or none, so steps only ever set it and place() clears it.
   let strapMoved = true;
   // How freely each point of strap moves when it's pulled back into shape, set at the start of each
   // pass by setWeights: the held point and the sewn ends not at all, unless a held strap is dragging
@@ -1220,7 +1236,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     }
     let strap = 0;
     for (let i = 2; i < n - 2; i++) strap = Math.max(strap, Math.abs(px[i] - ox[i]) + Math.abs(py[i] - oy[i]));
-    strapMoved = strap > 0 || moved > 0;
+    if (strap > 0 || moved > 0) strapMoved = true;
     return Math.max(moved, strap);
   }
 
@@ -1316,6 +1332,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     return springs.some((s) => !s.settled);
   }
 
+  // The lift the strap mesh was last built at.
+  let ribbonLift = NaN;
   function place() {
     // A card can't lean into the paper, so leaning raises it until its lowest corner clears it.
     const clearance =
@@ -1333,9 +1351,17 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     }
     (contactShadow.material as THREE.MeshBasicMaterial).opacity = 1 - up;
     (liftedShadow.material as THREE.MeshBasicMaterial).opacity = up;
+    // A shadow faded out is still a full quad to draw, so it's hidden instead.
+    contactShadow.visible = up < 0.999;
+    liftedShadow.visible = up > 0.001;
     // The canvas follows the card and strap.
     frameView();
-    updateRibbonMesh();
+    // The strap only needs rebuilding when it moved, or when the card's lift moved its ends up or down.
+    if (strapMoved || lift.value !== ribbonLift) {
+      updateRibbonMesh();
+      strapMoved = false;
+      ribbonLift = lift.value;
+    }
   }
 
   function draw() {
@@ -1450,5 +1476,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   for (let i = 0; i < LANYARD_SETTLE_STEPS; i++) step(true);
   sleep();
 
+  // Compile every shader before the first draw, so it doesn't stall the page doing it there. Both
+  // shadows are shown for it, since three.js skips anything hidden.
+  contactShadow.visible = liftedShadow.visible = true;
+  await renderer.compileAsync(scene, camera);
   wake();
 }
