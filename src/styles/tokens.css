@@ -53,6 +53,31 @@
   inherits: true;
   initial-value: 0px;
 }
+@property --player-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --player-length {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --player-thickness {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --disc-size {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --disc-thickness {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 @property --duration-quick {
   syntax: '<time>';
   inherits: true;
@@ -94,6 +119,21 @@
     --nickel: #c8c8c4;
     --codechef-orange: #ee5a24;
     --codechef-print: #000000;
+
+    /* The music player and its discs. Anodised aluminium in the bright cyan blue of the reference shuffle, white ABS for the
+       ring, black glass over the screen, and black vinyl. The disc centres are
+       soft, cool pastels so they read apart on black without bringing in a warm accent. */
+    --anodised-blue: #00a2db;
+    --abs-white: #ecebe7;
+    --glass-black: #050506;
+    --vinyl-black: #101011;
+    --screen-text: #e9eef2;
+    --screen-text-dim: #8f9ba6;
+    --screen-backlight: #141c22;
+    --centre-sage: #b7c4ad;
+    --centre-lilac: #bcb4d0;
+    --centre-butter: #e6dca8;
+    --centre-mist: #b4ccd6;
 
     /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
     --step-name: clamp(4.75rem, 2.7rem + 6.75vw, 9.5rem);
@@ -258,6 +298,27 @@
     --id-card-studio: #1d1d1d;
     --id-card-studio-metal: #767676;
 
+
+    /* The music player, a live 3D object fixed on the sheet, and the small records that go in it.
+       A disc is a little narrower than the player, so it fits the slot in the top end. The player
+       reflects its own studio, a deep blue room, because metal shows only what it reflects: anodised
+       aluminium keeps its colour where the sides turn away, and a grey room went black there. */
+    --player-width: 6rem;
+    --player-length: 12rem;
+    --player-thickness: 1.1rem;
+    --player-metal: var(--anodised-blue);
+    --player-plastic: var(--abs-white);
+    --player-glass: var(--glass-black);
+    --player-screen-text: var(--screen-text);
+    --player-screen-artist: var(--screen-text-dim);
+    --player-screen-backlight: var(--screen-backlight);
+    --player-studio: #1663a0;
+    --player-contact-shadow: 0 0.125rem 0.5rem 0 rgb(43 42 38 / 0.45), 0 0.5rem 1.5rem -0.25rem rgb(43 42 38 / 0.25);
+    --disc-size: 5.3rem;
+    --disc-thickness: 0.11rem;
+    --disc-vinyl: var(--vinyl-black);
+    --disc-centres: var(--centre-sage), var(--centre-lilac), var(--centre-butter), var(--centre-mist);
+    --disc-contact-shadow: 0 0.0625rem 0.25rem 0 rgb(43 42 38 / 0.45);
 
     /* An opened work: the full-screen view on the canvas and the case study pages share these,
        so they read as the same kind of page. */

@@ -61,6 +61,12 @@ export const PRESENT_TILT = 1.5;
 export const CARD_TILT_PER_SPEED = 2;
 export const CARD_TILT_MAX = 4;
 
+/**
+ * Which 3D object on the sheet gets a press where they overlap, highest first. It follows the
+ * drawing order in index.astro: the ID card's canvas comes after the music player's, so it lies on top.
+ */
+export const SHEET_PRESS_ORDER = { idCard: 2, musicPlayer: 1 };
+
 /** Presses on these keep their own behaviour (a click, a text selection) instead of panning the sheet. */
 export const CANVAS_NO_PAN = 'a, button, input, select, textarea, label, summary, [data-select], [data-no-pan]';
 

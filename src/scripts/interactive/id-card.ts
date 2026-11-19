@@ -16,8 +16,9 @@
 
 import * as THREE from 'three';
 import { Spring } from './spring';
+import { loadImage, onSheetPress, roundedRect, sheetCursor, shadowTexture, sheetReady, studioEnvironment, type Panel, type SheetView } from './desk';
 import { readLength, readNumber, readShadow, readValue, type Shadow } from '../shared/tokens';
-import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING } from '../../config/canvas';
+import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
 import {
   ID_CARD_ANTIALIAS_BELOW,
   ID_CARD_ASPECT,
@@ -59,6 +60,7 @@ import {
   ID_CARD_SLOW_FRAME_RATIO,
   ID_CARD_SPIN_FRICTION,
   ID_CARD_STEPS_PER_SECOND,
+  ID_CARD_LIGHT,
   ID_CARD_SUN,
   ID_CARD_THROW_SPIN,
   ID_CARD_THROW_WINDOW,
@@ -93,16 +95,6 @@ interface Options {
   place: { x: number; y: number };
 }
 
-export interface SheetView {
-  /** The fixed box the sheet is panned inside. Presses on the card are caught here. */
-  viewport: HTMLElement;
-  /** The sheet itself, which the canvas sits in. The card stays inside it. */
-  sheet: HTMLElement;
-  /** The sheet's pan in viewport px and its scale. */
-  state: () => { x: number; y: number; scale: number };
-  /** Calls back on every pan, pinch and resize, in the frame the sheet moves. */
-  onChange: (callback: () => void) => void;
-}
 
 /** Presses on these belong to them, even where the card or strap lies underneath. */
 const NOT_THE_CARD = `${CANVAS_NO_PAN}, [data-card], dialog`;
@@ -111,157 +103,33 @@ const rad = THREE.MathUtils.degToRad;
 const clamp = THREE.MathUtils.clamp;
 
 /**
- * Fill a shape blurred by `deviation` px. Safari ignores the canvas `filter`, so the blur comes
- * from the canvas shadow instead: the shape is drawn far off to the side and only its shadow is
- * cast back into place. Shadows ignore the canvas transform, so `scale` sizes them by hand.
+ * What the card and the clip reflect. A flat card looking straight up sees the dark ceiling, so its
+ * print reads clean. Lean it and a window slides across. Metal shows only what it reflects, and a
+ * small clip lying flat looks straight up, so the metal's room has a bright ceiling light right
+ * above and a lighter grey room round it, which is how nickel reads in a photo of a desk: bright,
+ * with dark edges where it turns away.
  */
-function blurredFill(ctx: CanvasRenderingContext2D, color: string, deviation: number, scale: number, shape: () => void) {
-  const away = 10000;
-  ctx.save();
-  ctx.translate(-away, 0);
-  ctx.shadowColor = color;
-  ctx.shadowBlur = deviation * 2 * scale;
-  ctx.shadowOffsetX = away * scale;
-  ctx.fillStyle = 'black';
-  ctx.beginPath();
-  shape();
-  ctx.fill();
-  ctx.restore();
-}
-
-/** A rounded rectangle path centred on (cx, cy). */
-function roundedRect(path: THREE.Path, w: number, h: number, r: number, cx = 0, cy = 0) {
-  const x = cx - w / 2;
-  const y = cy - h / 2;
-  // Circular corners drawn with cubic curves, so they're round rather than the slightly pinched
-  // shape a quadratic curve gives.
-  const k = r * 0.4477;
-  path.moveTo(x + r, y);
-  path.lineTo(x + w - r, y);
-  path.bezierCurveTo(x + w - k, y, x + w, y + k, x + w, y + r);
-  path.lineTo(x + w, y + h - r);
-  path.bezierCurveTo(x + w, y + h - k, x + w - k, y + h, x + w - r, y + h);
-  path.lineTo(x + r, y + h);
-  path.bezierCurveTo(x + k, y + h, x, y + h - k, x, y + h - r);
-  path.lineTo(x, y + r);
-  path.bezierCurveTo(x, y + k, x + k, y, x + r, y);
-  return path;
-}
-
-/**
- * A shadow drawn once into a texture, the same way the lifted prints' CSS shadow is drawn once.
- * Only its opacity changes as the card lifts.
- */
-function shadowTexture(w: number, h: number, r: number, layers: Shadow[], pad: number) {
-  const scale = 2;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil((w + pad * 2) * scale);
-  canvas.height = Math.ceil((h + pad * 2) * scale);
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(scale, scale);
-  for (const s of layers) {
-    // A CSS blur radius is twice the Gaussian's standard deviation.
-    blurredFill(ctx, s.color, s.blur / 2, scale, () =>
-      ctx.roundRect(pad + s.x - s.spread, pad + s.y - s.spread, w + s.spread * 2, h + s.spread * 2, Math.max(0, r + s.spread)),
-    );
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-/**
- * What the plastic and the metal reflect. Real product shots are lit with a few soft boxes in a
- * dark room, so a glossy surface only shines where a box is reflected and keeps its true colour
- * everywhere else. A flat card looking straight up sees the dark ceiling, so its print reads
- * clean. Lean it and a window slides across. Built in code, so there's no image to download.
- */
-function studioEnvironment(pmrem: THREE.PMREMGenerator, forMetal = false) {
-  const room = new THREE.Scene();
-  room.background = new THREE.Color(readValue('--id-card-studio'));
-  const plane = new THREE.PlaneGeometry(1, 1);
-  const materials: THREE.Material[] = [];
-  // Soft boxes, not hard-edged sheets: bright in the middle and feathered out to the dark room,
-  // so a reflection crossing the card fades in and out instead of cutting across it.
-  const glow = document.createElement('canvas');
-  glow.width = glow.height = 128;
-  {
-    const ctx = glow.getContext('2d')!;
-    ctx.fillStyle = 'black';
-    ctx.fillRect(0, 0, 128, 128);
-    blurredFill(ctx, 'white', 22, 1, () => ctx.roundRect(40, 40, 48, 48, 18));
-  }
-  const glowMap = new THREE.CanvasTexture(glow);
-  // A panel `angle` degrees off straight up, towards `bearing` degrees (0 is up the page,
-  // 90 is to the right), `w` by `h` degrees in size, at `power` times white at its brightest.
-  const panel = (angle: number, bearing: number, w: number, h: number, power: number, spin = 0) => {
-    const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power, power), map: glowMap, side: THREE.DoubleSide });
-    materials.push(material);
-    const mesh = new THREE.Mesh(plane, material);
-    const a = rad(angle);
-    const b = rad(bearing);
-    const d = 20;
-    mesh.position.set(Math.sin(a) * Math.sin(b) * d, Math.sin(a) * Math.cos(b) * d, Math.cos(a) * d);
-    mesh.scale.set(d * rad(w), d * rad(h), 1);
-    mesh.lookAt(0, 0, 0);
-    mesh.rotateZ(rad(spin));
-    room.add(mesh);
-  };
-  if (forMetal) {
-    // Metal shows only what it reflects, and a small clip lying flat looks straight up. So the
-    // metal's room has a bright ceiling light right above, and a lighter grey room round it, which
-    // is how nickel reads in a photo of a desk: bright, with dark edges where it turns away.
-    room.background = new THREE.Color(readValue('--id-card-studio-metal'));
-    panel(4, -40, 40, 40, 2.6);
-  }
-  // A tall window up and to the left, where the paper's light comes from. It sits just past what
-  // a flat card reflects, so a lean slides its soft edge onto the card.
-  panel(22, -40, 30, 70, 2.4, 40);
-  // A broad, faint glow nearer overhead: the soft sheen a laminated card shows on a desk.
-  panel(8, -35, 18, 24, 0.1, 40);
-  // A narrow strip on the right, so leaning the other way also catches something.
-  panel(24, 120, 9, 44, 1, -30);
-  // A dim floor bounce, for the edges and the metal.
-  panel(80, 180, 120, 50, 0.15);
-  const target = pmrem.fromScene(room, 0.02);
-  plane.dispose();
-  glowMap.dispose();
-  materials.forEach((m) => m.dispose());
-  return target;
-}
-
-function loadImage(src: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new Image();
-    img.decoding = 'async';
-    // Loaded isn't decoded: without this the card front can decode on the main thread the first
-    // time it's uploaded. Safari sometimes rejects decode() on a good image, so a failure still
-    // resolves rather than leaving the card blank.
-    img.onload = () =>
-      img
-        .decode()
-        .catch(() => {})
-        .then(() => resolve(img));
-    img.onerror = reject;
-    img.src = src;
-  });
+function cardStudio(pmrem: THREE.PMREMGenerator, forMetal = false) {
+  const panels: Panel[] = [
+    // A tall window up and to the left, where the paper's light comes from. It sits just past what
+    // a flat card reflects, so a lean slides its soft edge onto the card.
+    { angle: 22, bearing: -40, w: 30, h: 70, power: 2.4, spin: 40 },
+    // A broad, faint glow nearer overhead: the soft sheen a laminated card shows on a desk.
+    { angle: 8, bearing: -35, w: 18, h: 24, power: 0.1, spin: 40 },
+    // A narrow strip on the right, so leaning the other way also catches something.
+    { angle: 24, bearing: 120, w: 9, h: 44, power: 1, spin: -30 },
+    // A dim floor bounce, for the edges and the metal.
+    { angle: 80, bearing: 180, w: 120, h: 50, power: 0.15 },
+  ];
+  if (forMetal) panels.unshift({ angle: 4, bearing: -40, w: 40, h: 40, power: 2.6 });
+  return studioEnvironment(pmrem, readValue(forMetal ? '--id-card-studio-metal' : '--id-card-studio'), panels);
 }
 
 export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const { view } = options;
   // A sheet with no size yet, hidden or not laid out, would squeeze the whole strap into one
   // corner, so the build waits until it has one.
-  if (!view.sheet.offsetWidth || !view.viewport.clientWidth) {
-    await new Promise<void>((resolve) => {
-      const wait = new ResizeObserver(() => {
-        if (!view.sheet.offsetWidth || !view.viewport.clientWidth) return;
-        wait.disconnect();
-        resolve();
-      });
-      wait.observe(view.sheet);
-      wait.observe(view.viewport);
-    });
-  }
+  await sheetReady(view);
   // Read live, like the rest of the site, so turning reduced motion on takes effect straight away.
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = reduceMotion.matches;
@@ -297,7 +165,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const scene = new THREE.Scene();
   // One generator for both reflection maps, released once the second is made.
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let studio = studioEnvironment(pmrem);
+  let studio = cardStudio(pmrem);
   scene.environment = studio.texture;
   const camera = new THREE.PerspectiveCamera(ID_CARD_FOV, 1, 1, 10);
 
@@ -306,8 +174,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // designed in. The sun comes from above and a little left, the direction the lifted prints'
   // shadow implies. It's a direction, so it never needs to follow the card. Nothing casts a live
   // shadow: every shadow here is drawn once into a texture, which costs no extra pass per frame.
-  scene.add(new THREE.AmbientLight(0xffffff, Math.PI * 0.6));
-  const sun = new THREE.DirectionalLight(0xffffff, Math.PI * 0.46);
+  scene.add(new THREE.AmbientLight(0xffffff, Math.PI * ID_CARD_LIGHT.ambient));
+  const sun = new THREE.DirectionalLight(0xffffff, Math.PI * ID_CARD_LIGHT.sun);
   sun.position.set(ID_CARD_SUN.x, ID_CARD_SUN.y, ID_CARD_SUN.z);
   scene.add(sun);
 
@@ -491,7 +359,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     metalness: 1,
     roughness: 0.25,
   });
-  let metalStudio = studioEnvironment(pmrem, true);
+  let metalStudio = cardStudio(pmrem, true);
   metal.envMap = metalStudio.texture;
   pmrem.dispose();
   const ringR = slotW * 0.3;
@@ -979,14 +847,16 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // under it shouldn't lean and draw every frame of the pan, so hover ignores moves until the pan
   // has been still a moment.
   let quietUntil = 0;
-  const viewCursor = view.viewport.style.cursor;
+  const setCursor = sheetCursor(view.viewport);
   // Pointers already down on the sheet and not holding the card. A second finger joining a pan is
   // the start of a pinch, so the card leaves it to the sheet even when it lands on the card.
   const others = new Set<number>();
-  view.viewport.addEventListener(
-    'pointerdown',
+  onSheetPress(
+    view.viewport,
+    SHEET_PRESS_ORDER.idCard,
     (e) => {
-      const free = e.button === 0 && pressed < 0 && others.size === 0;
+      // A press the other object on the sheet has already taken is left to it.
+      const free = e.button === 0 && !e.defaultPrevented && pressed < 0 && others.size === 0;
       const pt = toPaper(e);
       const target = free && !(e.target as Element).closest(NOT_THE_CARD) ? hitTest(pt.x, pt.y) : null;
       if (!target) {
@@ -1011,7 +881,6 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       trail.length = 0;
       wake();
     },
-    { capture: true },
   );
 
   window.addEventListener('pointermove', (e) => {
@@ -1028,7 +897,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
         lift.target = liftHeight;
         scale.target = liftScale;
       }
-      view.viewport.style.cursor = 'grabbing';
+      setCursor('grabbing');
     }
     if (grab) {
       const now = performance.now();
@@ -1040,12 +909,12 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       trail.push(lastMove);
       while (trail.length > 2 && now - trail[0].t > ID_CARD_THROW_WINDOW) trail.shift();
     } else if (!pending) {
-      if (performance.now() < quietUntil) return;
+      // Another object, or the sheet, has a button held down: leave it alone.
+      if (performance.now() < quietUntil || e.buttons) return;
       const was = hover;
       const free = !(e.target as Element).closest(NOT_THE_CARD);
       hover = free ? onCard(pt.x, pt.y) : null;
-      const cursor = hover || (free && onRibbon(pt.x, pt.y) >= 0) ? 'grab' : viewCursor;
-      if (view.viewport.style.cursor !== cursor) view.viewport.style.cursor = cursor;
+      setCursor(hover || (free && onRibbon(pt.x, pt.y) >= 0) ? 'grab' : null);
       // Moving about the rest of the sheet draws nothing.
       if (!was && !hover) return;
     }
@@ -1097,7 +966,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     grab = null;
     pending = null;
     dragSpeed = { x: 0, y: 0 };
-    view.viewport.style.cursor = viewCursor;
+    setCursor(null);
     wake();
   };
   window.addEventListener('pointerup', release);
@@ -1600,8 +1469,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     studio.dispose();
     metalStudio.dispose();
     const generator = new THREE.PMREMGenerator(renderer);
-    studio = studioEnvironment(generator);
-    metalStudio = studioEnvironment(generator, true);
+    studio = cardStudio(generator);
+    metalStudio = cardStudio(generator, true);
     generator.dispose();
     scene.environment = studio.texture;
     metal.envMap = metalStudio.texture;

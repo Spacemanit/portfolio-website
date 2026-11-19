@@ -71,6 +71,13 @@ export const ID_CARD_RATIO_SETTLE_FRAMES = 5;
 export const ID_CARD_SUN = { x: -0.2, y: 0.55, z: 1 };
 
 /**
+ * How much of the direct light comes from all round and how much from the sun, as shares of π.
+ * Together they add up to π on a surface facing up, which in three.js shows a colour exactly as
+ * given. The music player shares this light.
+ */
+export const ID_CARD_LIGHT = { ambient: 0.6, sun: 0.46 };
+
+/**
  * The canvas is a box round the card and strap. It's sized up to whole blocks of this many sheet
  * px, with this share to spare, so a strap moving about inside it rarely needs a new buffer.
  */
