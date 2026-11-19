@@ -227,7 +227,7 @@ function studioEnvironment(pmrem: THREE.PMREMGenerator, forMetal = false) {
   plane.dispose();
   glowMap.dispose();
   materials.forEach((m) => m.dispose());
-  return target.texture;
+  return target;
 }
 
 function loadImage(src: string) {
@@ -297,7 +297,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const scene = new THREE.Scene();
   // One generator for both reflection maps, released once the second is made.
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = studioEnvironment(pmrem);
+  let studio = studioEnvironment(pmrem);
+  scene.environment = studio.texture;
   const camera = new THREE.PerspectiveCamera(ID_CARD_FOV, 1, 1, 10);
 
   // Direct light. In three.js a light of strength π lights a surface facing it to exactly its own
@@ -489,8 +490,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     color: new THREE.Color(readValue('--id-card-metal')),
     metalness: 1,
     roughness: 0.25,
-    envMap: studioEnvironment(pmrem, true),
   });
+  let metalStudio = studioEnvironment(pmrem, true);
+  metal.envMap = metalStudio.texture;
   pmrem.dispose();
   const ringR = slotW * 0.3;
   const ringTube = Math.max(1.1, cardW * 0.0075);
@@ -1557,6 +1559,24 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     wake();
   };
   new ResizeObserver(refit).observe(view.sheet);
+
+  // A phone short on memory can take the graphics context away and give it back later. three.js
+  // uploads the textures again by itself, but the two reflection maps were drawn on the GPU and
+  // would come back black, so they're drawn again here. three.js's own handler runs first, since
+  // it was added when the renderer was made.
+  canvas.addEventListener('webglcontextrestored', () => {
+    studio.dispose();
+    metalStudio.dispose();
+    const generator = new THREE.PMREMGenerator(renderer);
+    studio = studioEnvironment(generator);
+    metalStudio = studioEnvironment(generator, true);
+    generator.dispose();
+    scene.environment = studio.texture;
+    metal.envMap = metalStudio.texture;
+    metal.needsUpdate = true;
+    frameView(false, true);
+    draw();
+  });
 
   // Let the strap settle on the paper before it's first drawn, so it doesn't move on its own
   // when the page opens.
