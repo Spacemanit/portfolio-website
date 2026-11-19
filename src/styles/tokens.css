@@ -271,6 +271,14 @@
        a print uses this time and --ease-out, so they all feel like the same hand. */
     --duration-open: 520ms;
 
+    /* The first visit opens on the name alone, then the prints are set down on the paper
+       (src/scripts/interactive/present.ts). Each one fades in over this time as it lands. */
+    --duration-present-fade: 180ms;
+    /* The ID card comes in last, sliding this far before it stops, like a light throw. */
+    --present-card-slide: 0.75rem;
+    /* If the script never runs, the hidden work shows anyway after this long. */
+    --present-fallback: 6s;
+
     /* The view switcher, fixed in the bottom corner. Its height is the minimum touch target. */
     --switcher-height: var(--target-min);
     --switcher-size: 1.0625rem;

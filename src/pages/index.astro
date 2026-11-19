@@ -20,6 +20,19 @@ const inks = ['name', 'role', 'intro'] as const;
 
 <Base title={`${site.name}, ${site.role}`} chooseView>
   <main id="main" class="viewport" data-viewport>
+    <!--
+      A fresh visit opens on the name alone, and the work is set down once it has loaded
+      (src/scripts/interactive/present.ts). This runs before the sheet is read, so the work is
+      hidden from the very first paint. Coming back from a case study, everything is already there.
+    -->
+    <script is:inline>
+      (function () {
+        var activation = window.navigation && navigation.activation;
+        var from = (activation && activation.from && activation.from.url) || document.referrer;
+        if (from && /^\/work\//.test(new URL(from, location.href).pathname)) return;
+        document.documentElement.classList.add('is-presenting');
+      })();
+    </script>
     <div class="sheet" data-sheet style={`--start-x: ${CANVAS_START.x}; --start-y: ${CANVAS_START.y}; --canvas-scale: ${CANVAS_SCALE}`}>
       <div class="centre" data-start>
         <h1 class="t t-name"><span class="fx" data-ink-text="name">{site.name}</span></h1>
@@ -30,6 +43,7 @@ const inks = ['name', 'role', 'intro'] as const;
       <canvas
         class="id-card"
         data-id-card
+        data-present
         data-front={cardFront}
         data-strap={cardStrap}
         role="img"
@@ -114,6 +128,7 @@ const inks = ['name', 'role', 'intro'] as const;
   import { createCards } from '../scripts/interactive/cards';
   import { createViewer } from '../scripts/interactive/viewer';
   import { createInk } from '../scripts/interactive/ink';
+  import { createPresentation } from '../scripts/interactive/present';
   import { readNumber } from '../scripts/shared/tokens';
   import { CANVAS_RESTORE_KEY } from '../config/canvas';
   import { ID_CARD_PLACE } from '../config/canvas-layout';
@@ -146,15 +161,18 @@ const inks = ['name', 'role', 'intro'] as const;
     restoreWhen: () => 'restore' in sheet.dataset,
     onChange: () => onPan.forEach((f) => f()),
   });
-  createViewer(createCards(sheet, canvas));
+  const cards = createCards(sheet, canvas);
+  createViewer(cards);
+  const presentation = createPresentation({ viewport, sheet, start, setDown: cards.setDown });
 
   // The ink runs once into a picture rather than live on the text, which lagged the pan on phones.
   const ink = createInk(start, () => canvas.state().scale);
   onPan.push(ink.rescale);
 
-  // The ID card needs three.js, which is large. It loads once the page has settled, so the
-  // opening never waits for it. It can be moved anywhere on the sheet, and presses that miss
-  // the card and strap still pan the sheet.
+  // The ID card needs three.js, which is large. On a fresh visit the page waits for it before
+  // presenting itself, so it loads straight away. Otherwise it loads once the page has settled.
+  // It can be moved anywhere on the sheet, and presses that miss the card and strap still pan
+  // the sheet.
   const idCard = document.querySelector<HTMLCanvasElement>('[data-id-card]');
   if (idCard) {
     const load = () => {
@@ -162,13 +180,17 @@ const inks = ['name', 'role', 'intro'] as const;
       const view = { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) };
       // Without WebGL, or if the script fails to load, the canvas is hidden rather than left
       // describing a card nobody can see.
-      import('../scripts/interactive/id-card')
+      return import('../scripts/interactive/id-card')
         .then(({ mountIdCard }) => mountIdCard(idCard, { front, strap, view, place: ID_CARD_PLACE }))
-        .catch(() => (idCard.hidden = true));
+        .catch(() => {
+          idCard.hidden = true;
+        });
     };
-    if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1500 });
+    if (presentation.active) presentation.addObject(idCard, load());
+    else if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1500 });
     else setTimeout(load, 300);
   }
+  presentation.begin();
 </script>
 
 <style>
@@ -328,6 +350,19 @@ const inks = ['name', 'role', 'intro'] as const;
       width: 0;
       height: 0;
       pointer-events: none;
+    }
+
+    /* While the page presents itself, only the paper and the name show (present.ts). If the
+       script never takes over, the work comes back on its own after --present-fallback. */
+    :global(html.is-presenting) :global([data-present]) {
+      visibility: hidden;
+      animation: present-fallback 0s var(--present-fallback) forwards;
+    }
+
+    @keyframes present-fallback {
+      to {
+        visibility: visible;
+      }
     }
 
     .defs {

@@ -46,6 +46,17 @@ export const CARD_HOLD_DELAY = 300;
  */
 export const CARD_SPRING = { stiffness: 420, damping: 24 };
 
+/**
+ * The opening on a first visit (src/scripts/interactive/present.ts). The name shows on its own
+ * while the prints decode and the ID card draws its first frame, then everything is set down.
+ *   PRESENT_MAX_WAIT   ms to wait at most. Anything not ready by then lands on its own later.
+ *   PRESENT_STAGGER    ms between one print landing and the next, from the name outwards.
+ *   PRESENT_TILT       the most degrees a print leans away from its resting angle before it lands.
+ */
+export const PRESENT_MAX_WAIT = 4000;
+export const PRESENT_STAGGER = 45;
+export const PRESENT_TILT = 1.5;
+
 /** While dragged, a card tilts with its speed: this many degrees per CSS px per ms, up to the limit. */
 export const CARD_TILT_PER_SPEED = 2;
 export const CARD_TILT_MAX = 4;

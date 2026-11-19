@@ -7,7 +7,8 @@
 //                  swipe pans the sheet as usual.
 // A lifted card grows a little and casts the site's one shadow, tilts with its speed while it's
 // dragged, and settles back down on a spring when dropped. It stays where it was dropped for the
-// rest of the visit, and the last card touched is always on top.
+// rest of the visit, and the last card touched is always on top. The same drop sets the cards
+// down when the page first opens (present.ts).
 
 import {
   CARD_DRAG_THRESHOLD,
@@ -278,8 +279,24 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     });
   }
 
-  // The full-screen view grows out of the card, so it needs to find it.
   return {
+    // The full-screen view grows out of the card, so it needs to find it.
     cardFor: (slug: string) => cards.find((c) => c.slug === slug)?.el ?? null,
+    /**
+     * Set a card down as if it had just been let go a little above the paper: it starts lifted,
+     * leaning `tilt` degrees off its resting angle, and lands on the same spring as a drop.
+     */
+    setDown: (el: HTMLElement, tilt: number) => {
+      const c = cards.find((card) => card.el === el);
+      if (!c || el.classList.contains('is-held')) return;
+      if (!reduceMotion.matches) {
+        c.size.value = liftScale;
+        c.angle.value = c.rest + tilt;
+      }
+      c.size.target = 1;
+      c.angle.target = c.rest;
+      draw(c);
+      animate(c);
+    },
   };
 }
