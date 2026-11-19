@@ -34,15 +34,12 @@ function scaledFilter(key: string, ratio: number) {
   const copy = live.cloneNode(true) as SVGFilterElement;
   copy.id = id;
   copy.removeAttribute('data-ink');
-  for (const n of copy.querySelectorAll('feTurbulence')) {
-    n.setAttribute('baseFrequency', String(Number(n.getAttribute('baseFrequency')) / ratio));
-  }
-  for (const n of copy.querySelectorAll('feDisplacementMap')) {
-    n.setAttribute('scale', String(Number(n.getAttribute('scale')) * ratio));
-  }
-  for (const n of copy.querySelectorAll('feGaussianBlur')) {
-    n.setAttribute('stdDeviation', String(Number(n.getAttribute('stdDeviation')) * ratio));
-  }
+  // These attributes can hold one number or two (x and y), so each number is scaled.
+  const times = (n: Element, name: string, k: number) =>
+    n.setAttribute(name, (n.getAttribute(name) ?? '0').trim().split(/[\s,]+/).map((v) => Number(v) * k).join(' '));
+  for (const n of copy.querySelectorAll('feTurbulence')) times(n, 'baseFrequency', 1 / ratio);
+  for (const n of copy.querySelectorAll('feDisplacementMap')) times(n, 'scale', ratio);
+  for (const n of copy.querySelectorAll('feGaussianBlur')) times(n, 'stdDeviation', ratio);
   live.after(copy);
   return id;
 }
@@ -77,9 +74,11 @@ export function createInk(block: HTMLElement, scale: () => number) {
       canvas.remove();
       return;
     }
-    const s = scale();
     ratio = pixelRatio();
     const box = block.getBoundingClientRect();
+    // The scale the block is drawn at right now, measured rather than taken from the canvas
+    // state, so the words still land in place if the sheet's transform hasn't caught up yet.
+    const s = box.width / parseFloat(getComputedStyle(block).width) || scale();
     // Room round the block for glyphs that reach past their line, such as a tall capital or an
     // italic tail, and for the filter's rough edge.
     const largest = Math.max(...texts.map((t) => parseFloat(getComputedStyle(t).fontSize)));
@@ -149,6 +148,8 @@ export function createInk(block: HTMLElement, scale: () => number) {
   document.fonts.ready.then(() => {
     draw();
     onTokensChange(later);
+    // The block itself can change size without the window doing so, and the words move with it.
+    new ResizeObserver(later).observe(block);
     highContrast.addEventListener('change', draw);
   });
 
