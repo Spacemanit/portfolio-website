@@ -45,7 +45,7 @@ const middle = round(area.side === 'left' ? area.edge - widest / 2 : area.edge +
 ---
 
 <section class="area" aria-labelledby={headingId}>
-  <header class="head" style={`--x: ${middle}; --y: ${area.top}`}>
+  <header class="head" data-present style={`--x: ${middle}; --y: ${area.top}`}>
     <h2 id={headingId} class="heading">{words.heading}</h2>
     <p class="line">{words.line}</p>
   </header>
