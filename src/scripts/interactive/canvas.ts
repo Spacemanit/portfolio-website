@@ -11,7 +11,7 @@
 //   arrow keys                  pan (Shift pans further)
 //   0 or Home                   back to the middle at CANVAS_SCALE
 
-import { CANVAS_MOMENTUM_DECAY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, TOUCH_SLOP } from '../../config/canvas';
+import { CANVAS_MOMENTUM_DECAY, CANVAS_NO_PAN, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, TOUCH_SLOP } from '../../config/canvas';
 import { onTokensChange, readLength } from '../shared/tokens';
 
 export interface CanvasState {
@@ -192,7 +192,6 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   const pointers = new Map<number, { x: number; y: number; touch: boolean; startX: number; startY: number; captured: boolean }>();
   let samples: { t: number; dx: number; dy: number }[] = [];
 
-  const noPan = 'a, button, input, select, textarea, label, summary, [data-select], [data-no-pan]';
 
   viewport.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -203,7 +202,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     // still reaches here so the glide above stops under it.
     if (e.defaultPrevented) return;
     // A mouse or pen on a card drags the card. A finger on a card pans, unless it holds still.
-    const blocker = (e.target as Element).closest(noPan);
+    const blocker = (e.target as Element).closest(CANVAS_NO_PAN);
     const fingerOnCard = e.pointerType === 'touch' && !!blocker?.matches('[data-card]');
     if (blocker && !fingerOnCard) return;
     if (!fingerOnCard) viewport.setPointerCapture(e.pointerId);

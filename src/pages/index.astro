@@ -7,7 +7,7 @@ import Switcher from '../components/shared/Switcher.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 import { CANVAS_ONLY } from '../config/site';
-import { CANVAS_AREAS, CANVAS_START, ID_CARD_PLACE } from '../config/canvas-layout';
+import { CANVAS_AREAS, CANVAS_START } from '../config/canvas-layout';
 import { CANVAS_RESTORE_KEY, CANVAS_SCALE } from '../config/canvas';
 import WorkArea from '../components/canvas/WorkArea.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
@@ -32,7 +32,6 @@ const inks = ['name', 'role', 'intro'] as const;
         data-id-card
         data-front={cardFront}
         data-strap={cardStrap}
-        style={`--x: ${ID_CARD_PLACE.x}; --top: ${ID_CARD_PLACE.top}`}
         role="img"
         aria-label="Eklavya's CodeChef VIT club ID card on its orange lanyard"
       ></canvas>
@@ -116,6 +115,7 @@ const inks = ['name', 'role', 'intro'] as const;
   import { createViewer } from '../scripts/interactive/viewer';
   import { readNumber } from '../scripts/shared/tokens';
   import { CANVAS_RESTORE_KEY } from '../config/canvas';
+  import { ID_CARD_PLACE } from '../config/canvas-layout';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
   const sheet = document.querySelector<HTMLElement>('[data-sheet]')!;
@@ -137,32 +137,32 @@ const inks = ['name', 'role', 'intro'] as const;
 
   // The sheet opens on the name, except coming back from a case study, where the inline script
   // above has already put it back on the print and marked it.
+  // Things on the sheet that follow its pan, such as the ID card's canvas.
+  const onPan: (() => void)[] = [];
   const canvas = createCanvas(viewport, sheet, {
     start,
     restoreKey: CANVAS_RESTORE_KEY,
     restoreWhen: () => 'restore' in sheet.dataset,
+    onChange: () => onPan.forEach((f) => f()),
   });
   createViewer(createCards(sheet, canvas));
 
-  // The ID card needs three.js, which is large. It loads only once the card is near the screen,
-  // so the opening never waits for it. Presses that miss the card and strap fall through to the
-  // sheet, so the empty part of its area still pans.
+  // The ID card needs three.js, which is large. It loads once the page has settled, so the
+  // opening never waits for it. It can be moved anywhere on the sheet, and presses that miss
+  // the card and strap still pan the sheet.
   const idCard = document.querySelector<HTMLCanvasElement>('[data-id-card]');
   if (idCard) {
-    const near = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        near.disconnect();
-        const { front = '', strap = '' } = idCard.dataset;
-        // Without WebGL, or if the script fails to load, the empty area is hidden rather than
-        // left describing a card nobody can see.
-        import('../scripts/interactive/id-card')
-          .then(({ mountIdCard }) => mountIdCard(idCard, { front, strap }))
-          .catch(() => (idCard.hidden = true));
-      },
-      { rootMargin: '50%' },
-    );
-    near.observe(idCard);
+    const load = () => {
+      const { front = '', strap = '' } = idCard.dataset;
+      const view = { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) };
+      // Without WebGL, or if the script fails to load, the canvas is hidden rather than left
+      // describing a card nobody can see.
+      import('../scripts/interactive/id-card')
+        .then(({ mountIdCard }) => mountIdCard(idCard, { front, strap, view, place: ID_CARD_PLACE }))
+        .catch(() => (idCard.hidden = true));
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1500 });
+    else setTimeout(load, 300);
   }
 </script>
 
@@ -299,15 +299,17 @@ const inks = ['name', 'role', 'intro'] as const;
       filter: url('#ink-intro');
     }
 
+    /* The script makes this a box round the card and strap, and moves it with them. It takes no
+       clicks: the script catches presses on the card from the viewport, so everything under it
+       still works. z-index 2 keeps it under the prints, so a card slid onto a print goes under it. */
     .id-card {
       position: absolute;
       z-index: 2;
-      left: calc(var(--x) * 1rem);
-      top: calc(var(--top) * 1rem);
-      width: var(--id-card-area-width);
-      height: var(--id-card-area-height);
-      transform: translateX(-50%);
-      touch-action: none;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
     }
 
     .defs {

@@ -4,14 +4,6 @@
 import Base from '../../layouts/Base.astro';
 import front from '../../assets/objects/id-card-front.webp?url';
 import strap from '../../assets/objects/lanyard-print.webp?url';
-
-// The card back is optional. Until it's exported, the back is plain white plastic.
-const backs = import.meta.glob<string>('../../assets/objects/id-card-back.{png,webp,jpg}', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-});
-const back = Object.values(backs)[0] ?? '';
 ---
 
 <Base title="ID card test" noindex>
@@ -20,7 +12,6 @@ const back = Object.values(backs)[0] ?? '';
       class="card"
       data-id-card
       data-front={front}
-      data-back={back}
       data-strap={strap}
       role="img"
       aria-label="Eklavya's CodeChef VIT club ID card on its orange lanyard"
@@ -30,30 +21,38 @@ const back = Object.values(backs)[0] ?? '';
 
 <script>
   const canvas = document.querySelector<HTMLCanvasElement>('[data-id-card]')!;
-  const { front = '', back, strap = '' } = canvas.dataset;
+  const paper = document.querySelector<HTMLElement>('.paper')!;
+  const { front = '', strap = '' } = canvas.dataset;
+  // The page itself is the sheet here: it doesn't pan, so the card can go anywhere on screen.
+  const view = { viewport: paper, sheet: paper, state: () => ({ x: 0, y: 0, scale: 1 }), onChange: () => {} };
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const place = { x: paper.clientWidth / 2 / rem, y: paper.clientHeight / 2 / rem };
   // three.js is large, so it loads on its own after the page has painted.
   import('../../scripts/interactive/id-card')
-    .then(({ mountIdCard }) => mountIdCard(canvas, { front, back: back || undefined, strap }))
+    .then(({ mountIdCard }) => mountIdCard(canvas, { front, strap, view, place }))
     .catch(() => (canvas.hidden = true));
 </script>
 
 <style>
   @layer components {
     .paper {
-      min-height: 100dvh;
-      display: grid;
-      place-items: center;
+      position: relative;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
       background:
         linear-gradient(var(--paper-wash), var(--paper-wash)),
         var(--paper-tile) var(--color-page);
       background-blend-mode: normal, multiply;
     }
 
+    /* The script sizes this to the page. Presses are caught on the page, not here. */
     .card {
-      width: min(var(--id-card-area-width), 100%);
-      height: var(--id-card-area-height);
+      position: absolute;
+      left: 0;
+      top: 0;
       display: block;
-      touch-action: none;
+      pointer-events: none;
     }
   }
 </style>
