@@ -1,0 +1,161 @@
+// The ink on the name, role and intro, drawn once into a picture.
+//
+// The ink is an SVG filter: noise, a displacement and a blur. Left on the live text, the browser
+// runs it again every time it redraws that part of the sheet, and on phones that happens while
+// panning, so the sheet lagged whenever the name was on screen. Here the same filters run once
+// into a canvas behind the text, and the text itself turns transparent. It's still there, so it
+// can be selected and read aloud, but panning only moves a finished picture.
+//
+// The picture is drawn again when its sharpness would change: after a pinch settles at a new
+// scale, or when the window or the browser font size changes. Browsers that can't run an SVG
+// filter on a canvas keep the live filters.
+
+import { INK_BAKE_PAD, INK_MAX_PIXEL_RATIO, INK_REDRAW_DELAY } from '../../config/canvas';
+import { onTokensChange } from '../shared/tokens';
+
+/** Whether this browser can do everything the baking needs. */
+function canBake() {
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx || !('letterSpacing' in ctx) || !('fontBoundingBoxAscent' in TextMetrics.prototype)) return false;
+  ctx.filter = 'blur(1px)';
+  return ctx.filter === 'blur(1px)';
+}
+
+/**
+ * A canvas filter works in canvas pixels, and the live filter in CSS pixels of the text. So each
+ * filter gets a copy with its lengths multiplied by the canvas's pixels per CSS pixel, which
+ * keeps the grain, the rough edge and the bleed the same size on screen.
+ */
+function scaledFilter(key: string, ratio: number) {
+  const live = document.getElementById(`ink-${key}`);
+  if (!live) return null;
+  const id = `ink-${key}-baked`;
+  document.getElementById(id)?.remove();
+  const copy = live.cloneNode(true) as SVGFilterElement;
+  copy.id = id;
+  copy.removeAttribute('data-ink');
+  // These attributes can hold one number or two (x and y), so each number is scaled.
+  const times = (n: Element, name: string, k: number) =>
+    n.setAttribute(name, (n.getAttribute(name) ?? '0').trim().split(/[\s,]+/).map((v) => Number(v) * k).join(' '));
+  for (const n of copy.querySelectorAll('feTurbulence')) times(n, 'baseFrequency', 1 / ratio);
+  for (const n of copy.querySelectorAll('feDisplacementMap')) times(n, 'scale', ratio);
+  for (const n of copy.querySelectorAll('feGaussianBlur')) times(n, 'stdDeviation', ratio);
+  live.after(copy);
+  return id;
+}
+
+/**
+ * Takes over the ink for the texts inside `block` that carry `data-ink-text`. `scale` reports the
+ * sheet's current scale. Call `rescale` whenever the sheet moves: it's cheap, and only redraws
+ * once a new scale has held for a moment.
+ */
+export function createInk(block: HTMLElement, scale: () => number) {
+  const texts = [...block.querySelectorAll<HTMLElement>('[data-ink-text]')];
+  if (!texts.length || !canBake()) return { rescale() {} };
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'ink-bake';
+  canvas.setAttribute('aria-hidden', 'true');
+  // A software canvas is painted into the sheet's own layer with everything else, so it pans
+  // for free and blends into the paper once, instead of becoming a layer of its own.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const scratch = document.createElement('canvas');
+  const sctx = scratch.getContext('2d', { willReadFrequently: true })!;
+  const range = document.createRange();
+  const highContrast = matchMedia('(forced-colors: active)');
+  let ratio = 0;
+
+  const pixelRatio = () => Math.min(devicePixelRatio * scale(), INK_MAX_PIXEL_RATIO);
+
+  function draw() {
+    // In high contrast mode the text goes back to plain system colours, so the live text shows.
+    if (highContrast.matches) {
+      block.classList.remove('is-inked');
+      canvas.remove();
+      return;
+    }
+    ratio = pixelRatio();
+    const box = block.getBoundingClientRect();
+    // The scale the block is drawn at right now, measured rather than taken from the canvas
+    // state, so the words still land in place if the sheet's transform hasn't caught up yet.
+    const s = box.width / parseFloat(getComputedStyle(block).width) || scale();
+    // Room round the block for glyphs that reach past their line, such as a tall capital or an
+    // italic tail, and for the filter's rough edge.
+    const largest = Math.max(...texts.map((t) => parseFloat(getComputedStyle(t).fontSize)));
+    const pad = largest * INK_BAKE_PAD;
+    const w = box.width / s + pad * 2;
+    const h = box.height / s + pad * 2;
+    canvas.width = scratch.width = Math.ceil(w * ratio);
+    canvas.height = scratch.height = Math.ceil(h * ratio);
+    Object.assign(canvas.style, { left: `${-pad}px`, top: `${-pad}px`, width: `${w}px`, height: `${h}px` });
+
+    for (const text of texts) {
+      const key = text.dataset.inkText!;
+      const filter = scaledFilter(key, ratio);
+      // The colour comes from the text's line, because the text itself is transparent once inked.
+      const color = getComputedStyle(text.closest('.t') ?? text).color;
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.clearRect(0, 0, scratch.width, scratch.height);
+      sctx.setTransform(ratio, 0, 0, ratio, pad * ratio, pad * ratio);
+      sctx.fillStyle = color;
+
+      // Each word is drawn where the browser laid it out, so the line breaks, the spacing round
+      // the role's slash and the intro's wrapping all match the real text exactly.
+      const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+        const parent = node.parentElement!;
+        if (parent.closest('.visually-hidden')) continue;
+        const cs = getComputedStyle(parent);
+        sctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        sctx.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+        // A range's box starts at the top of the font's ascent, so the baseline sits that far down.
+        const ascent = sctx.measureText('M').fontBoundingBoxAscent;
+        const put = (str: string, start: number, end: number) => {
+          range.setStart(node!, start);
+          range.setEnd(node!, end);
+          const rects = range.getClientRects();
+          if (rects.length === 1) {
+            const r = rects[0];
+            sctx.fillText(str, (r.left - box.left) / s, (r.top - box.top) / s + ascent);
+            return true;
+          }
+          return false;
+        };
+        for (const m of node.data.matchAll(/\S+/g)) {
+          const start = m.index!;
+          if (put(m[0], start, start + m[0].length)) continue;
+          // A long word broken across two lines is drawn a character at a time.
+          for (let i = start; i < start + m[0].length; i++) put(node.data[i], i, i + 1);
+        }
+      }
+
+      ctx.filter = filter ? `url(#${filter})` : 'none';
+      if (text === texts[0]) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(scratch, 0, 0);
+      ctx.filter = 'none';
+    }
+
+    if (!canvas.isConnected) block.prepend(canvas);
+    block.classList.add('is-inked');
+  }
+
+  let timer = 0;
+  const later = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(draw, INK_REDRAW_DELAY);
+  };
+
+  document.fonts.ready.then(() => {
+    draw();
+    onTokensChange(later);
+    // The block itself can change size without the window doing so, and the words move with it.
+    new ResizeObserver(later).observe(block);
+    highContrast.addEventListener('change', draw);
+  });
+
+  return {
+    rescale() {
+      if (ratio && pixelRatio() !== ratio) later();
+    },
+  };
+}

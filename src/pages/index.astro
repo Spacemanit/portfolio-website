@@ -22,9 +22,9 @@ const inks = ['name', 'role', 'intro'] as const;
   <main id="main" class="viewport" data-viewport>
     <div class="sheet" data-sheet style={`--start-x: ${CANVAS_START.x}; --start-y: ${CANVAS_START.y}; --canvas-scale: ${CANVAS_SCALE}`}>
       <div class="centre" data-start>
-        <h1 class="t t-name"><span class="fx">{site.name}</span></h1>
-        <p class="t t-role"><span class="fx"><RoleText /></span></p>
-        <p class="t t-intro"><span class="fx">{site.shortText}</span></p>
+        <h1 class="t t-name"><span class="fx" data-ink-text="name">{site.name}</span></h1>
+        <p class="t t-role"><span class="fx" data-ink-text="role"><RoleText /></span></p>
+        <p class="t t-intro"><span class="fx" data-ink-text="intro">{site.shortText}</span></p>
       </div>
       {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
       <canvas
@@ -113,6 +113,7 @@ const inks = ['name', 'role', 'intro'] as const;
   import { createCanvas } from '../scripts/interactive/canvas';
   import { createCards } from '../scripts/interactive/cards';
   import { createViewer } from '../scripts/interactive/viewer';
+  import { createInk } from '../scripts/interactive/ink';
   import { readNumber } from '../scripts/shared/tokens';
   import { CANVAS_RESTORE_KEY } from '../config/canvas';
   import { ID_CARD_PLACE } from '../config/canvas-layout';
@@ -146,6 +147,10 @@ const inks = ['name', 'role', 'intro'] as const;
     onChange: () => onPan.forEach((f) => f()),
   });
   createViewer(createCards(sheet, canvas));
+
+  // The ink runs once into a picture rather than live on the text, which lagged the pan on phones.
+  const ink = createInk(start, () => canvas.state().scale);
+  onPan.push(ink.rescale);
 
   // The ID card needs three.js, which is large. It loads once the page has settled, so the
   // opening never waits for it. It can be moved anywhere on the sheet, and presses that miss
@@ -297,6 +302,19 @@ const inks = ['name', 'role', 'intro'] as const;
 
     .t-intro .fx {
       filter: url('#ink-intro');
+    }
+
+    /* Once ink.ts has drawn the ink into its picture, the live filters come off and the text goes
+       transparent. It stays in place for selecting and for screen readers. */
+    .centre:global(.is-inked) .fx {
+      filter: none;
+      color: transparent;
+    }
+
+    .centre :global(.ink-bake) {
+      position: absolute;
+      pointer-events: none;
+      user-select: none;
     }
 
     /* The script makes this a box round the card and strap, and moves it with them. It takes no
