@@ -27,6 +27,9 @@ const inks = ['name', 'role', 'intro'] as const;
         <p class="t t-intro"><span class="fx" data-ink-text="intro">{site.shortText}</span></p>
       </div>
       {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
+      <!-- The player comes before the ID card, so the card lies on top where they meet. -->
+      <canvas class="music-player" data-music-player aria-hidden="true"></canvas>
+      <div class="player-controls" data-player-controls></div>
       <canvas
         class="id-card"
         data-id-card
@@ -37,6 +40,7 @@ const inks = ['name', 'role', 'intro'] as const;
       ></canvas>
       <div class="edge" aria-hidden="true"></div>
     </div>
+    <p class="visually-hidden" data-player-status aria-live="polite"></p>
   </main>
   <!--
     Coming back from a case study, the sheet goes back to where the visitor was. This runs inline,
@@ -116,7 +120,8 @@ const inks = ['name', 'role', 'intro'] as const;
   import { createInk } from '../scripts/interactive/ink';
   import { readNumber } from '../scripts/shared/tokens';
   import { CANVAS_RESTORE_KEY } from '../config/canvas';
-  import { ID_CARD_PLACE } from '../config/canvas-layout';
+  import { ID_CARD_PLACE, MUSIC_PLAYER_PLACE } from '../config/canvas-layout';
+  import { TRACKS } from '../data/music';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
   const sheet = document.querySelector<HTMLElement>('[data-sheet]')!;
@@ -168,6 +173,27 @@ const inks = ['name', 'role', 'intro'] as const;
     };
     if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1500 });
     else setTimeout(load, 300);
+  }
+
+  // The music player loads the same way, after the page has settled. Its discs have buttons for
+  // the keyboard, and a live region says what's playing.
+  const player = document.querySelector<HTMLCanvasElement>('[data-music-player]');
+  const playerControls = document.querySelector<HTMLElement>('[data-player-controls]');
+  const playerStatus = document.querySelector<HTMLElement>('[data-player-status]');
+  if (player && playerControls && playerStatus) {
+    const load = () => {
+      const view = { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) };
+      import('../scripts/interactive/music-player')
+        .then(({ mountMusicPlayer }) =>
+          mountMusicPlayer(player, { view, place: MUSIC_PLAYER_PLACE, tracks: TRACKS, controls: playerControls, status: playerStatus }),
+        )
+        .catch(() => {
+          player.hidden = true;
+          playerControls.hidden = true;
+        });
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2000 });
+    else setTimeout(load, 400);
   }
 </script>
 
@@ -328,6 +354,43 @@ const inks = ['name', 'role', 'intro'] as const;
       width: 0;
       height: 0;
       pointer-events: none;
+    }
+
+    /* The same for the music player and its discs. Its canvas comes first, so the card lies on top. */
+    .music-player {
+      position: absolute;
+      z-index: 2;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    /* Buttons for the keyboard and screen readers, laid over the player and each disc. They're
+       invisible until focused, and take no pointer presses, which the 3D objects handle. */
+    .player-controls {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .player-controls :global([data-player-control]) {
+      position: absolute;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: transparent;
+      font-size: 0;
+      opacity: 0;
+    }
+
+    .player-controls :global([data-player-control]:focus-visible) {
+      opacity: 1;
+      outline: 0.1875rem solid var(--color-text);
+      outline-offset: 0.25rem;
     }
 
     .defs {
