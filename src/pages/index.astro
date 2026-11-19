@@ -23,13 +23,20 @@ const inks = ['name', 'role', 'intro'] as const;
     <!--
       A fresh visit opens on the name alone, and the work is set down once it has loaded
       (src/scripts/interactive/present.ts). This runs before the sheet is read, so the work is
-      hidden from the very first paint. Coming back from a case study, everything is already there.
+      hidden from the very first paint. Coming back from a case study, everything is already there,
+      under the same rules the restore script below uses. A link to a work (#wivme) skips it too,
+      since that work opens full screen straight away.
     -->
     <script is:inline>
       (function () {
+        if (location.hash && location.hash !== '#main') return;
         var activation = window.navigation && navigation.activation;
         var from = (activation && activation.from && activation.from.url) || document.referrer;
-        if (from && /^\/work\//.test(new URL(from, location.href).pathname)) return;
+        var entry = performance.getEntriesByType('navigation')[0];
+        if (from && !(entry && entry.type === 'reload')) {
+          var url = new URL(from, location.href);
+          if (url.origin === location.origin && /^\/work\//.test(url.pathname)) return;
+        }
         document.documentElement.classList.add('is-presenting');
       })();
     </script>

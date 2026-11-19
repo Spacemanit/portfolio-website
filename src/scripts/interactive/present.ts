@@ -26,6 +26,10 @@ const frames = () => new Promise<void>((resolve) => requestAnimationFrame(() => 
 
 export function createPresentation({ viewport, sheet, start, setDown }: Options) {
   const root = document.documentElement;
+  // The wait is counted from when the page opened, not from when this script arrived. On a
+  // connection so slow that the wait is already over, the work just shows, with no landing.
+  const late = performance.now() >= PRESENT_MAX_WAIT;
+  if (late) root.classList.remove('is-presenting');
   const active = root.classList.contains('is-presenting');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const objects: { el: HTMLElement; ready: Promise<unknown> }[] = [];
@@ -35,12 +39,17 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
   // window in the capture phase comes first, ahead of the canvas and the ID card.
   const stop = (e: Event) => {
     if (!viewport.contains(e.target as Node)) return;
+    // Ctrl or Cmd + wheel is the browser's own zoom, which the canvas never takes either.
+    if (e instanceof WheelEvent && (e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   };
   const PAN_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', '0']);
   const stopKeys = (e: KeyboardEvent) => {
-    if (!PAN_KEYS.has(e.key) || (e.target as HTMLElement).closest('input, select, textarea, [contenteditable], dialog[open]')) return;
+    // Modified keys are the browser's (Alt + Left is Back, Ctrl + 0 resets zoom), and keys in a
+    // field or an open dialog aren't panning.
+    if (!PAN_KEYS.has(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((e.target as HTMLElement).closest('input, select, textarea, [contenteditable], dialog[open]')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   };
@@ -54,39 +63,58 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     window.removeEventListener('keydown', stopKeys, { capture: true });
   };
 
-  // A print fades in as it lands. Its inline opacity was set to 0 before the page let it show.
-  const fadeIn = (el: HTMLElement) => {
-    el.style.transition = 'opacity var(--duration-present-fade) ease-out';
-    el.style.opacity = '';
-    el.addEventListener('transitionend', () => (el.style.transition = ''), { once: true });
+  // Clears the inline transition once the element's own transition of `property` has ended.
+  // Children transition too (a caption's underline), and their events bubble up here.
+  const clearAfter = (el: HTMLElement, property: string) => {
+    const done = (e: TransitionEvent) => {
+      if (e.target !== el || e.propertyName !== property) return;
+      el.style.transition = '';
+      el.removeEventListener('transitionend', done);
+    };
+    el.addEventListener('transitionend', done);
   };
 
-  // The card is thrown, not dropped: it slides a short way and stops, as it does when let go
-  // while moving. It slides in from the side its strap trails to.
+  // A print fades in as it lands. Until then it's at opacity 0 and takes no clicks, so nobody
+  // opens a work they can't see yet.
+  const fadeIn = (el: HTMLElement) => {
+    el.style.transition = 'opacity var(--duration-present-fade) var(--ease-out)';
+    el.style.opacity = '';
+    el.style.pointerEvents = '';
+    clearAfter(el, 'opacity');
+  };
+
+  // The card is thrown, not dropped: it slides in from the left a short way and stops, as it
+  // does when let go while moving.
   const slideIn = (el: HTMLElement) => {
-    if (!reduceMotion) {
+    if (reduceMotion) {
+      el.style.transition = 'opacity var(--duration-present-fade) var(--ease-out)';
+      clearAfter(el, 'opacity');
+    } else {
       el.style.translate = 'calc(var(--present-card-slide) * -1) 0';
       void el.offsetWidth;
-      el.style.transition = 'opacity var(--duration-present-fade) ease-out, translate var(--duration-open) var(--ease-out)';
+      el.style.transition = 'opacity var(--duration-present-fade) var(--ease-out), translate var(--duration-open) var(--ease-out)';
       el.style.translate = '';
-    } else {
-      el.style.transition = 'opacity var(--duration-present-fade) ease-out';
+      clearAfter(el, 'translate');
     }
     el.style.opacity = '';
-    setTimeout(() => (el.style.transition = ''), 1000);
   };
 
   const reveal = () => {
     if (revealed) return;
     revealed = true;
-    unlock();
 
-    // The prints and section headings, nearest the name first. Both sit straight on the sheet,
-    // so their offsets are sheet positions.
-    const ox = start.offsetLeft;
-    const oy = start.offsetTop;
-    const distance = (el: HTMLElement) => Math.hypot(el.offsetLeft + el.offsetWidth / 2 - ox, el.offsetTop + el.offsetHeight / 2 - oy);
-    const objectEls = new Set(objects.map((o) => o.el));
+    // The prints and section headings, nearest the name first, measured where they show now, so
+    // a print dragged on an earlier visit counts from where it lies.
+    const centre = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    };
+    const o = centre(start);
+    const distance = (el: HTMLElement) => {
+      const c = centre(el);
+      return Math.hypot(c.x - o.x, c.y - o.y);
+    };
+    const objectEls = new Set(objects.map((obj) => obj.el));
     const flat = [...sheet.querySelectorAll<HTMLElement>('[data-present]')]
       .filter((el) => !objectEls.has(el))
       .map((el) => ({ el, d: distance(el) }))
@@ -95,7 +123,11 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
 
     // Hide them by opacity before the class comes off, so nothing flashes on in between, then
     // make the browser take that in before any of them starts to fade.
-    [...flat, ...objectEls].forEach((el) => (el.style.opacity = '0'));
+    flat.forEach((el) => {
+      el.style.opacity = '0';
+      el.style.pointerEvents = 'none';
+    });
+    objectEls.forEach((el) => (el.style.opacity = '0'));
     root.classList.remove('is-presenting');
     void sheet.offsetWidth;
 
@@ -109,11 +141,14 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
       }, i * stagger);
     });
 
-    // The 3D objects land after the last print, or whenever they're ready if that's later.
+    // The 3D objects land after the last print, or whenever they're ready if that's later. The
+    // sheet stays locked until then: the ID card takes presses from the viewport, not from its
+    // canvas, so it could otherwise be picked up while still invisible.
     const after = flat.length * stagger;
-    for (const o of objects) {
-      const due = performance.now() + after;
-      o.ready.then(() => setTimeout(() => slideIn(o.el), Math.max(0, due - performance.now())));
+    setTimeout(unlock, after);
+    const due = performance.now() + after;
+    for (const obj of objects) {
+      obj.ready.then(() => setTimeout(() => slideIn(obj.el), Math.max(0, due - performance.now())));
     }
   };
 
@@ -133,7 +168,7 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     begin() {
       if (!active) return;
       const images = [...sheet.querySelectorAll<HTMLImageElement>('[data-present] img')].map((img) => img.decode().catch(() => {}));
-      const cap = setTimeout(reveal, PRESENT_MAX_WAIT);
+      const cap = setTimeout(reveal, PRESENT_MAX_WAIT - performance.now());
       Promise.all([...images, ...objects.map((o) => o.ready)]).then(() => {
         clearTimeout(cap);
         reveal();
