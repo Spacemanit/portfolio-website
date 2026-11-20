@@ -72,6 +72,9 @@ export const PRINT_MAX_SPEED = 80;
 export const PRINT_SLEEP_SPEED = 0.4;
 export const PRINT_EDGE_BOUNCE = 0.4;
 
+/** A print sliding into the coffee mug bounces off with this share of its speed. */
+export const PRINT_MUG_BOUNCE = 0.3;
+
 /** While dragged, a card tilts with its speed: this many degrees per CSS px per ms, up to the limit. */
 export const CARD_TILT_PER_SPEED = 2;
 export const CARD_TILT_MAX = 4;

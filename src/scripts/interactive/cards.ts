@@ -21,11 +21,13 @@ import {
   PRINT_EDGE_BOUNCE,
   PRINT_FRICTION,
   PRINT_MAX_SPEED,
+  PRINT_MUG_BOUNCE,
   PRINT_SLEEP_SPEED,
   PRINT_THROW_WINDOW,
   TOUCH_SLOP,
 } from '../../config/canvas';
 import { readLength, readNumber } from '../shared/tokens';
+import { mugFootprint, mugSolid, pushBoxOffCircle, type Box, type Circle } from './physics';
 import { Spring } from './spring';
 
 interface CanvasControl {
@@ -107,8 +109,10 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   // changes too, which don't fire a window resize.
   let sheetW = 0;
   let sheetH = 0;
+  let mug: Circle[] = [];
   const measure = () => {
     const r = rem();
+    mug = mugFootprint();
     sheetW = sheet.offsetWidth / r;
     sheetH = sheet.offsetHeight / r;
     for (const c of cards) {
@@ -125,6 +129,35 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
 
   // A print's middle may not leave the sheet, so it can't be lost past the edge.
   const bounds = (c: Card) => ({ minX: -c.cx, maxX: sheetW - c.cx, minY: -c.cy, maxY: sheetH - c.cy });
+
+  const scaleAt = (h: number) => 1 + ((liftScale - 1) * h) / liftHeight;
+
+  /**
+   * The picture part of a print as it's drawn, in sheet rem. The box turns and grows around its
+   * own middle, caption included, so the picture's middle swings round that point.
+   */
+  const artBox = (c: Card): Box => {
+    const s = scaleAt(c.height.value);
+    const a = (c.angle.value * Math.PI) / 180;
+    const off = ((c.artH - c.elH) / 2) * s;
+    return { x: c.cx + c.dx - Math.sin(a) * off, y: c.cy + c.dy + Math.cos(a) * off, hw: (c.artW / 2) * s, hh: (c.artH / 2) * s, radius: 0, angle: a };
+  };
+
+  /** Push a print on the paper out of the mug's side, and bounce it off if it slid in. */
+  const pushOffMug = (c: Card) => {
+    if (!mugSolid()) return;
+    for (const m of mug) {
+      const p = pushBoxOffCircle(artBox(c), m);
+      if (!p) continue;
+      c.dx += p.nx * p.depth;
+      c.dy += p.ny * p.depth;
+      const into = c.vx * p.nx + c.vy * p.ny;
+      if (into < 0) {
+        c.vx -= (1 + PRINT_MUG_BOUNCE) * into * p.nx;
+        c.vy -= (1 + PRINT_MUG_BOUNCE) * into * p.ny;
+      }
+    }
+  };
 
   /** Slide a flicked print on by dt seconds, slowing, and bouncing off the sheet's edges. */
   const glide = (c: Card, dt: number) => {
@@ -147,13 +180,15 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       c.dy = clamp(c.dy, b.minY, b.maxY);
       c.vy = -c.vy * PRINT_EDGE_BOUNCE;
     }
+    // Below the rim, the mug's side is in the way. Higher up, a print can pass over it.
+    if (c.height.value < mugHeight) pushOffMug(c);
     if (Math.hypot(c.vx, c.vy) < PRINT_SLEEP_SPEED) c.vx = c.vy = 0;
   };
 
   const draw = (c: Card) => {
     const h = c.height.value;
     // Higher is bigger, at the same rate the lift uses: --card-lift-scale at --lift-height.
-    const size = 1 + ((liftScale - 1) * h) / liftHeight;
+    const size = scaleAt(h);
     c.el.style.transform = `translate(${c.dx}rem, ${c.dy}rem) rotate(${c.angle.value}deg) scale(${size})`;
     // Two shadows are drawn once, for the lift and for the mug's rim, and only their opacity
     // changes. Off the paper the lifted one fades in. Between the two heights they cross-fade,
