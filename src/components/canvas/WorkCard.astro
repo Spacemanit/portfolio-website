@@ -117,15 +117,31 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       display: block;
     }
 
-    /* The one shadow on the site. It's drawn once and only its opacity changes, which the script
-       sets from how far the print is lifted. */
+    /* The one shadow on the site, drawn once for each of the two heights a print can stand at:
+       lifted, and resting on the mug's rim. Only their opacity changes, which the script sets
+       from the print's height. */
+    .art::before,
     .art::after {
       content: '';
       position: absolute;
       inset: 0;
+      pointer-events: none;
+    }
+
+    .art::after {
       box-shadow: var(--shadow-lifted);
       opacity: var(--lift, 0);
-      pointer-events: none;
+    }
+
+    .art::before {
+      box-shadow: var(--shadow-on-mug);
+      opacity: var(--lift-high, 0);
+    }
+
+    /* While a print moves, each shadow gets its own layer, so fading it doesn't repaint the image. */
+    .work:global(.is-moving) .art::before,
+    .work:global(.is-moving) .art::after {
+      will-change: opacity;
     }
 
     .image {

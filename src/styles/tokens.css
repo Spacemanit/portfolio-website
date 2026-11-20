@@ -337,6 +337,11 @@
     --shadow-lifted: calc(var(--sun-x) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)) * -1)
       calc(var(--sun-y) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)))
       calc(var(--shadow-blur) + var(--shadow-soften) * (var(--lift-height) + var(--shadow-rest))) var(--shadow-color);
+    /* A print resting on the mug's rim stands --mug-height off the paper, so it casts the same
+       shadow from there: further off and softer. */
+    --shadow-on-mug: calc(var(--sun-x) * var(--shadow-length) * (var(--mug-height) + var(--shadow-rest)) * -1)
+      calc(var(--sun-y) * var(--shadow-length) * (var(--mug-height) + var(--shadow-rest)))
+      calc(var(--shadow-blur) + var(--shadow-soften) * (var(--mug-height) + var(--shadow-rest))) var(--shadow-color);
 
     /* The club ID card, a live 3D object. The lanyard is the real one, so its orange is the
        object's own colour, the same way colour on the sheet comes from the work images. The strap

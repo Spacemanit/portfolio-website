@@ -5,8 +5,9 @@
 //   mouse or pen   press and move a few px and the card lifts. Let go without moving and it's a click.
 //   finger         hold still for CARD_HOLD_DELAY and the card lifts. A quick tap is a click, and a
 //                  swipe pans the sheet as usual.
-// A lifted card grows a little and casts the site's one shadow, tilts with its speed while it's
-// dragged, and settles back down on a spring when dropped. It stays where it was dropped for the
+// A card has a height off the paper, and the height decides everything else: a lifted card grows
+// a little, as things nearer the eye do, and casts the site's one shadow for that height. It
+// tilts with its speed while it's dragged, and settles back down on a spring when dropped. It stays where it was dropped for the
 // rest of the visit, and the last card touched is always on top. The same drop sets the cards
 // down when the page first opens (present.ts).
 
@@ -18,7 +19,7 @@ import {
   CARD_TILT_PER_SPEED,
   TOUCH_SLOP,
 } from '../../config/canvas';
-import { readNumber } from '../shared/tokens';
+import { readLength, readNumber } from '../shared/tokens';
 import { Spring } from './spring';
 
 interface CanvasControl {
@@ -34,7 +35,10 @@ interface Card {
   dy: number;
   rest: number;
   angle: Spring;
-  size: Spring;
+  /** How high it stands off the paper, in rem. */
+  height: Spring;
+  /** The height it settles at when let go: the paper for now. */
+  ground: number;
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -43,6 +47,9 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const liftScale = readNumber('--card-lift-scale') || 1;
   const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  // The two heights a print has a shadow drawn for, in rem. Length tokens come back in px.
+  const liftHeight = readLength('--lift-height') / rem() || 5;
+  const mugHeight = readLength('--mug-height') / rem() || 7.2;
 
   let saved: Record<string, { dx: number; dy: number; z: number }> = {};
   try {
@@ -61,15 +68,21 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       el.style.zIndex = String(s.z);
       topZ = Math.max(topZ, s.z);
     }
-    return { el, slug, dx: s?.dx ?? 0, dy: s?.dy ?? 0, rest, angle: new Spring(rest), size: new Spring(1) };
+    return { el, slug, dx: s?.dx ?? 0, dy: s?.dy ?? 0, rest, angle: new Spring(rest), height: new Spring(0), ground: 0 };
   });
 
   const draw = (c: Card) => {
-    const size = c.size.value;
+    const h = c.height.value;
+    // Higher is bigger, at the same rate the lift uses: --card-lift-scale at --lift-height.
+    const size = 1 + ((liftScale - 1) * h) / liftHeight;
     c.el.style.transform = `translate(${c.dx}rem, ${c.dy}rem) rotate(${c.angle.value}deg) scale(${size})`;
-    // The shadow fades in with the lift, from nothing at rest to full at the lifted size.
-    const lift = liftScale > 1 ? clamp((size - 1) / (liftScale - 1), 0, 1) : 0;
+    // Two shadows are drawn once, for the lift and for the mug's rim, and only their opacity
+    // changes. Off the paper the lifted one fades in. Between the two heights they cross-fade,
+    // and above the rim the higher one stays on. Moving a shadow instead would mean painting it.
+    const high = clamp((h - liftHeight) / (mugHeight - liftHeight), 0, 1);
+    const lift = clamp(h / liftHeight, 0, 1) * (1 - high);
     c.el.style.setProperty('--lift', lift.toFixed(3));
+    c.el.style.setProperty('--lift-high', high.toFixed(3));
   };
   cards.forEach(draw);
 
@@ -99,18 +112,22 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       if (c.el.classList.contains('is-held')) c.angle.target = c.rest + (c.angle.target - c.rest) * Math.pow(0.9, dt * 60);
       if (reduceMotion.matches) {
         c.angle.snap();
-        c.size.snap();
+        c.height.snap();
       } else {
         c.angle.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
-        c.size.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
+        c.height.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
       }
       draw(c);
-      if (c.angle.settled && c.size.settled && !c.el.classList.contains('is-held')) {
+      // The height spring works in rem rather than a scale near 1, so it's settled at a looser
+      // tolerance: a hundredth of a rem is well under a pixel.
+      const landed = Math.abs(c.height.value - c.height.target) < 0.01 && Math.abs(c.height.velocity) < 0.1;
+      if (c.angle.settled && landed && !c.el.classList.contains('is-held')) {
         c.angle.snap();
-        c.size.snap();
+        c.height.snap();
         draw(c);
         moving.delete(c);
         c.el.style.willChange = '';
+        c.el.classList.remove('is-moving');
       }
     }
     frame = moving.size ? requestAnimationFrame(tick) : 0;
@@ -118,6 +135,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   const animate = (c: Card) => {
     moving.add(c);
     c.el.style.willChange = 'transform';
+    c.el.classList.add('is-moving');
     if (!frame) {
       last = performance.now();
       frame = requestAnimationFrame(tick);
@@ -127,13 +145,13 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   const lift = (c: Card) => {
     c.el.classList.add('is-held');
     c.el.style.zIndex = String(++topZ);
-    c.size.target = liftScale;
+    c.height.target = liftHeight;
     animate(c);
   };
 
   const drop = (c: Card) => {
     c.el.classList.remove('is-held');
-    c.size.target = 1;
+    c.height.target = c.ground;
     c.angle.target = c.rest;
     animate(c);
     save();
@@ -290,10 +308,10 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       const c = cards.find((card) => card.el === el);
       if (!c || el.classList.contains('is-held')) return;
       if (!reduceMotion.matches) {
-        c.size.value = liftScale;
+        c.height.value = Math.max(liftHeight, c.ground);
         c.angle.value = c.rest + tilt;
       }
-      c.size.target = 1;
+      c.height.target = c.ground;
       c.angle.target = c.rest;
       draw(c);
       animate(c);
