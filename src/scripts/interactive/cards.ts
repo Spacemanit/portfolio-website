@@ -7,7 +7,8 @@
 //                  swipe pans the sheet as usual.
 // A card has a height off the paper, and the height decides everything else: a lifted card grows
 // a little, as things nearer the eye do, and casts the site's one shadow for that height. It
-// tilts with its speed while it's dragged, and settles back down on a spring when dropped. It stays where it was dropped for the
+// tilts with its speed while it's dragged, and settles back down on a spring when dropped. Let go
+// mid-flick, it slides on across the paper and slows to a stop. It stays where it ends up for the
 // rest of the visit, and the last card touched is always on top. The same drop sets the cards
 // down when the page first opens (present.ts).
 
@@ -17,6 +18,11 @@ import {
   CARD_SPRING,
   CARD_TILT_MAX,
   CARD_TILT_PER_SPEED,
+  PRINT_EDGE_BOUNCE,
+  PRINT_FRICTION,
+  PRINT_MAX_SPEED,
+  PRINT_SLEEP_SPEED,
+  PRINT_THROW_WINDOW,
   TOUCH_SLOP,
 } from '../../config/canvas';
 import { readLength, readNumber } from '../shared/tokens';
@@ -39,9 +45,35 @@ interface Card {
   height: Spring;
   /** The height it settles at when let go: the paper for now. */
   ground: number;
+  /** Its speed across the paper after a flick, in rem a second. */
+  vx: number;
+  vy: number;
+  /**
+   * Where the layout put it and how big it is, in rem, read once and again when the sheet
+   * resizes, so nothing reads the layout while a print moves. The picture is the top part of
+   * the box: `artH` of the box's `elH`, with the caption under it.
+   */
+  cx: number;
+  cy: number;
+  artW: number;
+  artH: number;
+  elH: number;
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/**
+ * The speed of a flick, in rem a second, from where the print was over the last moments. A
+ * pointer that stopped before letting go throws nothing.
+ */
+function throwVelocity(trail: { x: number; y: number; t: number }[], now: number) {
+  const a = trail[0];
+  const b = trail[trail.length - 1];
+  if (!a || !b || a === b || now - b.t > PRINT_THROW_WINDOW / 2) return { x: 0, y: 0 };
+  const dt = Math.max(b.t - a.t, 1) / 1000;
+  const v = { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
+  return Number.isFinite(v.x) && Number.isFinite(v.y) ? v : { x: 0, y: 0 };
+}
 
 export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKey = 'card-positions-v2') {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -68,8 +100,55 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       el.style.zIndex = String(s.z);
       topZ = Math.max(topZ, s.z);
     }
-    return { el, slug, dx: s?.dx ?? 0, dy: s?.dy ?? 0, rest, angle: new Spring(rest), height: new Spring(0), ground: 0 };
+    return { el, slug, dx: s?.dx ?? 0, dy: s?.dy ?? 0, rest, angle: new Spring(rest), height: new Spring(0), ground: 0, vx: 0, vy: 0, cx: 0, cy: 0, artW: 0, artH: 0, elH: 0 };
   });
+
+  // The sheet's size and each print's layout box, in rem. A ResizeObserver catches font size
+  // changes too, which don't fire a window resize.
+  let sheetW = 0;
+  let sheetH = 0;
+  const measure = () => {
+    const r = rem();
+    sheetW = sheet.offsetWidth / r;
+    sheetH = sheet.offsetHeight / r;
+    for (const c of cards) {
+      const art = c.el.querySelector<HTMLElement>('[data-card-art]') ?? c.el;
+      c.cx = (c.el.offsetLeft + c.el.offsetWidth / 2) / r;
+      c.cy = (c.el.offsetTop + c.el.offsetHeight / 2) / r;
+      c.artW = art.offsetWidth / r;
+      c.artH = art.offsetHeight / r;
+      c.elH = c.el.offsetHeight / r;
+    }
+  };
+  measure();
+  new ResizeObserver(measure).observe(sheet);
+
+  // A print's middle may not leave the sheet, so it can't be lost past the edge.
+  const bounds = (c: Card) => ({ minX: -c.cx, maxX: sheetW - c.cx, minY: -c.cy, maxY: sheetH - c.cy });
+
+  /** Slide a flicked print on by dt seconds, slowing, and bouncing off the sheet's edges. */
+  const glide = (c: Card, dt: number) => {
+    const speed = Math.hypot(c.vx, c.vy);
+    if (speed > PRINT_MAX_SPEED) {
+      c.vx *= PRINT_MAX_SPEED / speed;
+      c.vy *= PRINT_MAX_SPEED / speed;
+    }
+    c.dx += c.vx * dt;
+    c.dy += c.vy * dt;
+    const slow = Math.exp(-PRINT_FRICTION * dt);
+    c.vx *= slow;
+    c.vy *= slow;
+    const b = bounds(c);
+    if (c.dx < b.minX || c.dx > b.maxX) {
+      c.dx = clamp(c.dx, b.minX, b.maxX);
+      c.vx = -c.vx * PRINT_EDGE_BOUNCE;
+    }
+    if (c.dy < b.minY || c.dy > b.maxY) {
+      c.dy = clamp(c.dy, b.minY, b.maxY);
+      c.vy = -c.vy * PRINT_EDGE_BOUNCE;
+    }
+    if (Math.hypot(c.vx, c.vy) < PRINT_SLEEP_SPEED) c.vx = c.vy = 0;
+  };
 
   const draw = (c: Card) => {
     const h = c.height.value;
@@ -110,6 +189,8 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     for (const c of moving) {
       // When the pointer stops, the tilt eases back, as if the card swings level under the hand.
       if (c.el.classList.contains('is-held')) c.angle.target = c.rest + (c.angle.target - c.rest) * Math.pow(0.9, dt * 60);
+      const held = c.el.classList.contains('is-held');
+      if (!held && (c.vx || c.vy)) glide(c, dt);
       if (reduceMotion.matches) {
         c.angle.snap();
         c.height.snap();
@@ -121,13 +202,15 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       // The height spring works in rem rather than a scale near 1, so it's settled at a looser
       // tolerance: a hundredth of a rem is well under a pixel.
       const landed = Math.abs(c.height.value - c.height.target) < 0.01 && Math.abs(c.height.velocity) < 0.1;
-      if (c.angle.settled && landed && !c.el.classList.contains('is-held')) {
+      if (c.angle.settled && landed && !held && !c.vx && !c.vy) {
         c.angle.snap();
         c.height.snap();
         draw(c);
         moving.delete(c);
         c.el.style.willChange = '';
         c.el.classList.remove('is-moving');
+        // A glide can end after a click has opened the work, so the spot is kept here too.
+        save();
       }
     }
     frame = moving.size ? requestAnimationFrame(tick) : 0;
@@ -149,8 +232,12 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     animate(c);
   };
 
-  const drop = (c: Card) => {
+  const drop = (c: Card, vx = 0, vy = 0) => {
     c.el.classList.remove('is-held');
+    if (!reduceMotion.matches) {
+      c.vx = vx;
+      c.vy = vy;
+    }
     c.height.target = c.ground;
     c.angle.target = c.rest;
     animate(c);
@@ -193,6 +280,11 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (moving.has(c) && el.classList.contains('is-held')) return;
+      // A press on a sliding print catches it, and doesn't count as a click to open it.
+      if (c.vx || c.vy) {
+        c.vx = c.vy = 0;
+        swallowClickUntil = Infinity;
+      }
 
       const touch = e.pointerType === 'touch';
       const id = e.pointerId;
@@ -205,21 +297,16 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       let state: 'waiting' | 'held' | 'gone' = 'waiting';
       let holdTimer = 0;
 
-      // The card's middle may not leave the sheet, so a card can't be lost past the edge.
-      const bounds = () => {
-        const r = rem();
-        const cx = (el.offsetLeft + el.offsetWidth / 2) / r;
-        const cy = (el.offsetTop + el.offsetHeight / 2) / r;
-        return { minX: -cx, maxX: sheet.offsetWidth / r - cx, minY: -cy, maxY: sheet.offsetHeight / r - cy };
-      };
-      let b = bounds();
+      let b = bounds(c);
+      // Where the print was over the last moments, in sheet rem, for the speed of a flick.
+      const trail: { x: number; y: number; t: number }[] = [];
       // The root font size, read once per drag. Reading it on every move would make the browser
       // recalculate styles each time, straight after draw() has changed a transform.
       let r = rem();
 
       const pickUp = () => {
         state = 'held';
-        b = bounds();
+        b = bounds(c);
         r = rem();
         el.setPointerCapture(id);
         lift(c);
@@ -264,6 +351,8 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         lastX = ev.clientX;
         lastY = ev.clientY;
         lastT = ev.timeStamp;
+        trail.push({ x: c.dx, y: c.dy, t: ev.timeStamp });
+        while (trail.length > 2 && ev.timeStamp - trail[0].t > PRINT_THROW_WINDOW) trail.shift();
         draw(c);
       };
 
@@ -271,7 +360,8 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         if (ev.pointerId !== id) return;
         if (state === 'held') {
           swallowClickUntil = performance.now() + 100;
-          drop(c);
+          const v = ev.type === 'pointerup' ? throwVelocity(trail, ev.timeStamp) : { x: 0, y: 0 };
+          drop(c, v.x, v.y);
         }
         end();
       };
@@ -283,6 +373,8 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
 
       const end = () => {
         state = 'gone';
+        // A press that only caught a sliding print keeps the click that follows from opening it.
+        if (swallowClickUntil === Infinity) swallowClickUntil = performance.now() + 100;
         clearTimeout(holdTimer);
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);

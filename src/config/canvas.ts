@@ -57,6 +57,21 @@ export const PRESENT_MAX_WAIT = 4000;
 export const PRESENT_STAGGER = 45;
 export const PRESENT_TILT = 1.5;
 
+/**
+ * A print let go mid-flick slides on across the paper, a little less far than a disc, since paper
+ * drags on paper.
+ *   PRINT_THROW_WINDOW  ms of pointer movement before the release that set the throw's speed.
+ *   PRINT_FRICTION      how fast it slows, per second (an exponential decay).
+ *   PRINT_MAX_SPEED     the fastest it can go, in rem a second.
+ *   PRINT_SLEEP_SPEED   below this, in rem a second, it stops.
+ *   PRINT_EDGE_BOUNCE   the share of its speed it keeps when it meets the sheet's edge.
+ */
+export const PRINT_THROW_WINDOW = 80;
+export const PRINT_FRICTION = 8;
+export const PRINT_MAX_SPEED = 80;
+export const PRINT_SLEEP_SPEED = 0.4;
+export const PRINT_EDGE_BOUNCE = 0.4;
+
 /** While dragged, a card tilts with its speed: this many degrees per CSS px per ms, up to the limit. */
 export const CARD_TILT_PER_SPEED = 2;
 export const CARD_TILT_MAX = 4;
