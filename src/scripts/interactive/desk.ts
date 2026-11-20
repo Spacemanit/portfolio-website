@@ -59,10 +59,17 @@ export function shadowRule() {
 /** The one shadow for a single height, for things drawn once. */
 export const sunShadow = (height: number) => shadowRule()(height);
 
-/** A CSS colour such as the shadow's, split into a three.js colour and its alpha. */
+/**
+ * Any CSS colour, such as the shadow's, split into a three.js colour and its alpha. The browser
+ * reads it by painting one pixel, so hex, rgb() with percentages and named colours all work.
+ */
 export function splitAlpha(css: string) {
-  const [r = 0, g = 0, b = 0, a = 1] = (css.match(/[\d.]+%?/g) ?? []).map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : Number(v)));
-  return { color: new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace), alpha: a };
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  ctx.canvas.width = ctx.canvas.height = 1;
+  ctx.fillStyle = css;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+  return { color: new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace), alpha: a / 255 };
 }
 
 /** A rounded rectangle path centred on (cx, cy). */

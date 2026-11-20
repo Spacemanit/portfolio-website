@@ -167,7 +167,11 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   const [latteImage] = await Promise.all([loadImage(options.latte), sheetReady(view)]);
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = reduceMotion.matches;
-  reduceMotion.addEventListener('change', () => (reduced = reduceMotion.matches));
+  reduceMotion.addEventListener('change', () => {
+    reduced = reduceMotion.matches;
+    // Any ripples already running stop where they are.
+    if (reduced) for (const r of uniforms.uRipples.value) r.w = 0;
+  });
 
   const D = readLength('--mug-diameter');
   const H = readLength('--mug-height');
@@ -287,7 +291,8 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   // inside the wall instead of opening a gap.
   const coffeeR = outerAt(coffeeZ) - wall + 1.5;
   const sunDir = new THREE.Vector2(light.x, light.y);
-  const sunRise = light.z / sunDir.length();
+  // With the sun straight overhead the rim casts nowhere, so the rise is kept finite.
+  const sunRise = light.z / Math.max(sunDir.length(), 1e-3);
   sunDir.normalize();
   const shape = MUG_FOAM_SHAPE;
   const uniforms = {
@@ -553,8 +558,10 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   let ratio = 0;
   let box: DOMRect | null = null;
   const onScreen = () => {
-    box ??= canvas.getBoundingClientRect();
-    return box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight;
+    // While it slides in, the box is read fresh each frame and not kept, so hovers afterwards
+    // aren't measured against where the canvas was partway through the slide.
+    const b = sliding ? canvas.getBoundingClientRect() : (box ??= canvas.getBoundingClientRect());
+    return b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight;
   };
   function frameView() {
     ratio = pixelRatio();
@@ -593,7 +600,8 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     slopeSpeed.y += (dy / l) * strength;
   };
   const addRipple = (x: number, y: number, strength = 1) => {
-    if (Math.hypot(x, y) > coffeeR) return;
+    // Ripples move the surface and push the milk about, so they're motion too.
+    if (reduced || Math.hypot(x, y) > coffeeR) return;
     ripples[nextRipple].set(x, y, 0, strength);
     nextRipple = (nextRipple + 1) % ripples.length;
   };
@@ -615,6 +623,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   const stopSliding = (e: TransitionEvent) => {
     if (e.propertyName !== 'translate') return;
     sliding = false;
+    box = null;
     lean.set(0, 0);
     wake();
   };

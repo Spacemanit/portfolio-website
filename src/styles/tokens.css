@@ -168,13 +168,13 @@
     /* Eklavya's own jumbo cappuccino mug, from their photos: glossy navy outside, an amber glaze
        inside and a thin gold line on the lip. The amber is the mug's real glaze, an object's own
        colour like the lanyard's orange, not an accent. The coffee's colours are baked into
-       latte-art.webp, matched to Eklavya's close-up photo. The stain is the same coffee dried thin on paper.
-       Its colour is redder than it looks: a thin brown laid over the blue paper mixes to grey, so this
-       is the colour that comes out light coffee brown once it's over the paper. */
+       latte-banded.webp, matched to Eklavya's close-up photo. The stain is the same coffee dried thin on paper.
+       It's a muted, greyed brown, the colour of a dried coffee ring, and kept well clear of rust or
+       burnt orange, which the site never uses. Thin over the blue paper it reads as a faint tea-brown. */
     --glaze-navy: #1b1f47;
     --glaze-amber: #b5732f;
     --gold-lustre: #d8b36e;
-    --coffee-stain: #8f4510;
+    --coffee-stain: #6e4f38;
 
     /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
     --step-name: clamp(4.75rem, 2.7rem + 6.75vw, 9.5rem);

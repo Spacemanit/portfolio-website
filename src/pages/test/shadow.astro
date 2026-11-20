@@ -24,7 +24,7 @@ const dials = [
 
 <Base title="Shadow test" noindex>
   <main id="main" class="paper" data-paper>
-    <figure class="print" style={`background-image: url(${print})`} aria-label="A print, picked up"></figure>
+    <div class="print" style={`background-image: url(${print})`} role="img" aria-label="A print, picked up"></div>
     <canvas class="scene" data-coffee-mug aria-hidden="true"></canvas>
     <canvas class="scene" data-music-player aria-hidden="true"></canvas>
     <div class="controls" data-player-controls></div>
@@ -39,14 +39,14 @@ const dials = [
           <span class="name">
             {d.label} <output data-out={d.token} />
           </span>
-          <input type="range" min={d.min} max={d.max} step={d.step} data-token={d.token} data-unit={d.unit} />
+          <input type="range" name={d.token} min={d.min} max={d.max} step={d.step} data-token={d.token} data-unit={d.unit} />
           <span class="hint">{d.hint}</span>
         </label>
       ))
     }
     <label class="dial">
       <span class="name">Shadow colour</span>
-      <input type="color" data-colour />
+      <input type="color" name="shadow-colour" data-colour />
     </label>
     <p class="actions">
       <button type="button" data-copy>Copy the tokens</button>
@@ -131,8 +131,14 @@ const dials = [
       .filter((r) => r.dataset.token !== '--shadow-opacity')
       .map((r) => `    ${r.dataset.token}: ${r.value}${r.dataset.unit ?? ''};`);
     lines.push(`    --shadow-color: ${root.style.getPropertyValue('--shadow-color')};`);
-    await navigator.clipboard.writeText(lines.join('\n'));
-    copied.textContent = 'Copied';
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      copied.textContent = 'Copied';
+    } catch {
+      // Some browsers block the clipboard. The lines go to the console to copy from there.
+      console.log(lines.join('\n'));
+      copied.textContent = 'The browser blocked copying. The tokens are in the console.';
+    }
   });
 
   // The objects, each placed on the patch of paper. The paper is the sheet here and doesn't pan.
@@ -280,7 +286,13 @@ const dials = [
       color: var(--color-text);
       font: inherit;
       text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: var(--underline-offset);
       cursor: pointer;
+    }
+
+    .actions button:hover {
+      text-decoration-thickness: 2px;
     }
 
     .copied {
