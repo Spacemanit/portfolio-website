@@ -3,7 +3,7 @@
 // the same way, so they look like they sit on the same desk under the same light.
 
 import * as THREE from 'three';
-import type { Shadow } from '../shared/tokens';
+import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
 
 const rad = THREE.MathUtils.degToRad;
 
@@ -24,6 +24,45 @@ export function blurredFill(ctx: CanvasRenderingContext2D, color: string, deviat
   shape();
   ctx.fill();
   ctx.restore();
+}
+
+/**
+ * The one sun over the sheet, from --sun-x and --sun-y in tokens.css: a direction with x right,
+ * y up the page and z up off the paper. It isn't normalised.
+ */
+export function sun() {
+  return { x: readNumber('--sun-x'), y: readNumber('--sun-y'), z: 1 };
+}
+
+/**
+ * The one shadow on the sheet, read from the tokens once: shadowRule()(height) is what something
+ * `height` CSS px off the paper casts. It falls away from the sun by the height (plus
+ * --shadow-rest) times --shadow-length, and its blur grows with the height. x and y are in screen
+ * directions (y down), and the blur is a CSS blur radius, as in a box-shadow, so it matches the
+ * --shadow-lifted token the prints use. Keep the rule when it's needed every frame, since reading
+ * the tokens again each time is slow.
+ */
+export function shadowRule() {
+  const light = sun();
+  const rest = readLength('--shadow-rest');
+  const length = readNumber('--shadow-length');
+  const blur = readLength('--shadow-blur');
+  const soften = readNumber('--shadow-soften');
+  const color = readValue('--shadow-color');
+  return (height: number): Shadow => {
+    // Nothing lies perfectly flat, so everything casts from a little higher than it is.
+    const h = height + rest;
+    return { x: (-light.x / light.z) * length * h, y: (light.y / light.z) * length * h, blur: blur + soften * h, spread: 0, color };
+  };
+}
+
+/** The one shadow for a single height, for things drawn once. */
+export const sunShadow = (height: number) => shadowRule()(height);
+
+/** A CSS colour such as the shadow's, split into a three.js colour and its alpha. */
+export function splitAlpha(css: string) {
+  const [r = 0, g = 0, b = 0, a = 1] = (css.match(/[\d.]+%?/g) ?? []).map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : Number(v)));
+  return { color: new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace), alpha: a };
 }
 
 /** A rounded rectangle path centred on (cx, cy). */
@@ -65,6 +104,51 @@ export function shadowTexture(w: number, h: number, r: number, layers: Shadow[],
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+/**
+ * A drawn shadow for an object that turns. The sun doesn't turn with the object, so each layer is
+ * drawn centred and moved by its own offset on the paper, not inside the picture: the shadow falls
+ * down and to the right however the object lies, the way the prints' CSS shadows do. One quad per
+ * layer, so the cost is a quad or two more than a single picture.
+ */
+export class TurningShadow {
+  readonly meshes: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[];
+  private readonly offsets: { x: number; y: number }[];
+
+  constructor(w: number, h: number, r: number, layers: Shadow[], pad: number) {
+    const geometry = new THREE.PlaneGeometry(w + pad * 2, h + pad * 2);
+    this.offsets = layers.map((s) => ({ x: s.x, y: s.y }));
+    this.meshes = layers.map(
+      (s) =>
+        new THREE.Mesh(
+          geometry,
+          new THREE.MeshBasicMaterial({ map: shadowTexture(w, h, r, [{ ...s, x: 0, y: 0 }], pad), transparent: true, depthWrite: false }),
+        ),
+    );
+  }
+
+  /** Put it under an object whose middle is at (x, y) in the world, turned by `angle`. */
+  place(x: number, y: number, z: number, angle = 0, scale = 1) {
+    this.meshes.forEach((m, i) => {
+      // Down the page on screen is down in y in the world.
+      m.position.set(x + this.offsets[i].x * scale, y - this.offsets[i].y * scale, z);
+      m.rotation.z = angle;
+      m.scale.setScalar(scale);
+    });
+  }
+
+  set opacity(value: number) {
+    for (const m of this.meshes) m.material.opacity = value;
+  }
+
+  set visible(value: boolean) {
+    for (const m of this.meshes) m.visible = value;
+  }
+
+  set renderOrder(value: number) {
+    for (const m of this.meshes) m.renderOrder = value;
+  }
 }
 
 /**

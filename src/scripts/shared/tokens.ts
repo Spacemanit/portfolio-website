@@ -26,19 +26,6 @@ export interface Shadow {
   color: string;
 }
 
-/** A box-shadow token such as --shadow-lifted, split into its layers, with lengths in px. */
-export function readShadow(name: string): Shadow[] {
-  const rem = parseFloat(root().fontSize);
-  const px = (v: string) => (v.endsWith('rem') ? parseFloat(v) * rem : parseFloat(v)) || 0;
-  return readValue(name)
-    .split(/,(?![^(]*\))/)
-    .map((layer) => {
-      const color = /rgba?\([^)]*\)|#[0-9a-f]+/i.exec(layer)?.[0] ?? 'black';
-      const [x = '0', y = '0', blur = '0', spread = '0'] = layer.replace(color, '').trim().split(/\s+/);
-      return { x: px(x), y: px(y), blur: px(blur), spread: px(spread), color };
-    });
-}
-
 /** Run the callback again when the window or the browser font size changes, so lengths stay right. */
 export function onTokensChange(callback: () => void) {
   window.addEventListener('resize', callback);

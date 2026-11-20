@@ -1,0 +1,290 @@
+---
+// Tuning page for the sheet's one light and one shadow. Every object that casts a shadow is here
+// on a patch of paper: the mug, the ID card on its lanyard, the music player with its discs, and a
+// print shown picked up. The dials set the shadow tokens from tokens.css. The 3D objects draw their
+// shadows once when they load, so letting go of a dial reloads the page with the new values. The
+// print's CSS shadow follows the dial live. Values are kept in localStorage, and "Copy the tokens"
+// gives the lines to paste into tokens.css.
+import Base from '../../layouts/Base.astro';
+import print from '../../assets/projects/lume/cover.webp?url';
+
+// Each dial: the token, what it does, its range and step, and the unit it's written in.
+const dials = [
+  { token: '--sun-x', label: 'Sun left or right', hint: 'Below 0 the sun is to the left, so shadows fall right.', min: -1, max: 1, step: 0.01, unit: '' },
+  { token: '--sun-y', label: 'Sun up or down the page', hint: 'Above 0 the sun is up the page, so shadows fall down.', min: -1, max: 1, step: 0.01, unit: '' },
+  { token: '--shadow-length', label: 'Shadow length', hint: 'How far a shadow falls for each px of height.', min: 0, max: 1.5, step: 0.01, unit: '' },
+  { token: '--shadow-rest', label: 'Resting height', hint: 'Added to every height, so flat things still cast.', min: 0, max: 2, step: 0.0125, unit: 'rem' },
+  { token: '--shadow-blur', label: 'Blur at the paper', hint: 'The softness of a shadow from something at height 0.', min: 0, max: 1, step: 0.0125, unit: 'rem' },
+  { token: '--shadow-soften', label: 'Softening with height', hint: 'Extra blur for each px of height.', min: 0, max: 0.5, step: 0.01, unit: '' },
+  { token: '--shadow-opacity', label: 'Darkness', hint: 'The alpha of the shadow colour.', min: 0, max: 1, step: 0.01, unit: '' },
+  { token: '--lift-height', label: 'Lift height', hint: 'How high a picked-up print, disc or card rises.', min: 0, max: 10, step: 0.25, unit: 'rem' },
+  { token: '--lanyard-height', label: 'Strap height', hint: 'How high the strap casts from where it lies flat.', min: 0, max: 2, step: 0.0125, unit: 'rem' },
+];
+---
+
+<Base title="Shadow test" noindex>
+  <main id="main" class="paper" data-paper>
+    <figure class="print" style={`background-image: url(${print})`} aria-label="A print, picked up"></figure>
+    <canvas class="scene" data-coffee-mug aria-hidden="true"></canvas>
+    <canvas class="scene" data-music-player aria-hidden="true"></canvas>
+    <div class="controls" data-player-controls></div>
+    <canvas class="scene" data-id-card aria-hidden="true"></canvas>
+    <p class="visually-hidden" data-player-status aria-live="polite"></p>
+  </main>
+
+  <form class="dials" data-dials>
+    {
+      dials.map((d) => (
+        <label class="dial">
+          <span class="name">
+            {d.label} <output data-out={d.token} />
+          </span>
+          <input type="range" min={d.min} max={d.max} step={d.step} data-token={d.token} data-unit={d.unit} />
+          <span class="hint">{d.hint}</span>
+        </label>
+      ))
+    }
+    <label class="dial">
+      <span class="name">Shadow colour</span>
+      <input type="color" data-colour />
+    </label>
+    <p class="actions">
+      <button type="button" data-copy>Copy the tokens</button>
+      <button type="button" data-reset>Reset</button>
+      <span class="copied" data-copied aria-live="polite"></span>
+    </p>
+  </form>
+</Base>
+
+<script>
+  import { TRACKS as tracks } from '../../data/music';
+  import front from '../../assets/objects/id-card-front.webp?url';
+  import strap from '../../assets/objects/lanyard-print.webp?url';
+  import latte from '../../assets/objects/latte-banded.webp?url';
+
+  const KEY = 'shadow-test';
+  const root = document.documentElement;
+  const tokenStyle = getComputedStyle(root);
+  const paper = document.querySelector<HTMLElement>('[data-paper]')!;
+  const form = document.querySelector<HTMLFormElement>('[data-dials]')!;
+  const ranges = [...form.querySelectorAll<HTMLInputElement>('[data-token]')];
+  const colour = form.querySelector<HTMLInputElement>('[data-colour]')!;
+  const copied = form.querySelector<HTMLElement>('[data-copied]')!;
+
+  type Saved = Record<string, string>;
+  const saved: Saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+
+  // The shadow colour is one token, but it's two dials: the colour and its darkness.
+  const parseColour = (css: string) => {
+    const [r = 43, g = 42, b = 38, a = 1] = (css.match(/[\d.]+/g) ?? []).map(Number);
+    return { hex: '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''), alpha: a };
+  };
+  const original = parseColour(tokenStyle.getPropertyValue('--shadow-color'));
+  const colourCss = (hex: string, alpha: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgb(${n >> 16} ${(n >> 8) & 255} ${n & 255} / ${alpha})`;
+  };
+
+  // What tokens.css says, before anything saved is applied, so Reset can go back to it.
+  const read = (token: string, unit: string) => {
+    if (token === '--shadow-opacity') return String(original.alpha);
+    const v = parseFloat(tokenStyle.getPropertyValue(token));
+    // Registered lengths come back in px, and the dials are in rem.
+    return String(unit === 'rem' ? v / (parseFloat(tokenStyle.fontSize) || 16) : v);
+  };
+
+  const apply = () => {
+    for (const input of ranges) {
+      const token = input.dataset.token!;
+      const value = input.value + (input.dataset.unit ?? '');
+      form.querySelector(`[data-out="${token}"]`)!.textContent = value;
+      if (token !== '--shadow-opacity') root.style.setProperty(token, value);
+    }
+    const alpha = ranges.find((r) => r.dataset.token === '--shadow-opacity')!.value;
+    root.style.setProperty('--shadow-color', colourCss(colour.value, alpha));
+  };
+
+  for (const input of ranges) input.value = saved[input.dataset.token!] ?? read(input.dataset.token!, input.dataset.unit ?? '');
+  colour.value = saved.colour ?? original.hex;
+  apply();
+
+  const save = () => {
+    const next: Saved = { colour: colour.value };
+    for (const input of ranges) next[input.dataset.token!] = input.value;
+    localStorage.setItem(KEY, JSON.stringify(next));
+  };
+  // Dragging updates the print's shadow straight away. Letting go reloads, so the 3D objects
+  // draw their shadows again with the new values.
+  form.addEventListener('input', apply);
+  form.addEventListener('change', () => {
+    save();
+    location.reload();
+  });
+
+  form.querySelector('[data-reset]')!.addEventListener('click', () => {
+    localStorage.removeItem(KEY);
+    location.reload();
+  });
+
+  form.querySelector('[data-copy]')!.addEventListener('click', async () => {
+    const lines = ranges
+      .filter((r) => r.dataset.token !== '--shadow-opacity')
+      .map((r) => `    ${r.dataset.token}: ${r.value}${r.dataset.unit ?? ''};`);
+    lines.push(`    --shadow-color: ${root.style.getPropertyValue('--shadow-color')};`);
+    await navigator.clipboard.writeText(lines.join('\n'));
+    copied.textContent = 'Copied';
+  });
+
+  // The objects, each placed on the patch of paper. The paper is the sheet here and doesn't pan.
+  const view = { viewport: paper, sheet: paper, state: () => ({ x: 0, y: 0, scale: 1 }), onChange: () => {} };
+  const rem = parseFloat(tokenStyle.fontSize) || 16;
+  // Only the part of the paper left of the dials is used.
+  const w = (paper.clientWidth - form.offsetWidth) / rem - 2;
+  const h = paper.clientHeight / rem;
+  const hide = (el: Element | null) => () => el && ((el as HTMLElement).hidden = true);
+
+  const mug = document.querySelector<HTMLCanvasElement>('[data-coffee-mug]')!;
+  import('../../scripts/interactive/coffee-mug')
+    .then(({ mountCoffeeMug }) => mountCoffeeMug(mug, { view, place: { x: w * 0.16, y: h * 0.72 }, latte }))
+    .catch(hide(mug));
+
+  const card = document.querySelector<HTMLCanvasElement>('[data-id-card]')!;
+  import('../../scripts/interactive/id-card')
+    .then(({ mountIdCard }) => mountIdCard(card, { front, strap, view, place: { x: w * 0.55, y: h * 0.66 } }))
+    .catch(hide(card));
+
+  const player = document.querySelector<HTMLCanvasElement>('[data-music-player]')!;
+  const controls = document.querySelector<HTMLElement>('[data-player-controls]')!;
+  const status = document.querySelector<HTMLElement>('[data-player-status]')!;
+  import('../../scripts/interactive/music-player')
+    .then(({ mountMusicPlayer }) => mountMusicPlayer(player, { view, place: { x: w * 0.84, y: h * 0.3 }, tracks, controls, status }))
+    .catch(hide(player));
+</script>
+
+<style>
+  @layer components {
+    .paper {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      touch-action: none;
+      background:
+        linear-gradient(var(--paper-wash), var(--paper-wash)),
+        var(--paper-tile) var(--color-page);
+      background-blend-mode: normal, multiply;
+    }
+
+    /* The scripts size and place these round their objects. Presses are caught on the paper. */
+    .scene {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* A print as it looks picked up: grown and casting the lifted shadow at full strength. */
+    .print {
+      position: absolute;
+      left: 4rem;
+      top: 4rem;
+      width: 16rem;
+      aspect-ratio: 4 / 3;
+      margin: 0;
+      background: center / cover;
+      box-shadow: var(--shadow-lifted);
+      scale: var(--card-lift-scale);
+      rotate: -0.8deg;
+    }
+
+    .controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .controls :global([data-player-control]) {
+      position: absolute;
+      padding: 0;
+      border: 0;
+      background: none;
+      font-size: 0;
+      opacity: 0;
+    }
+
+    /* The dials sit on a patch of paper, like the view switcher, so they read over anything. */
+    .dials {
+      position: fixed;
+      top: var(--line);
+      right: var(--line);
+      bottom: var(--line);
+      width: min(20rem, 40vw);
+      overflow-y: auto;
+      padding: var(--line);
+      display: grid;
+      align-content: start;
+      gap: 1.25rem;
+      background: var(--color-page);
+      border-radius: var(--radius-patch);
+      font-family: var(--font-ui);
+      line-height: 1.35;
+      color: var(--color-text);
+    }
+
+    .dial {
+      display: grid;
+      gap: 0.375rem;
+    }
+
+    .name {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-inline);
+      font-weight: 600;
+    }
+
+    output {
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dial input[type='range'] {
+      width: 100%;
+      accent-color: var(--color-text);
+    }
+
+    .dial input[type='color'] {
+      width: 100%;
+      height: var(--target-min);
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    .hint {
+      color: var(--color-muted);
+      font-size: 0.875rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-inline) var(--line);
+      margin: 0;
+    }
+
+    .actions button {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--color-text);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .copied {
+      color: var(--color-muted);
+    }
+  }
+</style>

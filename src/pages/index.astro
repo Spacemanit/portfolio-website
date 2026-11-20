@@ -13,6 +13,7 @@ import WorkArea from '../components/canvas/WorkArea.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
 import cardFront from '../assets/objects/id-card-front.webp?url';
 import cardStrap from '../assets/objects/lanyard-print.webp?url';
+import latte from '../assets/objects/latte-banded.webp?url';
 
 // One ink filter per text, so each can bleed by its own amount.
 const inks = ['name', 'role', 'intro'] as const;
@@ -47,7 +48,8 @@ const inks = ['name', 'role', 'intro'] as const;
         <p class="t t-intro"><span class="fx" data-ink-text="intro">{site.shortText}</span></p>
       </div>
       {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
-      <!-- The player comes before the ID card, so the card lies on top where they meet. -->
+      <!-- The mug comes first and the player before the ID card, so the card lies on top where they meet. -->
+      <canvas class="coffee-mug" data-coffee-mug data-present data-latte={latte} aria-hidden="true"></canvas>
       <canvas class="music-player" data-music-player data-present aria-hidden="true"></canvas>
       <div class="player-controls" data-player-controls></div>
       <canvas
@@ -142,7 +144,7 @@ const inks = ['name', 'role', 'intro'] as const;
   import { createPresentation } from '../scripts/interactive/present';
   import { readNumber } from '../scripts/shared/tokens';
   import { CANVAS_RESTORE_KEY } from '../config/canvas';
-  import { ID_CARD_PLACE, MUSIC_PLAYER_PLACE } from '../config/canvas-layout';
+  import { COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE } from '../config/canvas-layout';
   import { TRACKS } from '../data/music';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
@@ -223,6 +225,22 @@ const inks = ['name', 'role', 'intro'] as const;
     if (presentation.active) presentation.addObject(player, load());
     else if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2000 });
     else setTimeout(load, 400);
+  }
+
+  // The coffee mug loads the same way. It's only decoration, so a reader skips it.
+  const mug = document.querySelector<HTMLCanvasElement>('[data-coffee-mug]');
+  if (mug) {
+    const load = () => {
+      const view = { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) };
+      return import('../scripts/interactive/coffee-mug')
+        .then(({ mountCoffeeMug }) => mountCoffeeMug(mug, { view, place: COFFEE_MUG_PLACE, latte: mug.dataset.latte ?? '' }))
+        .catch(() => {
+          mug.hidden = true;
+        });
+    };
+    if (presentation.active) presentation.addObject(mug, load());
+    else if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2500 });
+    else setTimeout(load, 500);
   }
   presentation.begin();
 </script>
@@ -402,6 +420,17 @@ const inks = ['name', 'role', 'intro'] as const;
     /* Like the ID card's: a box round the music player and its discs, moved by the script, taking
        no clicks. Its canvas comes first in the sheet, so the card lies on top. */
     .music-player {
+      position: absolute;
+      z-index: 2;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    /* The same for the coffee mug. It comes first in the sheet, so the card and player lie on top. */
+    .coffee-mug {
       position: absolute;
       z-index: 2;
       left: 0;

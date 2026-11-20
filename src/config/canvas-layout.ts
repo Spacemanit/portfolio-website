@@ -47,6 +47,12 @@ export const ID_CARD_PLACE = { x: CANVAS_START.x + 8, y: 98 };
  */
 export const MUSIC_PLAYER_PLACE = { x: CANVAS_START.x + 26, y: 88 };
 
+/**
+ * Where the coffee mug stands: left of the ID card's strap, about as far from the name as the
+ * music player is on the right, so the objects under the intro balance. It never moves.
+ */
+export const COFFEE_MUG_PLACE = { x: CANVAS_START.x - 22, y: 90 };
+
 /** The shape stand-ins take while a work has no image yet. */
 export const STAND_IN_RATIO = 4 / 3;
 

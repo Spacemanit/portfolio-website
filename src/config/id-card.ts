@@ -65,15 +65,10 @@ export const ID_CARD_FRAME_GAP_MAX = 100;
 export const ID_CARD_RATIO_SETTLE_FRAMES = 5;
 
 /**
- * Where the sun comes from: up the page, a little to the left, and high overhead, the direction
- * the lifted prints' shadow implies. x right, y up the page, z towards the viewer.
- */
-export const ID_CARD_SUN = { x: -0.2, y: 0.55, z: 1 };
-
-/**
  * How much of the direct light comes from all round and how much from the sun, as shares of π.
  * Together they add up to π on a surface facing up, which in three.js shows a colour exactly as
- * given. The music player shares this light.
+ * given. The music player and the mug share this light, which comes from the one sun, --sun-x
+ * and --sun-y in tokens.css.
  */
 export const ID_CARD_LIGHT = { ambient: 0.6, sun: 0.46 };
 

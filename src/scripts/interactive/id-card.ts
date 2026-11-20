@@ -16,8 +16,8 @@
 
 import * as THREE from 'three';
 import { Spring } from './spring';
-import { loadImage, onSheetPress, roundedRect, sheetCursor, shadowTexture, sheetReady, studioEnvironment, type Panel, type SheetView } from './desk';
-import { readLength, readNumber, readShadow, readValue, type Shadow } from '../shared/tokens';
+import { loadImage, onSheetPress, roundedRect, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, shadowRule, splitAlpha, TurningShadow, type Panel, type SheetView } from './desk';
+import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
 import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
 import {
   ID_CARD_ANTIALIAS_BELOW,
@@ -61,7 +61,6 @@ import {
   ID_CARD_SPIN_FRICTION,
   ID_CARD_STEPS_PER_SECOND,
   ID_CARD_LIGHT,
-  ID_CARD_SUN,
   ID_CARD_THROW_SPIN,
   ID_CARD_THROW_WINDOW,
   ID_CARD_VIEW_BLOCK,
@@ -176,7 +175,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // shadow: every shadow here is drawn once into a texture, which costs no extra pass per frame.
   scene.add(new THREE.AmbientLight(0xffffff, Math.PI * ID_CARD_LIGHT.ambient));
   const sun = new THREE.DirectionalLight(0xffffff, Math.PI * ID_CARD_LIGHT.sun);
-  sun.position.set(ID_CARD_SUN.x, ID_CARD_SUN.y, ID_CARD_SUN.z);
+  const light = sunDirection();
+  sun.position.set(light.x, light.y, light.z);
   scene.add(sun);
 
   // Everything is built at the card's size when the page opened. If the browser's font size
@@ -403,30 +403,34 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   cardRoot.add(cardLean);
   scene.add(cardRoot);
 
-  // Shadows drawn once: a tight one for the card at rest, and the prints' lifted shadow, which
-  // fades in as the card rises.
+  // Shadows drawn once, both the sheet's one shadow: for the card's thickness at rest, and for the
+  // lift height the prints use, which fades in as the card rises.
   const pad = 80;
   const shadowZ = 2;
-  const shadowPlane = (layers: Shadow[], w = cardW, h = cardH, r = corner) => {
+  const shadowPlane = (layers: Shadow[], w: number, h: number, r: number) => {
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(w + pad * 2, h + pad * 2),
       new THREE.MeshBasicMaterial({ map: shadowTexture(w, h, r, layers, pad), transparent: true, depthWrite: false }),
     );
-    // Above the strap, so a lifted card shades the strap under it as well as the paper.
-    mesh.position.z = shadowZ;
     mesh.renderOrder = 1;
-    scene.add(mesh);
     return mesh;
   };
-  const contactShadow = shadowPlane(readShadow('--id-card-contact-shadow'));
-  const liftedShadow = shadowPlane(readShadow('--shadow-lifted'));
-  // The clip's shadow, drawn the same way round the crimp and ring: they stand only a hair off the
-  // card, so a soft contact shadow is all they cast.
+  // The card turns, so its shadows on the paper keep their fall towards the bottom right by
+  // moving each layer along the sun rather than turning with the card.
+  const turningShadow = (layers: Shadow[]) => {
+    const shadow = new TurningShadow(cardW, cardH, corner, layers, pad);
+    // Above the strap, so a lifted card shades the strap under it as well as the paper.
+    shadow.renderOrder = 1;
+    scene.add(...shadow.meshes);
+    return shadow;
+  };
+  const contactShadow = turningShadow([sunShadow(thick)]);
+  const liftedShadow = turningShadow([sunShadow(readLength('--lift-height'))]);
+  // The clip's shadow, the same one round the crimp and ring: they stand only a hair off the card.
   const clipTop = crimpY + crimpH / 2;
   const clipBottom = slotY - ringR;
-  const clipShadow = shadowPlane(readShadow('--id-card-contact-shadow'), crimpW, clipTop - clipBottom, crimpH * 0.3);
+  const clipShadow = shadowPlane([sunShadow(crimpDepth)], crimpW, clipTop - clipBottom, crimpH * 0.3);
   const clipMiddle = (clipTop + clipBottom) / 2;
-  (clipShadow.material as THREE.MeshBasicMaterial).opacity = readNumber('--id-card-clip-shadow-opacity');
   // It falls on the card, so it rides with it.
   clipShadow.position.set(0, clipMiddle, thick / 2 + 0.06);
   cardLean.add(clipShadow);
@@ -654,8 +658,13 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   ribbon.frustumCulled = false;
   scene.add(ribbon);
 
-  // The strap's own shade on the paper: a copy of it, a little wider, a hair down and to the
-  // right of it, soft at both edges. Drawn, like every shadow here.
+  // The strap's own shade on the paper, the sheet's one shadow: a copy of the strap, widened by
+  // the shadow's blur so its edges are soft, moved away from the sun. How high it casts from
+  // changes along the strap. Lying flat it's --lanyard-height, and where it curves and tips onto
+  // its edge it stands as tall as it is wide, so there it casts a long shadow like a little wall.
+  const strapRule = shadowRule();
+  const strapHeight = readLength('--lanyard-height');
+  const strapShade = splitAlpha(strapRule(0).color);
   const shadeAlpha = document.createElement('canvas');
   shadeAlpha.width = 1;
   shadeAlpha.height = 64;
@@ -685,18 +694,18 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const shade = new THREE.Mesh(
     shadeGeometry,
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(readValue('--color-text')),
+      color: strapShade.color,
       alphaMap: new THREE.CanvasTexture(shadeAlpha),
       transparent: true,
-      opacity: readNumber('--lanyard-shade-opacity'),
+      opacity: strapShade.alpha,
       depthWrite: false,
+      // Its triangles wind clockwise as seen from above, so a front-only material culled the
+      // whole shade and the strap cast nothing.
+      side: THREE.DoubleSide,
     }),
   );
   shade.frustumCulled = false;
   scene.add(shade);
-  const shadeSpread = 1.5;
-  // Down on screen is down in y here, so the CSS-style offset flips.
-  const shadeShift = { x: readLength('--lanyard-shade-x'), y: -readLength('--lanyard-shade-y') };
 
   const curvePoints = Array.from({ length: n }, () => new THREE.Vector3());
   const curve = new THREE.CatmullRomCurve3(curvePoints, false, 'centripetal');
@@ -766,13 +775,23 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
         // reads forwards.
         rUv[q + 1] = columns[c];
       }
+      // The shade. Down on screen is down in y here, so the CSS-style offset flips. Flat, the
+      // whole strap's shade moves by the offset. On its edge it's a wall from the paper up, so
+      // its shade runs from its foot out to where its top edge's shadow lands, and widens by
+      // however much of that runs across the strap.
+      const cast = strapRule(strapHeight + ribbonW * Math.abs(sr) + p.z);
+      const shift = { x: cast.x, y: -cast.y };
+      const reachAcross = Math.abs(shift.x * ax + shift.y * ay);
+      const carry = 0.5 + 0.5 * cr;
+      const sw = (ribbonW / 2) * cr + (reachAcross * (1 - cr)) / 2 + cast.blur / 2;
+      const scx = p.x + shift.x * carry;
+      const scy = p.y + shift.y * carry;
       const so = s * 6;
-      const sw = (ribbonW / 2) * Math.max(cr, 0.35) + shadeSpread;
-      sPos[so] = p.x + ax * sw + shadeShift.x;
-      sPos[so + 1] = p.y + ay * sw + shadeShift.y;
+      sPos[so] = scx + ax * sw;
+      sPos[so + 1] = scy + ay * sw;
       sPos[so + 2] = 0.05;
-      sPos[so + 3] = p.x - ax * sw + shadeShift.x;
-      sPos[so + 4] = p.y - ay * sw + shadeShift.y;
+      sPos[so + 3] = scx - ax * sw;
+      sPos[so + 4] = scy - ay * sw;
       sPos[so + 5] = 0.05;
     }
     ribbonGeometry.attributes.position.needsUpdate = true;
@@ -1273,14 +1292,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     cardLean.rotation.set(leanX.value, leanY.value, 0);
     cardLean.scale.setScalar(scale.value);
     const up = clamp(lift.value / liftHeight, 0, 1);
-    for (const s of [contactShadow, liftedShadow]) {
-      s.position.x = shown.x;
-      s.position.y = shown.y;
-      s.rotation.z = shown.angle;
-      s.scale.setScalar(scale.value);
-    }
-    (contactShadow.material as THREE.MeshBasicMaterial).opacity = 1 - up;
-    (liftedShadow.material as THREE.MeshBasicMaterial).opacity = up;
+    for (const s of [contactShadow, liftedShadow]) s.place(shown.x, shown.y, shadowZ, shown.angle, scale.value);
+    contactShadow.opacity = 1 - up;
+    liftedShadow.opacity = up;
     // A shadow faded out is still a full quad to draw, so it's hidden instead.
     contactShadow.visible = up < 0.999;
     liftedShadow.visible = up > 0.001;
