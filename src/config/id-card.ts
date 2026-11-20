@@ -108,6 +108,13 @@ export const ID_CARD_MAX_SPIN = 0.4;
 export const ID_CARD_EDGE_BOUNCE = 0.45;
 
 /**
+ * A card hitting the coffee mug bounces off with this share of its speed, and turns by this share
+ * of the spin a real knock at that spot would give it, so a glancing hit on a corner swings it round.
+ */
+export const ID_CARD_MUG_BOUNCE = 0.35;
+export const ID_CARD_MUG_SPIN = 0.6;
+
+/**
  * A card held off-centre turns to trail behind the hand, closing this share of the gap each step
  * (60 a second). Turning all the way at once made it twitch with every small wobble of the pointer.
  */

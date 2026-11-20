@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { Spring } from './spring';
 import { loadImage, onSheetPress, roundedRect, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, shadowRule, splitAlpha, TurningShadow, type Panel, type SheetView } from './desk';
 import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
+import { mugFootprint, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from './physics';
 import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
 import {
   ID_CARD_ANTIALIAS_BELOW,
@@ -29,6 +30,8 @@ import {
   ID_CARD_DRAG_TILT_MAX,
   ID_CARD_DRAG_TILT_PER_SPEED,
   ID_CARD_EDGE_BOUNCE,
+  ID_CARD_MUG_BOUNCE,
+  ID_CARD_MUG_SPIN,
   ID_CARD_EDGE_ROUGHNESS,
   ID_CARD_FOV,
   ID_CARD_FRAME_GAP_MAX,
@@ -466,6 +469,36 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   };
   fitCard(card.x, card.y);
 
+  // The coffee mug, as circles in this canvas's units. It never moves, so they're worked out once,
+  // at the font size the page opened with, like everything else here.
+  const mugCircles = mugFootprint().map((c) => ({ x: c.x * rem, y: -c.y * rem, r: c.r * rem }));
+  /**
+   * Push the card out of the mug, wherever it's being worked out or drawn (`at`). The mug is
+   * taller than a lifted card, so even a card in the hand stops against its side. With `bounce`,
+   * the card's speed into the mug turns round, and a hit off its middle sets it turning.
+   */
+  const pushCardOffMug = (at: { x: number; y: number; angle: number }, bounce: boolean) => {
+    if (!mugSolid()) return;
+    const grown = Math.max(scale.value, 1);
+    for (const m of mugCircles) {
+      const box = { x: at.x, y: at.y, hw: (cardW / 2) * grown, hh: (fitH / 2) * grown, radius: corner, angle: at.angle };
+      const p = pushBoxOffCircle(box, m);
+      if (!p) continue;
+      at.x += p.nx * p.depth;
+      at.y += p.ny * p.depth;
+      const into = card.vx * p.nx + card.vy * p.ny;
+      if (!bounce || into >= 0) continue;
+      const j = -(1 + ID_CARD_MUG_BOUNCE) * into;
+      card.vx += j * p.nx;
+      card.vy += j * p.ny;
+      // Where it touched, from the card's middle: the point of the mug nearest the card.
+      const rx = m.x - p.nx * m.r - at.x;
+      const ry = m.y - p.ny * m.r - at.y;
+      const inertia = (cardW * cardW + fitH * fitH) / 12;
+      card.spin += ((rx * p.ny - ry * p.nx) * j * ID_CARD_MUG_SPIN) / inertia;
+    }
+  };
+
   /** A point on the card, from card coordinates to the paper. */
   const toWorld = (lx: number, ly: number, at: { x: number; y: number; angle: number } = card) => {
     const c = Math.cos(at.angle);
@@ -554,6 +587,21 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     py[i] = within(py[i], -sheetH + m, -m);
   };
 
+  /**
+   * Keep a point of strap out of the mug. Its last position moves with it, so the push doesn't
+   * turn into speed and set the strap trembling against the mug.
+   */
+  const keepOffMug = (i: number) => {
+    for (const m of mugCircles) {
+      const p = pushCircleOffCircle(px[i], py[i], ribbonW / 2, m);
+      if (!p) continue;
+      px[i] += p.nx * p.depth;
+      py[i] += p.ny * p.depth;
+      ox[i] += p.nx * p.depth;
+      oy[i] += p.ny * p.depth;
+    }
+  };
+
   // The first two points of each strand are fixed to the crimp, so both leave it straight up the
   // card, the way they're sewn in.
   const pins: [number, number, number][] = [
@@ -603,6 +651,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       const { fx, fy } = halfExtent();
       shown.x = within(pointer.x - (lx * c - ly * s), fx, sheetW - fx);
       shown.y = within(pointer.y - (lx * s + ly * c), -sheetH + fy, -fy);
+      // Drawn under the pointer, it still can't go into the mug.
+      pushCardOffMug(shown, false);
     }
     for (let i = 2; i < n - 2; i++) {
       shownX[i] = beforeX[i] + (px[i] - beforeX[i]) * t;
@@ -964,6 +1014,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       const lx = grab.dx * scale.value;
       const ly = grab.dy * scale.value;
       fitCard(pointer.x - (lx * c - ly * s), pointer.y - (lx * s + ly * c));
+      pushCardOffMug(card, false);
       // That's a jump, not a move, so it isn't drawn part way.
       remember();
       // The card flies on at the speed it was thrown and slides to a stop.
@@ -1046,6 +1097,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     card.vy = (y - card.y) / STEP;
     card.x = x;
     card.y = y;
+    pushCardOffMug(card, false);
   };
 
   /** A loose card slides on, slowing, and bounces off the sheet's edges. Returns how far it moved. */
@@ -1076,6 +1128,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       card.y = within(card.y, -sheetH + fy, -fy);
       card.vy = (card.y < -sheetH / 2 ? 1 : -1) * Math.abs(card.vy) * ID_CARD_EDGE_BOUNCE;
     }
+    pushCardOffMug(card, true);
     const moved = Math.hypot(card.x - x0, card.y - y0) + Math.abs(card.spin * STEP) * cardH;
     if (moved < ID_CARD_SLEEP_SPEED) card.vx = card.vy = card.spin = 0;
     return moved;
@@ -1142,6 +1195,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       if (pulled && it === 0) for (let i = 2; i < n - 2; i++) springBack(i);
       if (spreadMin > 0) for (let i = 3; i < n / 2 - 1; i++) pull(i, n - 1 - i, spreadMin, true, false, LANYARD_SPREAD_STRENGTH);
       for (let i = 2; i < n - 2; i++) keepOnSheet(i);
+      if (mugSolid()) for (let i = 2; i < n - 2; i++) keepOffMug(i);
     }
 
     if (held > 0 && !settling) {
@@ -1172,6 +1226,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       tether(meet, meet - 1);
       tether(meet, meet + 1);
     }
+    // The sweep can pull a point back into the mug. Better a strap a touch stretched than one through it.
+    if (mugSolid()) for (let i = 2; i < n - 2; i++) keepOffMug(i);
     if (held > 0) {
       ox[held] = px[held];
       oy[held] = py[held];
