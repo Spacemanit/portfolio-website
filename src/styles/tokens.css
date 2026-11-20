@@ -38,6 +38,26 @@
   inherits: true;
   initial-value: 0px;
 }
+@property --shadow-blur {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --shadow-rest {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --lift-height {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --lanyard-height {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 @property --id-card-width {
   syntax: '<length>';
   inherits: true;
@@ -74,6 +94,16 @@
   initial-value: 0px;
 }
 @property --disc-thickness {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --mug-diameter {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --mug-height {
   syntax: '<length>';
   inherits: true;
   initial-value: 0px;
@@ -134,6 +164,17 @@
     --centre-lilac: #bcb4d0;
     --centre-butter: #e6dca8;
     --centre-mist: #b4ccd6;
+
+    /* Eklavya's own jumbo cappuccino mug, from their photos: glossy navy outside, an amber glaze
+       inside and a thin gold line on the lip. The amber is the mug's real glaze, an object's own
+       colour like the lanyard's orange, not an accent. The coffee's colours are baked into
+       latte-banded.webp, matched to Eklavya's close-up photo. The stain is the same coffee dried thin on paper.
+       It's a muted, greyed brown, the colour of a dried coffee ring, and kept well clear of rust or
+       burnt orange, which the site never uses. Thin over the blue paper it reads as a faint tea-brown. */
+    --glaze-navy: #1b1f47;
+    --glaze-amber: #b5732f;
+    --gold-lustre: #d8b36e;
+    --coffee-stain: #6e4f38;
 
     /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
     --step-name: clamp(4.75rem, 2.7rem + 6.75vw, 9.5rem);
@@ -269,31 +310,48 @@
     --work-caption-leading: 1.4;
     --work-more-gap: 0.125rem;
 
-    /* A picked-up print grows by this much and gets the one shadow on the site. The shadow is the
-       warm black of the text, so it reads as the print's own shade on the paper. */
+    /* The light and the one shadow. There is a single sun over the sheet, up the page and a little
+       to the left: --sun-x and --sun-y are how far it leans, per unit of its height over the paper
+       (x right, y up the page). The 3D objects are lit from it, and everything on the sheet casts
+       the same shadow from it, worked out from one thing only, how high it stands off the paper.
+       Every height gets --shadow-rest added, because nothing on a desk lies perfectly flat, and a
+       2px card or a strap would otherwise cast almost nothing.
+         offset  the height × --shadow-length, away from the sun (down and a little right)
+         blur    --shadow-blur, plus --shadow-soften for each px of height, so higher is softer
+         colour  --shadow-color, the warm black of the text
+       Scripts get it from sunShadow() in src/scripts/interactive/desk.ts. CSS gets the lifted
+       print's below. --shadow-length is under 1 so shadows sit close, as on a lit desk, rather
+       than as long as a low sun would make them. */
+    --sun-x: -0.2;
+    --sun-y: 0.55;
+    --shadow-length: 0.4;
+    --shadow-rest: 0.5rem;
+    --shadow-blur: 0.125rem;
+    --shadow-soften: 0.14;
+    --shadow-color: rgb(43 42 38 / 0.2);
+
+    /* A picked-up print, disc or ID card rises --lift-height off the paper and grows by
+       --card-lift-scale. Its shadow is the one shadow above, for that height. */
     --card-lift-scale: 1.04;
-    --shadow-lifted:
-      0 1.75rem 3rem -1.25rem rgb(43 42 38 / 0.45),
-      0 0.5rem 1rem -0.5rem rgb(43 42 38 / 0.25);
+    --lift-height: 5rem;
+    --shadow-lifted: calc(var(--sun-x) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)) * -1)
+      calc(var(--sun-y) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)))
+      calc(var(--shadow-blur) + var(--shadow-soften) * (var(--lift-height) + var(--shadow-rest))) var(--shadow-color);
 
     /* The club ID card, a live 3D object. The lanyard is the real one, so its orange is the
        object's own colour, the same way colour on the sheet comes from the work images. The strap
-       is narrower than a real 20 mm one so it doesn't outweigh the card. The resting card gets a
-       tight contact shadow, and the lifted card fades into --shadow-lifted. */
+       is narrower than a real 20 mm one so it doesn't outweigh the card. Its shadows are the one
+       shadow, for the card's thickness at rest and --lift-height when it's picked up. */
     --id-card-width: 10rem;
     --id-card-thickness: 0.15rem;
     --id-card-edge: var(--pvc-white);
     --id-card-metal: var(--nickel);
-    --id-card-contact-shadow: 0 0.0625rem 0.25rem 0 rgb(43 42 38 / 0.4);
     --lanyard-width: 1.875rem;
     --lanyard-color: var(--codechef-orange);
     --lanyard-print: var(--codechef-print);
-    /* The strap's shade on the paper, a hair down and to the right like every shadow on the sheet. */
-    --lanyard-shade-opacity: 0.22;
-    --lanyard-shade-x: 0.8px;
-    --lanyard-shade-y: 1.4px;
-    /* How dark the clip's shadow is: the card's contact shadow, drawn round the clip at this strength. */
-    --id-card-clip-shadow-opacity: 0.3;
+    /* How high the strap's shade is cast from. It lies on the paper, but it's never quite flat,
+       and its loops stand up a little, so it casts like something a few px up. */
+    --lanyard-height: 0.5rem;
     /* The dark studio the card reflects, and the lighter one the clip's metal reflects. */
     --id-card-studio: #1d1d1d;
     --id-card-studio-metal: #767676;
@@ -313,12 +371,22 @@
     --player-screen-artist: var(--screen-text-dim);
     --player-screen-backlight: var(--screen-backlight);
     --player-studio: #1663a0;
-    --player-contact-shadow: 0 0.125rem 0.5rem 0 rgb(43 42 38 / 0.45), 0 0.5rem 1.5rem -0.25rem rgb(43 42 38 / 0.25);
     --disc-size: 5.3rem;
     --disc-thickness: 0.11rem;
     --disc-vinyl: var(--vinyl-black);
     --disc-centres: var(--centre-sage), var(--centre-lilac), var(--centre-butter), var(--centre-mist);
-    --disc-contact-shadow: 0 0.0625rem 0.25rem 0 rgb(43 42 38 / 0.45);
+
+    /* The coffee mug, a live 3D object fixed on the sheet. It's a little under real size next to
+       the ID card, so it doesn't outweigh the work. Its shadow is the one shadow, cast from every
+       height of the mug, so the top of the wall casts furthest and softest. The stain is a clear brown against the blue paper, but thin. */
+    --mug-diameter: 9.5rem;
+    --mug-height: 7.2rem;
+    --mug-glaze: var(--glaze-navy);
+    --mug-inner-glaze: var(--glaze-amber);
+    --mug-gold: var(--gold-lustre);
+    --mug-stain: var(--coffee-stain);
+    --mug-stain-edge-opacity: 0.5;
+    --mug-stain-fill-opacity: 0.18;
 
     /* An opened work: the full-screen view on the canvas and the case study pages share these,
        so they read as the same kind of page. */

@@ -1,0 +1,95 @@
+---
+// Test page for the coffee mug, on a patch of the canvas paper, so it can be tuned without the rest
+// of the sheet. The button plays the opening's slide-in again, to check the landing slosh.
+import Base from '../../layouts/Base.astro';
+import latte from '../../assets/objects/latte-banded.webp?url';
+---
+
+<Base title="Coffee mug test" noindex>
+  <main id="main" class="paper">
+    <div class="cell" data-cell>
+      <canvas class="scene" data-coffee-mug data-latte={latte} aria-hidden="true" />
+    </div>
+    <button class="replay" type="button" data-replay>Slide in again</button>
+  </main>
+</Base>
+
+<script>
+  const cells = [...document.querySelectorAll<HTMLElement>('[data-cell]')];
+  const replay = document.querySelector<HTMLButtonElement>('[data-replay]')!;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+  // The same slide the opening gives the 3D objects (present.ts).
+  const slideIn = (canvas: HTMLCanvasElement) => {
+    canvas.style.transition = 'none';
+    canvas.style.translate = 'calc(var(--present-card-slide) * -1) 0';
+    void canvas.offsetWidth;
+    canvas.style.transition = 'translate var(--duration-open) var(--ease-out)';
+    canvas.style.translate = '';
+  };
+
+  // Each cell is its own small sheet that doesn't pan, with the mug in its middle.
+  import('../../scripts/interactive/coffee-mug').then(({ mountCoffeeMug }) => {
+    for (const cell of cells) {
+      const canvas = cell.querySelector<HTMLCanvasElement>('[data-coffee-mug]')!;
+      const view = { viewport: cell, sheet: cell, state: () => ({ x: 0, y: 0, scale: 1 }), onChange: () => {} };
+      const place = { x: cell.clientWidth / 2 / rem, y: (cell.clientHeight * 0.45) / rem };
+      mountCoffeeMug(canvas, { view, place, latte: canvas.dataset.latte ?? '' })
+        .then(() => slideIn(canvas))
+        .catch(() => (canvas.hidden = true));
+    }
+  });
+  replay.addEventListener('click', () => cells.forEach((c) => slideIn(c.querySelector('canvas')!)));
+</script>
+
+<style>
+  @layer components {
+    .paper {
+      position: relative;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(var(--paper-wash), var(--paper-wash)),
+        var(--paper-tile) var(--color-page);
+      background-blend-mode: normal, multiply;
+    }
+
+    /* A cell is a sheet for its mug: the mug's canvas is placed inside it, and hovers are caught on it. */
+    .cell {
+      position: relative;
+      width: min(100%, 36rem);
+      height: 28rem;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .scene {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: block;
+      pointer-events: none;
+    }
+
+    .replay {
+      position: absolute;
+      left: var(--line);
+      bottom: var(--line);
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--color-text);
+      font: inherit;
+      font-family: var(--font-ui);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: var(--underline-offset);
+      cursor: pointer;
+    }
+
+    .replay:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+</style>

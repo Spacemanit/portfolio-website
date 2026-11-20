@@ -17,13 +17,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Spring } from './spring';
-import { onSheetPress, sheetCursor, shadowTexture, sheetReady, studioEnvironment, type SheetView } from './desk';
-import { readLength, readNumber, readShadow, readValue, type Shadow } from '../shared/tokens';
+import { onSheetPress, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, TurningShadow, type SheetView } from './desk';
+import { readLength, readNumber, readValue } from '../shared/tokens';
 import { unlockAudio, slotClick } from '../sound/audio';
 import { Deck, prepare } from '../sound/player';
 import type { Track } from '../../data/music';
 import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
-import { ID_CARD_LIGHT, ID_CARD_SUN } from '../../config/id-card';
+import { ID_CARD_LIGHT } from '../../config/id-card';
 import {
   DISC_APPROACH_MS,
   DISC_ARC,
@@ -384,7 +384,8 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   // from the same sun as the ID card. Metal ignores it and shows only the studio.
   scene.add(new THREE.AmbientLight(0xffffff, Math.PI * ID_CARD_LIGHT.ambient));
   const sun = new THREE.DirectionalLight(0xffffff, Math.PI * ID_CARD_LIGHT.sun);
-  sun.position.set(ID_CARD_SUN.x, ID_CARD_SUN.y, ID_CARD_SUN.z);
+  const light = sunDirection();
+  sun.position.set(light.x, light.y, light.z);
   scene.add(sun);
 
   // Materials
@@ -480,15 +481,11 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   // Its shadow on the paper, drawn once. The player never lifts.
   const pad = PLAYER_SHADOW_PAD;
   const shadowZ = 0.05;
-  const shadowMesh = (w: number, h: number, r: number, layers: Shadow[]) =>
-    new THREE.Mesh(
-      new THREE.PlaneGeometry(w + pad * 2, h + pad * 2),
-      new THREE.MeshBasicMaterial({ map: shadowTexture(w, h, r, layers, pad), transparent: true, depthWrite: false }),
-    );
-  const playerShadow = shadowMesh(W, L, W * PLAYER_CORNER, readShadow('--player-contact-shadow'));
-  playerShadow.position.z = shadowZ;
+  // The sheet's one shadow, for the player's thickness. The player lies at an angle, so its
+  // shadow is moved along the sun rather than turned with it.
+  const playerShadow = new TurningShadow(W, L, W * PLAYER_CORNER, [sunShadow(T)], pad);
   playerShadow.renderOrder = 1;
-  scene.add(playerShadow);
+  scene.add(...playerShadow.meshes);
 
   // Everything is built at the token sizes when the page opened. A later font size change scales
   // the drawing by k instead of rebuilding it, the same as the ID card.
@@ -506,8 +503,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   const player = { x: options.place.x * rem, y: -options.place.y * rem, angle: rad(PLAYER_ANGLE) };
   playerRoot.position.set(player.x, player.y, 0);
   playerRoot.rotation.z = player.angle;
-  playerShadow.position.set(player.x, player.y, shadowZ);
-  playerShadow.rotation.z = player.angle;
+  playerShadow.place(player.x, player.y, shadowZ, player.angle);
   const leanX = new Spring(0);
   const leanY = new Spring(0);
   const press = new Spring(0);
@@ -550,8 +546,9 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   const centres = readValue('--disc-centres')
     .split(/,(?![^(]*\))/)
     .map((c) => c.trim());
-  const contactLayers = readShadow('--disc-contact-shadow');
-  const liftedLayers = readShadow('--shadow-lifted');
+  // The sheet's one shadow, for a disc's thickness at rest and the prints' lift height in the hand.
+  const contactLayers = [sunShadow(discT)];
+  const liftedLayers = [sunShadow(readLength('--lift-height'))];
   const contactMap = shadowTexture(D, D, R, contactLayers, pad);
   const liftedMap = shadowTexture(D, D, R, liftedLayers, pad);
   const shadowGeometry = new THREE.PlaneGeometry(D + pad * 2, D + pad * 2);
