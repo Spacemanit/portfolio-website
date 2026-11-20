@@ -146,6 +146,9 @@ export const DISC_MAX_SPEED = 1600;
 export const DISC_EDGE_BOUNCE = 0.5;
 export const DISC_PLAYER_BOUNCE = 0.4;
 
+/** A disc hitting the coffee mug bounces off with this share of its speed. The mug never moves. */
+export const DISC_MUG_BOUNCE = 0.4;
+
 /** When a dropped disc meets the paper it bounces back up with this share of its speed. */
 export const DISC_BOUNCE = 0.25;
 

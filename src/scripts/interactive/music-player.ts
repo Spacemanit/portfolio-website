@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Spring } from './spring';
+import { mugFootprint, mugSolid, pushCircleOffCircle } from './physics';
 import { onSheetPress, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, TurningShadow, type SheetView } from './desk';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { unlockAudio, slotClick } from '../sound/audio';
@@ -44,6 +45,7 @@ import {
   DISC_LIFT,
   DISC_MAX_SPEED,
   DISC_PLAYER_BOUNCE,
+  DISC_MUG_BOUNCE,
   DISC_ROUGHNESS,
   DISC_SLEEP_SPEED,
   DISC_THROW_WINDOW,
@@ -781,6 +783,29 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     d.y = within(d.y, -sheetH + m, -m);
   }
 
+  // The coffee mug, as circles in this canvas's units. It never moves, so they're worked out once,
+  // at the font size the page opened with, like everything else here.
+  const mugCircles = mugFootprint().map((c) => ({ x: c.x * rem, y: -c.y * rem, r: c.r * rem }));
+
+  /** Push a disc out of the mug, which stays put, and bounce it off. Returns whether it hit. */
+  function pushOffMug(d: Disc) {
+    if (!mugSolid()) return false;
+    let hit = false;
+    for (const c of mugCircles) {
+      const p = pushCircleOffCircle(d.x, d.y, R, c);
+      if (!p) continue;
+      d.x += p.nx * p.depth;
+      d.y += p.ny * p.depth;
+      const into = d.vx * p.nx + d.vy * p.ny;
+      if (into < 0) {
+        d.vx -= (1 + DISC_MUG_BOUNCE) * into * p.nx;
+        d.vy -= (1 + DISC_MUG_BOUNCE) * into * p.ny;
+      }
+      hit = true;
+    }
+    return hit;
+  }
+
   /** Push a loose disc out of the player, as a circle against the player's rounded outline. Returns whether it hit. */
   function pushOffPlayer(d: Disc) {
     const l = toPlayer(d.x, d.y);
@@ -848,6 +873,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       d.vy = (d.y < -sheetH / 2 ? 1 : -1) * Math.abs(d.vy) * DISC_EDGE_BOUNCE;
     }
     pushOffPlayer(d);
+    pushOffMug(d);
     const now = Math.hypot(d.vx, d.vy);
     if (now < DISC_SLEEP_SPEED) d.vx = d.vy = 0;
     return now;
@@ -1086,6 +1112,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       d.x = pointer.x + held.dx;
       d.y = pointer.y + held.dy;
       fitDisc(d);
+      pushOffMug(d);
       d.lift.target = 0;
       d.scale.target = 1;
       d.state = 'free';
@@ -1289,6 +1316,8 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
         d.x = pointer.x + held.dx;
         d.y = pointer.y + held.dy;
         fitDisc(d);
+        // A held disc is carried below the mug's rim, so it stops against the mug's side.
+        pushOffMug(d);
       } else if (d.state === 'free' && (d.vx || d.vy)) {
         if (slide(d, dt) > 0) moving = true;
       }
@@ -1349,6 +1378,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       if (d.state !== 'free') continue;
       fitDisc(d);
       pushOffPlayer(d);
+      pushOffMug(d);
     }
     frameView(true, true);
     placeControls();
@@ -1372,6 +1402,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   discs.forEach((d) => {
     fitDisc(d);
     pushOffPlayer(d);
+    pushOffMug(d);
   });
   placePlayer();
   placeDiscs();

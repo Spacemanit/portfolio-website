@@ -31,6 +31,13 @@ export const MUG_GOLD_ARC = 20;
  */
 export const MUG_HANDLE = { top: 0.84, bottom: 0.36, reach: 0.23, width: 0.088, depth: 0.073, samples: 48, sides: 16 };
 
+/**
+ * The handle as other things bump into it, seen from above: it runs out from `handleFrom` to
+ * `handleTo` of the diameter from the mug's middle, and is two circles of `handleRadius` (a little
+ * over half its section, so nothing slips between them). Measured from the curve above.
+ */
+export const MUG_FOOTPRINT = { handleFrom: 0.5, handleTo: 0.735, handleRadius: 0.06 };
+
 /** The coffee's surface sits this share of the diameter below the top of the lip: nearly full, like the reference photo. */
 export const MUG_FILL_DEPTH = 0.025;
 
