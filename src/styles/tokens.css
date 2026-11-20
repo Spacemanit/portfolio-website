@@ -108,6 +108,11 @@
   inherits: true;
   initial-value: 0px;
 }
+@property --mug-carry-clearance {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 @property --duration-quick {
   syntax: '<time>';
   inherits: true;
@@ -386,6 +391,9 @@
        height of the mug, so the top of the wall casts furthest and softest. The stain is a clear brown against the blue paper, but thin. */
     --mug-diameter: 9.5rem;
     --mug-height: 7.2rem;
+    /* A print carried over the mug rises this far above its rim, so it clearly passes over the
+       top. Let go there, it settles onto the rim. */
+    --mug-carry-clearance: 1.5rem;
     --mug-glaze: var(--glaze-navy);
     --mug-inner-glaze: var(--glaze-amber);
     --mug-gold: var(--gold-lustre);

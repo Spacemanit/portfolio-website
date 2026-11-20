@@ -75,6 +75,12 @@ export const PRINT_EDGE_BOUNCE = 0.4;
 /** A print sliding into the coffee mug bounces off with this share of its speed. */
 export const PRINT_MUG_BOUNCE = 0.3;
 
+/**
+ * A print let go over the mug rests on its rim if the picture's middle is at least this many rem
+ * inside the rim. Any less and there isn't enough under it, so it comes off.
+ */
+export const PRINT_RIM_MARGIN = 0.75;
+
 /** While dragged, a card tilts with its speed: this many degrees per CSS px per ms, up to the limit. */
 export const CARD_TILT_PER_SPEED = 2;
 export const CARD_TILT_MAX = 4;

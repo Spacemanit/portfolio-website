@@ -22,6 +22,7 @@ import {
   PRINT_FRICTION,
   PRINT_MAX_SPEED,
   PRINT_MUG_BOUNCE,
+  PRINT_RIM_MARGIN,
   PRINT_SLEEP_SPEED,
   PRINT_THROW_WINDOW,
   TOUCH_SLOP,
@@ -45,7 +46,7 @@ interface Card {
   angle: Spring;
   /** How high it stands off the paper, in rem. */
   height: Spring;
-  /** The height it settles at when let go: the paper for now. */
+  /** The height it settles at when let go: 0 on the paper, or the mug's height on its rim. */
   ground: number;
   /** Its speed across the paper after a flick, in rem a second. */
   vx: number;
@@ -84,8 +85,10 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   // The two heights a print has a shadow drawn for, in rem. Length tokens come back in px.
   const liftHeight = readLength('--lift-height') / rem() || 5;
   const mugHeight = readLength('--mug-height') / rem() || 7.2;
+  // Carried over the mug, a print rises above the rim, so it never looks to pass through it.
+  const carryHeight = mugHeight + readLength('--mug-carry-clearance') / rem();
 
-  let saved: Record<string, { dx: number; dy: number; z: number }> = {};
+  let saved: Record<string, { dx: number; dy: number; z: number; h?: number }> = {};
   try {
     saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '{}') ?? {};
   } catch {
@@ -102,7 +105,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       el.style.zIndex = String(s.z);
       topZ = Math.max(topZ, s.z);
     }
-    return { el, slug, dx: s?.dx ?? 0, dy: s?.dy ?? 0, rest, angle: new Spring(rest), height: new Spring(0), ground: 0, vx: 0, vy: 0, cx: 0, cy: 0, artW: 0, artH: 0, elH: 0 };
+    return { el, slug, dx: s?.dx ?? 0, dy: s?.dy ?? 0, rest, angle: new Spring(rest), height: new Spring(s?.h ?? 0), ground: s?.h ?? 0, vx: 0, vy: 0, cx: 0, cy: 0, artW: 0, artH: 0, elH: 0 };
   });
 
   // The sheet's size and each print's layout box, in rem. A ResizeObserver catches font size
@@ -159,6 +162,33 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     }
   };
 
+  /** Whether any of the picture is over the mug, its handle included. */
+  const overMug = (c: Card) => mugSolid() && mug.some((m) => pushBoxOffCircle(artBox(c), m));
+
+  /** Whether the picture's middle is far enough inside the rim for the print to rest there. */
+  const onRim = (c: Card) => {
+    if (!mugSolid()) return false;
+    const b = artBox(c);
+    const body = mug[0];
+    return Math.hypot(b.x - body.x, b.y - body.y) < body.r - PRINT_RIM_MARGIN;
+  };
+
+  /** Move a print clear of the mug. A few passes, since pushing off one circle can touch another. */
+  const clearMug = (c: Card) => {
+    for (let i = 0; i < 4; i++) pushOffMug(c);
+  };
+
+  /** Where a print that's let go settles: on the rim if there's enough mug under it, or on the paper. */
+  const settle = (c: Card) => {
+    if (onRim(c)) {
+      c.ground = mugHeight;
+    } else {
+      if (overMug(c)) clearMug(c);
+      c.ground = 0;
+    }
+    c.height.target = c.ground;
+  };
+
   /** Slide a flicked print on by dt seconds, slowing, and bouncing off the sheet's edges. */
   const glide = (c: Card, dt: number) => {
     const speed = Math.hypot(c.vx, c.vy);
@@ -182,6 +212,11 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     }
     // Below the rim, the mug's side is in the way. Higher up, a print can pass over it.
     if (c.height.value < mugHeight) pushOffMug(c);
+    // Slid on top of the mug past its rim, it has nothing under it any more.
+    if (c.ground === mugHeight && !onRim(c)) {
+      clearMug(c);
+      c.ground = c.height.target = 0;
+    }
     if (Math.hypot(c.vx, c.vy) < PRINT_SLEEP_SPEED) c.vx = c.vy = 0;
   };
 
@@ -198,12 +233,22 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     c.el.style.setProperty('--lift', lift.toFixed(3));
     c.el.style.setProperty('--lift-high', high.toFixed(3));
   };
+
+  // A print saved partly over the mug, or saved on the rim when the layout has since moved, is
+  // put where it can rest before anything is drawn.
+  for (const c of cards) {
+    if (c.ground === mugHeight && onRim(c)) continue;
+    c.ground = 0;
+    c.height.value = c.height.target = 0;
+    if (overMug(c)) clearMug(c);
+    c.vx = c.vy = 0;
+  }
   cards.forEach(draw);
 
   const save = () => {
     const out: typeof saved = {};
     for (const c of cards) {
-      if (c.dx || c.dy || c.el.style.zIndex) out[c.slug] = { dx: c.dx, dy: c.dy, z: Number(c.el.style.zIndex) || 0 };
+      if (c.dx || c.dy || c.el.style.zIndex) out[c.slug] = { dx: c.dx, dy: c.dy, z: Number(c.el.style.zIndex) || 0, h: c.ground };
     }
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(out));
@@ -232,6 +277,11 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       } else {
         c.angle.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
         c.height.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
+      }
+      // A print landing on the rim stops there. The spring would carry it on down into the mug.
+      if (!held && c.ground === mugHeight && c.height.value < mugHeight) {
+        c.height.value = mugHeight;
+        c.height.velocity = Math.max(0, c.height.velocity);
       }
       draw(c);
       // The height spring works in rem rather than a scale near 1, so it's settled at a looser
@@ -263,7 +313,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   const lift = (c: Card) => {
     c.el.classList.add('is-held');
     c.el.style.zIndex = String(++topZ);
-    c.height.target = liftHeight;
+    c.height.target = overMug(c) ? carryHeight : liftHeight;
     animate(c);
   };
 
@@ -273,7 +323,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       c.vx = vx;
       c.vy = vy;
     }
-    c.height.target = c.ground;
+    settle(c);
     c.angle.target = c.rest;
     animate(c);
     save();
@@ -376,6 +426,8 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         const scale = canvas.state().scale;
         c.dx = clamp(c.dx + (ev.clientX - lastX) / scale / r, b.minX, b.maxX);
         c.dy = clamp(c.dy + (ev.clientY - lastY) / scale / r, b.minY, b.maxY);
+        // Over the mug, the print rises clear of the rim. Off it, it comes back to the usual lift.
+        c.height.target = overMug(c) ? carryHeight : liftHeight;
 
         // Smooth the horizontal speed a little, so the tilt doesn't flicker with every event.
         const dt = Math.max(1, ev.timeStamp - lastT);
@@ -435,7 +487,8 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       const c = cards.find((card) => card.el === el);
       if (!c || el.classList.contains('is-held')) return;
       if (!reduceMotion.matches) {
-        c.height.value = Math.max(liftHeight, c.ground);
+        // A print on the rim starts a little above it, so it never rises to land.
+        c.height.value = c.ground > liftHeight ? c.ground + 0.5 : liftHeight;
         c.angle.value = c.rest + tilt;
       }
       c.height.target = c.ground;
