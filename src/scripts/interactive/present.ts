@@ -17,6 +17,7 @@
 // Until the prints have landed the sheet can't be panned, so nobody wanders off onto empty paper.
 
 import { PRESENT_MAX_WAIT, PRESENT_STAGGER, PRESENT_TILT } from '../../config/canvas';
+import { OBJECT_LOAD_DELAY } from '../../config/desk-objects';
 import { readTime } from '../shared/tokens';
 
 interface Options {
@@ -187,8 +188,9 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
   // in, the canvas takes over the rest of the slide, so it's never live but unseen.
   const goLive = (obj: DeskObject) => {
     const { still, canvas } = obj;
-    if (!still || still.hidden) {
-      canvas.style.opacity = '';
+    // Without a picture there's nothing on the paper yet, so the canvas lands as it would have.
+    if (!still) {
+      slideIn(canvas);
       return;
     }
     const left = obj.slideEnd - performance.now();
@@ -240,8 +242,9 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
         // Nothing is waiting on the objects, so they load once the page has settled, one after another.
         objects.forEach((obj, i) => {
           const go = () => mountObject(obj);
-          if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 + i * 500 });
-          else setTimeout(go, 300 + i * 100);
+          const { idle, idleStep, timer, timerStep } = OBJECT_LOAD_DELAY;
+          if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: idle + i * idleStep });
+          else setTimeout(go, timer + i * timerStep);
         });
         return;
       }

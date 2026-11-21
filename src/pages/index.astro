@@ -16,6 +16,7 @@ import cardStrap from '../assets/objects/lanyard-print.webp?url';
 import latte from '../assets/objects/latte-banded.webp?url';
 import { Image } from 'astro:assets';
 import stillBoxes from '../data/desk-stills.json';
+import { STILL_REM_PX } from '../config/desk-objects';
 import mugStill from '../assets/objects/stills/coffee-mug.png';
 import playerStill from '../assets/objects/stills/music-player.png';
 import cardStill from '../assets/objects/stills/id-card.png';
@@ -36,7 +37,7 @@ const still = (name: keyof typeof stills) => {
   return {
     src,
     // Sheet px at the default font size. The picture was drawn at twice that.
-    width: Math.floor(box.w * 16),
+    width: Math.floor(box.w * STILL_REM_PX),
     style: `left: ${place.x + box.x}rem; top: ${place.y + box.y}rem; width: ${box.w}rem; height: ${box.h}rem`,
   };
 };
@@ -404,9 +405,6 @@ const still = (name: keyof typeof stills) => {
       user-select: none;
     }
 
-    /* The script makes this a box round the card and strap, and moves it with them. It takes no
-       clicks: the script catches presses on the card from the viewport, so everything under it
-       still works. z-index 2 keeps it under the prints, so a card slid onto a print goes under it. */
     /* The still picture of a 3D object, where its live canvas will lie (still.ts). */
     .desk-still {
       position: absolute;
@@ -416,6 +414,14 @@ const still = (name: keyof typeof stills) => {
       user-select: none;
     }
 
+    /* The reset makes images display: block, which would beat the hidden attribute. */
+    .desk-still[hidden] {
+      display: none;
+    }
+
+    /* The script makes this a box round the card and strap, and moves it with them. It takes no
+       clicks: the script catches presses on the card from the viewport, so everything under it
+       still works. z-index 2 keeps it under the prints, so a card slid onto a print goes under it. */
     .id-card {
       position: absolute;
       z-index: 2;
