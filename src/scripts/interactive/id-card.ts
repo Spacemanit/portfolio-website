@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { Spring } from './spring';
 import { loadImage, onSheetPress, roundedRect, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, shadowRule, splitAlpha, TurningShadow, type Panel, type SheetView } from './desk';
 import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
-import { mugFootprint, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from './physics';
+import { impact, mugFootprint, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from './physics';
 import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
 import {
   ID_CARD_ANTIALIAS_BELOW,
@@ -496,6 +496,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       const ry = m.y - p.ny * m.r - at.y;
       const inertia = (cardW * cardW + fitH * fitH) / 12;
       card.spin += ((rx * p.ny - ry * p.nx) * j * ID_CARD_MUG_SPIN) / inertia;
+      // Back in sheet rem, y down, for the mug: where it touched and how fast it came in.
+      impact(view.sheet, (m.x + p.nx * m.r) / rem, -(m.y + p.ny * m.r) / rem, -into / rem);
     }
   };
 

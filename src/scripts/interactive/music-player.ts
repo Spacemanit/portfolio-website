@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Spring } from './spring';
-import { mugFootprint, mugSolid, pushCircleOffCircle } from './physics';
+import { impact, mugFootprint, mugSolid, pushCircleOffCircle } from './physics';
 import { onSheetPress, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, TurningShadow, type SheetView } from './desk';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { unlockAudio, slotClick } from '../sound/audio';
@@ -800,6 +800,8 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       if (into < 0) {
         d.vx -= (1 + DISC_MUG_BOUNCE) * into * p.nx;
         d.vy -= (1 + DISC_MUG_BOUNCE) * into * p.ny;
+        // Back in sheet rem, y down, for the mug: where it touched and how fast it came in.
+        impact(view.sheet, (c.x + p.nx * c.r) / rem, -(c.y + p.ny * c.r) / rem, -into / rem);
       }
       hit = true;
     }

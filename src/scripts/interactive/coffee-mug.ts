@@ -1,8 +1,8 @@
 // Eklavya's coffee mug, as a live 3D object on the paper: a jumbo cappuccino mug in glossy navy
 // with an amber glaze inside and a gold line on the lip, traced from their photos. It's full of
-// cappuccino. The mug never moves, but the coffee does: a pointer crossing into the mug, or a tap,
-// sets it sloshing away from where it came in, ripples spread from under the pointer, and the
-// latte art drifts with it. It settles in about two seconds.
+// cappuccino. The mug never moves, but the coffee does: a pointer crossing into the mug, a tap, or
+// something knocking into it or landing on it sets it sloshing away from that side, ripples spread
+// from under the pointer, and the latte art drifts with it. It settles in about two seconds.
 //
 // Seen from straight above, a mug is only a ring, so the things that make it read as a mug are the
 // ones a photo from above has: the glossy lip catching the light, the coffee sitting below the rim
@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { blurredFill, loadImage, onSheetPress, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
+import type { Impact } from './physics';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { CANVAS_NO_PAN, SHEET_PRESS_ORDER } from '../../config/canvas';
 import { ID_CARD_LIGHT } from '../../config/id-card';
@@ -45,6 +46,7 @@ import {
   MUG_SHADOW,
   MUG_SLEEP,
   MUG_SLOSH,
+  MUG_IMPACT,
   MUG_STAIN,
   MUG_STEP_RATE,
   MUG_STUDIO,
@@ -774,6 +776,21 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     wake();
   });
   window.addEventListener('pointercancel', () => (press = null));
+
+  // A disc, the ID card or a print hitting the side or landing on the rim sloshes the coffee away
+  // from where it hit, and a ripple starts at the coffee's edge on that side.
+  view.sheet.addEventListener('desk-impact', (e) => {
+    const { x, y, strength } = (e as CustomEvent<Impact>).detail;
+    const p = { x: (x - options.place.x) * rem, y: -(y - options.place.y) * rem };
+    const d = Math.hypot(p.x, p.y);
+    if (d < 1e-6) kick(1, 0, strength * MUG_IMPACT.slosh);
+    else {
+      kick(-p.x, -p.y, strength * MUG_IMPACT.slosh);
+      const edge = Math.min(d, coffeeR * 0.9) / d;
+      addRipple(p.x * edge, p.y * edge, strength * MUG_IMPACT.ripple);
+    }
+    wake();
+  });
   window.addEventListener('resize', () => (box = null));
   window.addEventListener('scroll', () => (box = null), { capture: true, passive: true });
 

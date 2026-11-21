@@ -30,7 +30,7 @@ import {
   TOUCH_SLOP,
 } from '../../config/canvas';
 import { readLength, readNumber } from '../shared/tokens';
-import { mugFootprint, mugSolid, pushBoxOffCircle, type Box, type Circle } from './physics';
+import { impact, mugFootprint, mugSolid, pushBoxOffCircle, type Box, type Circle } from './physics';
 import { Spring } from './spring';
 
 interface CanvasControl {
@@ -162,6 +162,8 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       if (into < 0) {
         c.vx -= (1 + PRINT_MUG_BOUNCE) * into * p.nx;
         c.vy -= (1 + PRINT_MUG_BOUNCE) * into * p.ny;
+        // It touched the mug at the point of the circle nearest the print.
+        impact(sheet, m.x + p.nx * m.r, m.y + p.ny * m.r, -into);
       }
     }
   };
@@ -316,6 +318,8 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       // A print coming down onto the rim stops there. The spring would carry it on down into the
       // mug. One let go before it had risen that high is still on its way up, so it isn't caught.
       if (!held && c.ground === mugHeight && before >= mugHeight && c.height.value < mugHeight) {
+        const b = artBox(c);
+        impact(sheet, b.x, b.y, -c.height.velocity);
         c.height.value = mugHeight;
         c.height.velocity = Math.max(0, c.height.velocity);
       }

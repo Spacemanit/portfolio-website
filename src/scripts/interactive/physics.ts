@@ -5,7 +5,7 @@
 // y up), so they convert the circles once when they mount.
 
 import { COFFEE_MUG_PLACE } from '../../config/canvas-layout';
-import { MUG_FOOTPRINT, MUG_HANDLE, MUG_HANDLE_BEARING } from '../../config/coffee-mug';
+import { MUG_FOOTPRINT, MUG_HANDLE, MUG_HANDLE_BEARING, MUG_IMPACT } from '../../config/coffee-mug';
 import { readLength, readNumber } from '../shared/tokens';
 
 export interface Circle {
@@ -111,10 +111,20 @@ export function pushBoxOffCircle(b: Box, c: Circle): Push | null {
   return { nx: -(dx * cos - dy * sin), ny: -(dx * sin + dy * cos), depth };
 }
 
+/** What the mug hears when something hits or lands on it: where, in sheet rem, and how hard, from 0 to 1. */
+export interface Impact {
+  x: number;
+  y: number;
+  strength: number;
+}
+
 /**
- * Tell the mug something hit it or landed on it, at (x, y) in sheet rem, with a strength from 0
- * to 1, so its coffee can slosh.
+ * Tell the mug something hit it or landed on it at (x, y) in sheet rem, moving at `speed` rem a
+ * second, so its coffee can slosh. A touch too slow to count, such as something resting against
+ * the mug, sends nothing.
  */
-export function impact(sheet: HTMLElement, x: number, y: number, strength: number) {
-  sheet.dispatchEvent(new CustomEvent('desk-impact', { detail: { x, y, strength: Math.min(1, Math.max(0, strength)) } }));
+export function impact(sheet: HTMLElement, x: number, y: number, speed: number) {
+  const strength = Math.min(1, speed / MUG_IMPACT.speed);
+  if (!(strength >= MUG_IMPACT.least)) return;
+  sheet.dispatchEvent(new CustomEvent<Impact>('desk-impact', { detail: { x, y, strength } }));
 }
