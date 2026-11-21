@@ -115,10 +115,10 @@ export const MUG_RIPPLE = { speed: 60, wavelength: 20, width: 14, slope: 0.05, f
 /**
  * Something hitting the mug's side or landing on its rim sloshes the coffee away from where it hit.
  * At `speed` rem a second or faster it gives the tilt speed `slosh` (in slope per second) and a
- * ripple of `ripple` times a pointer's. Below `least` of that it's only resting against the mug,
- * so nothing happens.
+ * ripple of `ripple` times a pointer's, starting `edge` of the way out to the coffee's rim on that
+ * side. Below `least` of that it's only resting against the mug, so nothing happens.
  */
-export const MUG_IMPACT = { speed: 40, slosh: 0.9, ripple: 1.6, least: 0.05 };
+export const MUG_IMPACT = { speed: 40, slosh: 0.9, ripple: 1.6, edge: 0.9, least: 0.05 };
 
 /** A tap is a press that moves less than this many CSS px and lasts less than this many ms. */
 export const MUG_TAP = { distance: 8, time: 400 };

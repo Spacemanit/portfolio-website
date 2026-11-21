@@ -786,7 +786,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     if (d < 1e-6) kick(1, 0, strength * MUG_IMPACT.slosh);
     else {
       kick(-p.x, -p.y, strength * MUG_IMPACT.slosh);
-      const edge = Math.min(d, coffeeR * 0.9) / d;
+      const edge = Math.min(d, coffeeR * MUG_IMPACT.edge) / d;
       addRipple(p.x * edge, p.y * edge, strength * MUG_IMPACT.ripple);
     }
     wake();

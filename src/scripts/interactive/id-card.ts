@@ -491,13 +491,16 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       const j = -(1 + ID_CARD_MUG_BOUNCE) * into;
       card.vx += j * p.nx;
       card.vy += j * p.ny;
-      // Where it touched, from the card's middle: the point of the mug nearest the card.
-      const rx = m.x - p.nx * m.r - at.x;
-      const ry = m.y - p.ny * m.r - at.y;
+      // Where it touched, from the card's middle: the point of the mug nearest the card, which is
+      // out from the mug's middle the way the card is pushed.
+      const tx = m.x + p.nx * m.r;
+      const ty = m.y + p.ny * m.r;
+      const rx = tx - at.x;
+      const ry = ty - at.y;
       const inertia = (cardW * cardW + fitH * fitH) / 12;
       card.spin += ((rx * p.ny - ry * p.nx) * j * ID_CARD_MUG_SPIN) / inertia;
       // Back in sheet rem, y down, for the mug: where it touched and how fast it came in.
-      impact(view.sheet, (m.x + p.nx * m.r) / rem, -(m.y + p.ny * m.r) / rem, -into / rem);
+      impact(view.sheet, tx / rem, -ty / rem, -into / rem);
     }
   };
 

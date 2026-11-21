@@ -306,6 +306,12 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       // When the pointer stops, the tilt eases back, as if the card swings level under the hand.
       if (c.el.classList.contains('is-held')) c.angle.target = c.rest + (c.angle.target - c.rest) * Math.pow(0.9, dt * 60);
       const held = c.el.classList.contains('is-held');
+      // Reduced motion switched on mid-slide stops the print where it is, and one tipping off
+      // the mug is moved clear, the same as a drop without motion.
+      if (reduceMotion.matches && (c.vx || c.vy)) {
+        c.vx = c.vy = 0;
+        if (c.tipping && !held) settle(c);
+      }
       if (!held && (c.vx || c.vy)) glide(c, dt);
       const before = c.height.value;
       if (reduceMotion.matches) {
