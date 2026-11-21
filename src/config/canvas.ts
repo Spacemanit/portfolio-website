@@ -81,6 +81,14 @@ export const PRINT_MUG_BOUNCE = 0.3;
  */
 export const PRINT_RIM_MARGIN = 0.75;
 
+/**
+ * A print let go hanging off the rim tips and slides off outwards, starting at PRINT_TIP_SPEED and
+ * gathering PRINT_TIP_ACCEL, in rem a second and rem a second squared, until none of it is over the
+ * mug. Then it drops to the paper. Nothing drags on it while it tips, so it lands still moving.
+ */
+export const PRINT_TIP_SPEED = 4;
+export const PRINT_TIP_ACCEL = 70;
+
 /** While dragged, a card tilts with its speed: this many degrees per CSS px per ms, up to the limit. */
 export const CARD_TILT_PER_SPEED = 2;
 export const CARD_TILT_MAX = 4;
