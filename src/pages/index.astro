@@ -7,16 +7,39 @@ import Switcher from '../components/shared/Switcher.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 import { CANVAS_ONLY } from '../config/site';
-import { CANVAS_AREAS, CANVAS_START } from '../config/canvas-layout';
+import { CANVAS_AREAS, CANVAS_START, COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE } from '../config/canvas-layout';
 import { CANVAS_RESTORE_KEY, CANVAS_SCALE } from '../config/canvas';
 import WorkArea from '../components/canvas/WorkArea.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
 import cardFront from '../assets/objects/id-card-front.webp?url';
 import cardStrap from '../assets/objects/lanyard-print.webp?url';
 import latte from '../assets/objects/latte-banded.webp?url';
+import { Image } from 'astro:assets';
+import stillBoxes from '../data/desk-stills.json';
+import mugStill from '../assets/objects/stills/coffee-mug.png';
+import playerStill from '../assets/objects/stills/music-player.png';
+import cardStill from '../assets/objects/stills/id-card.png';
 
 // One ink filter per text, so each can bleed by its own amount.
 const inks = ['name', 'role', 'intro'] as const;
+
+// Each 3D object shows a still picture of itself until its live canvas has drawn, and keeps it if
+// WebGL never starts (src/scripts/interactive/still.ts). The boxes are in rem from the object's place.
+const stills = {
+  'coffee-mug': { src: mugStill, place: COFFEE_MUG_PLACE },
+  'music-player': { src: playerStill, place: MUSIC_PLAYER_PLACE },
+  'id-card': { src: cardStill, place: ID_CARD_PLACE },
+};
+const still = (name: keyof typeof stills) => {
+  const { src, place } = stills[name];
+  const box = stillBoxes[name];
+  return {
+    src,
+    // Sheet px at the default font size. The picture was drawn at twice that.
+    width: Math.floor(box.w * 16),
+    style: `left: ${place.x + box.x}rem; top: ${place.y + box.y}rem; width: ${box.w}rem; height: ${box.h}rem`,
+  };
+};
 ---
 
 <Base title={`${site.name}, ${site.role}`} chooseView>
@@ -49,9 +72,12 @@ const inks = ['name', 'role', 'intro'] as const;
       </div>
       {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
       <!-- The mug comes first and the player before the ID card, so the card lies on top where they meet. -->
+      <Image class="desk-still" {...still('coffee-mug')} densities={[1, 2]} alt="" loading="eager" data-still="coffee-mug" data-present />
       <canvas class="coffee-mug" data-coffee-mug data-present data-latte={latte} aria-hidden="true"></canvas>
+      <Image class="desk-still" {...still('music-player')} densities={[1, 2]} alt="" loading="eager" data-still="music-player" data-present />
       <canvas class="music-player" data-music-player data-present aria-hidden="true"></canvas>
       <div class="player-controls" data-player-controls></div>
+      <Image class="desk-still" {...still('id-card')} densities={[1, 2]} alt="" loading="eager" data-still="id-card" data-present />
       <canvas
         class="id-card"
         data-id-card
@@ -183,65 +209,52 @@ const inks = ['name', 'role', 'intro'] as const;
   const ink = createInk(start, () => canvas.state().scale);
   onPan.push(ink.rescale);
 
-  // The ID card needs three.js, which is large. On a fresh visit the page waits for it before
-  // presenting itself, so it loads straight away. Otherwise it loads once the page has settled.
-  // It can be moved anywhere on the sheet, and presses that miss the card and strap still pan
-  // the sheet.
+  // The 3D objects need three.js, which is large, so each shows its still picture first and the
+  // live canvas takes over once it has drawn (present.ts decides when they start). Without WebGL,
+  // or if a script fails to load, the canvas is hidden and the still stays.
+  const view = { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) };
+  const stillOf = (name: string) => document.querySelector<HTMLImageElement>(`[data-still="${name}"]`);
+  const failed = (...els: (HTMLElement | null)[]) => () => {
+    els.forEach((el) => el && (el.hidden = true));
+    return false;
+  };
+
+  // The ID card starts first, since it's in the opening view. It can be moved anywhere on the
+  // sheet, and presses that miss the card and strap still pan the sheet.
   const idCard = document.querySelector<HTMLCanvasElement>('[data-id-card]');
   if (idCard) {
-    const load = () => {
-      const { front = '', strap = '' } = idCard.dataset;
-      const view = { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) };
-      // Without WebGL, or if the script fails to load, the canvas is hidden rather than left
-      // describing a card nobody can see.
-      return import('../scripts/interactive/id-card')
+    const { front = '', strap = '' } = idCard.dataset;
+    presentation.addObject(stillOf('id-card'), idCard, () =>
+      import('../scripts/interactive/id-card')
         .then(({ mountIdCard }) => mountIdCard(idCard, { front, strap, view, place: ID_CARD_PLACE }))
-        .catch(() => {
-          idCard.hidden = true;
-        });
-    };
-    if (presentation.active) presentation.addObject(idCard, load());
-    else if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1500 });
-    else setTimeout(load, 300);
+        .then(() => true, failed(idCard)),
+    );
   }
 
-  // The music player loads the same way, and the opening waits for it too. Its discs have buttons
-  // for the keyboard, and a live region says what's playing.
+  // The player's discs have buttons for the keyboard, and a live region says what's playing.
   const player = document.querySelector<HTMLCanvasElement>('[data-music-player]');
   const playerControls = document.querySelector<HTMLElement>('[data-player-controls]');
   const playerStatus = document.querySelector<HTMLElement>('[data-player-status]');
   if (player && playerControls && playerStatus) {
-    const load = () => {
-      const view = { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) };
-      return import('../scripts/interactive/music-player')
+    presentation.addObject(stillOf('music-player'), player, () =>
+      import('../scripts/interactive/music-player')
         .then(({ mountMusicPlayer }) =>
           mountMusicPlayer(player, { view, place: MUSIC_PLAYER_PLACE, tracks: TRACKS, controls: playerControls, status: playerStatus }),
         )
-        .catch(() => {
-          player.hidden = true;
-          playerControls.hidden = true;
-        });
-    };
-    if (presentation.active) presentation.addObject(player, load());
-    else if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2000 });
-    else setTimeout(load, 400);
+        .then(() => true, failed(player, playerControls)),
+    );
   }
 
-  // The coffee mug loads the same way. It's only decoration, so a reader skips it.
+  // The mug is only decoration, so a reader skips it. It starts last.
   const mug = document.querySelector<HTMLCanvasElement>('[data-coffee-mug]');
   if (mug) {
-    const load = () => {
-      const view = { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) };
-      return import('../scripts/interactive/coffee-mug')
+    presentation.addObject(stillOf('coffee-mug'), mug, () =>
+      import('../scripts/interactive/coffee-mug')
         .then(({ mountCoffeeMug }) => mountCoffeeMug(mug, { view, place: COFFEE_MUG_PLACE, latte: mug.dataset.latte ?? '' }))
-        .catch(() => {
-          mug.hidden = true;
-        });
-    };
-    if (presentation.active) presentation.addObject(mug, load());
-    else if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2500 });
-    else setTimeout(load, 500);
+        .then(() => true, failed(mug)),
+    );
   }
+
   presentation.begin();
 </script>
 
@@ -394,6 +407,15 @@ const inks = ['name', 'role', 'intro'] as const;
     /* The script makes this a box round the card and strap, and moves it with them. It takes no
        clicks: the script catches presses on the card from the viewport, so everything under it
        still works. z-index 2 keeps it under the prints, so a card slid onto a print goes under it. */
+    /* The still picture of a 3D object, where its live canvas will lie (still.ts). */
+    .desk-still {
+      position: absolute;
+      z-index: 2;
+      max-width: none;
+      pointer-events: none;
+      user-select: none;
+    }
+
     .id-card {
       position: absolute;
       z-index: 2;

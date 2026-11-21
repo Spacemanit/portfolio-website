@@ -558,6 +558,8 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   const gl = renderer.getContext();
   const maxBuffer = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), 4096);
   let ratio = 0;
+  // Set only while the still picture is drawn (still.ts).
+  let stillRatio = 0;
   let box: DOMRect | null = null;
   const onScreen = () => {
     // While it slides in, the box is read fresh each frame and not kept, so hovers afterwards
@@ -566,7 +568,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     return b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight;
   };
   function frameView() {
-    ratio = pixelRatio();
+    ratio = stillRatio || pixelRatio();
     const side = half * 2 * k;
     const r = Math.min(ratio, maxBuffer / side, Math.sqrt(MUG_MAX_BUFFER_PIXELS) / side);
     canvas.style.width = canvas.style.height = `${side}px`;
@@ -826,4 +828,24 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   frameView();
   await renderer.compileAsync(scene, camera);
   renderer.render(scene, camera);
+
+  if (import.meta.env.DEV) {
+    const { registerStill } = await import('./still');
+    registerStill('coffee-mug', {
+      canvas,
+      sheet: view.sheet,
+      scale: () => view.state().scale,
+      place: options.place,
+      shoot: (r) => {
+        stillRatio = r;
+        frameView();
+        renderer.render(scene, camera);
+      },
+      restore: () => {
+        stillRatio = 0;
+        frameView();
+        renderer.render(scene, camera);
+      },
+    });
+  }
 }

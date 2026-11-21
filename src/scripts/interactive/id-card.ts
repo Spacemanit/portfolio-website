@@ -1567,4 +1567,21 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   contactShadow.visible = liftedShadow.visible = true;
   await renderer.compileAsync(scene, camera);
   wake();
+
+  if (import.meta.env.DEV) {
+    const { registerStill } = await import('./still');
+    const drawAt = (r: number) => {
+      ratio = r;
+      frameView(true, true);
+      draw();
+    };
+    registerStill('id-card', {
+      canvas,
+      sheet: view.sheet,
+      scale: () => view.state().scale,
+      place: options.place,
+      shoot: drawAt,
+      restore: () => drawAt(pixelRatio()),
+    });
+  }
 }

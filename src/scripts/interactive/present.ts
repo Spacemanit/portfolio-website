@@ -1,17 +1,23 @@
 // The opening on a fresh visit. The page shows the paper and the name on their own while the
-// prints decode and the ID card draws its first frame. Then the prints are set down on the paper
-// one after another from the name outwards, each landing like a print dropped by hand, and the
-// card slides in last.
+// prints and the still pictures of the 3D objects decode. Then the prints are set down on the
+// paper one after another from the name outwards, each landing like a print dropped by hand, and
+// the objects slide in last.
+//
+// The 3D objects don't hold the opening up. three.js starts loading once the pictures have
+// decoded, so it doesn't compete with them on a slow connection. An object that has drawn its
+// first frame by the time it lands slides in live. One that hasn't slides in as its still picture
+// (still.ts), and the live canvas fades in over it once it's ready. Without WebGL the picture stays.
 //
 // An inline script in index.astro decides whether this runs, before anything is painted: it adds
 // .is-presenting to <html>, which hides everything marked [data-present]. Coming back from a case
-// study it doesn't, so everything is already there. Without JavaScript nothing is hidden, and if
-// this script never runs, a CSS fallback shows the work after --present-fallback.
+// study it doesn't, so everything is already there, the objects as pictures until they've loaded.
+// Without JavaScript nothing is hidden, and if this script never runs, a CSS fallback shows the
+// work after --present-fallback.
 //
-// While it waits the sheet can't be panned, so nobody wanders off onto empty paper. The view
-// switcher sits outside the canvas and keeps working, for anyone who'd rather not wait.
+// Until the prints have landed the sheet can't be panned, so nobody wanders off onto empty paper.
 
 import { PRESENT_MAX_WAIT, PRESENT_STAGGER, PRESENT_TILT } from '../../config/canvas';
+import { readTime } from '../shared/tokens';
 
 interface Options {
   viewport: HTMLElement;
@@ -24,6 +30,20 @@ interface Options {
 
 const frames = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
+interface DeskObject {
+  /** The still picture, shown until the canvas has drawn. */
+  still: HTMLImageElement | null;
+  canvas: HTMLElement;
+  /** Loads and builds the live object. Resolves true once it has drawn, false if it failed. */
+  mount: () => Promise<boolean>;
+  /** Whether the mount worked, once it has settled. */
+  ok?: boolean;
+  /** Whether it's on the paper yet, as a picture or live. */
+  landed: boolean;
+  /** When the picture's slide in ends, so a canvas that takes over partway can finish it. */
+  slideEnd: number;
+}
+
 export function createPresentation({ viewport, sheet, start, setDown }: Options) {
   const root = document.documentElement;
   // The wait is counted from when the page opened, not from when this script arrived. On a
@@ -32,7 +52,7 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
   if (late) root.classList.remove('is-presenting');
   const active = root.classList.contains('is-presenting');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const objects: { el: HTMLElement; ready: Promise<unknown> }[] = [];
+  const objects: DeskObject[] = [];
   let revealed = false;
 
   // Every way of moving the sheet is stopped before the canvas script sees it. Listening on the
@@ -83,8 +103,8 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     clearAfter(el, 'opacity');
   };
 
-  // The card is thrown, not dropped: it slides in from the left a short way and stops, as it
-  // does when let go while moving.
+  // The objects are thrown, not dropped: each slides in from the left a short way and stops, as
+  // the card does when let go while moving.
   const slideIn = (el: HTMLElement) => {
     if (reduceMotion) {
       el.style.transition = 'opacity var(--duration-present-fade) var(--ease-out)';
@@ -114,7 +134,7 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
       const c = centre(el);
       return Math.hypot(c.x - o.x, c.y - o.y);
     };
-    const objectEls = new Set(objects.map((obj) => obj.el));
+    const objectEls = new Set<HTMLElement>(objects.flatMap((obj) => (obj.still ? [obj.still, obj.canvas] : [obj.canvas])));
     const flat = [...sheet.querySelectorAll<HTMLElement>('[data-present]')]
       .filter((el) => !objectEls.has(el))
       .map((el) => ({ el, d: distance(el) }))
@@ -127,7 +147,7 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
       el.style.opacity = '0';
       el.style.pointerEvents = 'none';
     });
-    objectEls.forEach((el) => (el.style.opacity = '0'));
+    objects.forEach((obj) => obj.still && (obj.still.style.opacity = '0'));
     root.classList.remove('is-presenting');
     void sheet.offsetWidth;
 
@@ -141,38 +161,103 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
       }, i * stagger);
     });
 
-    // The 3D objects land after the last print, or whenever they're ready if that's later. The
-    // sheet stays locked until then: the ID card takes presses from the viewport, not from its
-    // canvas, so it could otherwise be picked up while still invisible.
+    // The 3D objects land after the last print. The sheet unlocks then too: an object can only
+    // be picked up once it's live, and its canvas is shown as soon as it is.
     const after = flat.length * stagger;
-    setTimeout(unlock, after);
-    const due = performance.now() + after;
-    for (const obj of objects) {
-      obj.ready.then(() => setTimeout(() => slideIn(obj.el), Math.max(0, due - performance.now())));
+    setTimeout(() => {
+      unlock();
+      objects.forEach(land);
+    }, after);
+  };
+
+  // Puts an object on the paper: live if it has drawn by now, as its picture if not.
+  const land = (obj: DeskObject) => {
+    obj.landed = true;
+    if (obj.ok) {
+      if (obj.still) obj.still.hidden = true;
+      slideIn(obj.canvas);
+    } else if (obj.still) {
+      slideIn(obj.still);
+      obj.slideEnd = performance.now() + (reduceMotion ? 0 : readTime('--duration-open'));
     }
   };
+
+  // The live canvas fades in over the picture, which goes once it's covered. They show the same
+  // thing, so the fade only hides small differences in the light. If the picture is still sliding
+  // in, the canvas takes over the rest of the slide, so it's never live but unseen.
+  const goLive = (obj: DeskObject) => {
+    const { still, canvas } = obj;
+    if (!still || still.hidden) {
+      canvas.style.opacity = '';
+      return;
+    }
+    const left = obj.slideEnd - performance.now();
+    if (left > 0) {
+      canvas.style.translate = getComputedStyle(still).translate;
+      void canvas.offsetWidth;
+      canvas.style.transition = `opacity var(--duration-quick) var(--ease-out), translate ${Math.round(left)}ms var(--ease-out)`;
+      canvas.style.translate = '';
+      clearAfter(canvas, 'translate');
+    } else {
+      canvas.style.transition = 'opacity var(--duration-quick) var(--ease-out)';
+      clearAfter(canvas, 'opacity');
+    }
+    canvas.style.opacity = '';
+    setTimeout(() => (still.hidden = true), readTime('--duration-quick'));
+  };
+
+  const mountObject = (obj: DeskObject) =>
+    obj
+      .mount()
+      .then((ok) => (ok ? frames().then(() => true) : false))
+      .then((ok) => {
+        obj.ok = ok;
+        if (!ok) {
+          // The picture stays in its place, and takes over describing the object.
+          const label = obj.canvas.getAttribute('aria-label');
+          if (obj.still && label) obj.still.alt = label;
+          return;
+        }
+        if (obj.landed) goLive(obj);
+      });
 
   if (active) lock();
 
   return {
     active,
     /**
-     * A 3D object that has to be drawn before the page presents itself. `ready` settles once its
-     * first frame is on the canvas, or once it has failed and hidden itself.
+     * A 3D object with a still picture that shows until it has drawn. Its canvas stays clear
+     * until then. `mount` is called when it's time to load it.
      */
-    addObject(el: HTMLElement, ready: Promise<unknown>) {
-      if (!active) return;
-      objects.push({ el, ready: ready.then(frames, frames) });
+    addObject(still: HTMLImageElement | null, canvas: HTMLElement, mount: () => Promise<boolean>) {
+      canvas.style.opacity = '0';
+      // Without the opening, the pictures are already on the paper.
+      objects.push({ still, canvas, mount, landed: !active, slideEnd: 0 });
     },
-    /** Start waiting, once every object has been added. */
+    /** Start, once every object has been added. */
     begin() {
-      if (!active) return;
-      const images = [...sheet.querySelectorAll<HTMLImageElement>('[data-present] img')].map((img) => img.decode().catch(() => {}));
-      const cap = setTimeout(reveal, PRESENT_MAX_WAIT - performance.now());
-      Promise.all([...images, ...objects.map((o) => o.ready)]).then(() => {
+      if (!active) {
+        // Nothing is waiting on the objects, so they load once the page has settled, one after another.
+        objects.forEach((obj, i) => {
+          const go = () => mountObject(obj);
+          if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 + i * 500 });
+          else setTimeout(go, 300 + i * 100);
+        });
+        return;
+      }
+      const images = [...sheet.querySelectorAll<HTMLImageElement>('[data-present] img, img[data-present]')].map((img) =>
+        img.decode().catch(() => {}),
+      );
+      let begun = false;
+      const go = () => {
+        if (begun) return;
+        begun = true;
         clearTimeout(cap);
         reveal();
-      });
+        objects.forEach(mountObject);
+      };
+      const cap = setTimeout(go, PRESENT_MAX_WAIT - performance.now());
+      Promise.all(images).then(go);
     },
   };
 }

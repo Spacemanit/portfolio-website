@@ -1412,4 +1412,21 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   placeControls();
   await renderer.compileAsync(scene, camera);
   wake();
+
+  if (import.meta.env.DEV) {
+    const { registerStill } = await import('./still');
+    const drawAt = (r: number) => {
+      ratio = r;
+      frameView(true, true);
+      renderer.render(scene, camera);
+    };
+    registerStill('music-player', {
+      canvas,
+      sheet: view.sheet,
+      scale: () => view.state().scale,
+      place: options.place,
+      shoot: drawAt,
+      restore: () => drawAt(pixelRatio()),
+    });
+  }
 }
