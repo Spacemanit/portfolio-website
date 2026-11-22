@@ -543,6 +543,14 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         };
         requestAnimationFrame(wait);
       }),
+    /** Show a print at the lift height at once, so it can be measured there before it's set down. */
+    hold: (el: HTMLElement) => {
+      const c = cards.find((card) => card.el === el);
+      if (!c || reduceMotion.matches || el.classList.contains('is-held') || c.ground > liftHeight) return;
+      c.height.value = c.height.target = liftHeight;
+      c.height.velocity = 0;
+      draw(c);
+    },
     /**
      * Set a card down as if it had just been let go a little above the paper: it starts lifted,
      * leaning `tilt` degrees off its resting angle, and lands on the same spring as a drop.

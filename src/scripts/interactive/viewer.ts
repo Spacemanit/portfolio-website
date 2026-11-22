@@ -12,6 +12,8 @@ interface CardLookup {
   cardFor: (slug: string) => HTMLElement | null;
   /** Lifts a print and resolves when it's up (or a moment later), so opening starts from the lifted size. */
   pickUp: (el: HTMLElement) => Promise<void>;
+  /** Shows a print at the lift height without animating. */
+  hold: (el: HTMLElement) => void;
   /** Lets a lifted print down onto the paper. */
   setDown: (el: HTMLElement, tilt: number) => void;
 }
@@ -124,13 +126,21 @@ export function createViewer(cards: CardLookup) {
 
     if (onScreen) {
       const angle = Number(card.dataset.rotate) || 0;
+      // The print comes back the way it left: it shrinks to its lifted size, then is set down.
+      cards.hold(card);
+      const lifted = placeOver(to.getBoundingClientRect(), now, angle);
       lead
-        .animate([{ transform: 'none' }, { transform: placeOver(to.getBoundingClientRect(), now, angle) }], {
-          duration: readTime('--duration-open'),
-          easing: readEase('--ease-out'),
-          fill: 'forwards',
-        })
-        .finished.then(finish, finish);
+        .animate(
+          [
+            { transform: 'none', boxShadow: '0 0 0 transparent' },
+            { transform: lifted, boxShadow: 'var(--shadow-lifted)' },
+          ],
+          { duration: readTime('--duration-open'), easing: readEase('--ease-out'), fill: 'forwards' },
+        )
+        .finished.then(() => {
+          finish();
+          cards.setDown(card, 0);
+        }, finish);
     } else {
       // The visitor has scrolled past the image, so there's nothing to shrink back. Just fade.
       lead.animate([{ opacity: 1 }, { opacity: 0 }], rest);
