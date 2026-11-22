@@ -321,15 +321,18 @@
     --area-heading-size: 2.25rem;
     --area-heading-leading: 1.1;
     --area-line-gap: 0.25rem;
-    --work-title-size: 1.45rem;
+    /* Smaller screens open the sheet smaller (OPENING_FIT in src/config/canvas.ts), down to about
+       0.56. The work's type grows as the sheet shrinks, so it never shows smaller on screen than
+       the -on-screen sizes. --opening-scale is set on the html element by the script at the top of
+       the home page, and 0.8 is CANVAS_SCALE. */
+    --work-title-on-screen: 1.05rem;
+    --work-meta-on-screen: 0.75rem;
+    --work-title-size: max(1.45rem, calc(var(--work-title-on-screen) / var(--opening-scale, 0.8)));
     --work-title-leading: 1.25;
-    --work-meta-size: 1rem;
-    /* Phones open at about 0.6 scale (PHONE_VIEW in src/config/canvas.ts), so the work's type is
-       raised there to keep the captions at 11px or more on screen. The intro column is fixed in
-       rem, since viewport units inside a scaled sheet shrink with the scale. */
-    --work-title-size-phone: 1.75rem;
-    --work-meta-size-phone: 1.25rem;
-    --intro-width-phone: 28rem;
+    --work-meta-size: max(1rem, calc(var(--work-meta-on-screen) / var(--opening-scale, 0.8)));
+    /* The intro column in the tall (portrait) opening. It's in rem, since viewport units inside a
+       scaled sheet shrink with the scale. */
+    --intro-width-tall: 28rem;
     --work-caption-gap: 0.875rem;
     --work-caption-leading: 1.4;
     --work-more-gap: 0.125rem;

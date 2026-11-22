@@ -10,18 +10,16 @@ import { site } from '../../data/site';
 
 interface Props {
   area: AreaPlace;
-  /** The same section placed for phones (PHONE_AREAS). Only its x positions are used. */
-  phone?: AreaPlace;
 }
 
-const { area, phone = area } = Astro.props;
+const { area } = Astro.props;
 const words = site.areas[area.id];
 const projects = await getCollection('projects');
 const bySlug = new Map(projects.map((p) => [p.id, p]));
 const headingId = `area-${area.id}`;
 const round = (n: number) => Math.round(n * 100) / 100;
 
-// Every print's width, from its image's shape. Both layouts share these.
+// Every print's width, from its image's shape.
 const rows = area.rows.map((row) =>
   row.map((place) => {
     const project = bySlug.get(place.slug);
@@ -53,41 +51,40 @@ const pack = (place: AreaPlace) => {
   return { xs, middle };
 };
 const desk = pack(area);
-const small = pack(phone);
 
 const prints = rows.flatMap((items, r) =>
   items.map((it, i) => ({
     ...it,
     x: desk.xs[r][i],
-    xPhone: small.xs[r][i],
     y: area.top + HEADING_TO_ROW + r * ROW_PITCH,
     later: area.laterRows?.includes(r) ?? false,
   })),
 );
 ---
 
-<section class="area" aria-labelledby={headingId}>
-  <header class="head" data-present style={`--x: ${desk.middle}; --x-phone: ${small.middle}; --y: ${area.top}`}>
+<!--
+  On screens other than the one the layout was composed for, the whole section slides sideways to
+  stay the same distance from the screen's edge. The script at the top of <main> in index.astro
+  sets --product-dx and --brand-dx from OPENING_LAYOUT.
+-->
+<section class="area" aria-labelledby={headingId} style={`--dx: var(--${area.id}-dx, 0)`}>
+  <header class="head" data-present style={`--x: ${desk.middle}; --y: ${area.top}`}>
     <h2 id={headingId} class="heading">{words.heading}</h2>
     <p class="line">{words.line}</p>
   </header>
-  {prints.map((p) => <WorkCard project={p.project} print={p.print} image={p.image} x={p.x} xPhone={p.xPhone} y={p.y} width={p.width} rotate={p.rotate} later={p.later} />)}
+  {prints.map((p) => <WorkCard project={p.project} print={p.print} image={p.image} x={p.x} y={p.y} width={p.width} rotate={p.rotate} later={p.later} />)}
 </section>
 
 <style>
   @layer components {
     .head {
       position: absolute;
-      left: calc(var(--x) * 1rem);
+      left: calc((var(--x) + var(--dx)) * 1rem);
       top: calc(var(--y) * 1rem);
       z-index: 2;
       white-space: nowrap;
       transform: translateX(-50%);
       text-align: center;
-    }
-
-    :global(.is-phone) .head {
-      left: calc(var(--x-phone) * 1rem);
     }
 
     .heading {
