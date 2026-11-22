@@ -61,9 +61,6 @@ export const ID_CARD_VIEW_SPARE = 0.25;
  */
 export const ID_CARD_PAN_QUIET = 150;
 
-/** How far a picked-up card rises off the paper, as a share of its width. */
-export const ID_CARD_LIFT = 0.12;
-
 /**
  * A thrown card slides to a stop like the sheet after a flick: its speed falls by this rate per
  * second (an exponential decay), and its spin by the second rate.

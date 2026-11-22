@@ -129,9 +129,6 @@ export const DISC_GROOVE_LINE = 0.07;
 /** How far the vinyl's sheen stretches out from the middle, from 0 (a round spot) to 1. */
 export const DISC_ANISOTROPY = 0.75;
 
-/** A picked-up disc rises this many player thicknesses off the paper, so it clears the player. */
-export const DISC_LIFT = 1.6;
-
 /** A thrown disc slows by this rate per second (an exponential decay), like the ID card. */
 export const DISC_FRICTION = 6;
 

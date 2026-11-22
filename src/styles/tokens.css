@@ -343,7 +343,7 @@
     /* A picked-up print, disc or ID card rises --lift-height off the paper and grows by
        --card-lift-scale. Its shadow is the one shadow above, for that height. */
     --card-lift-scale: 1.04;
-    --lift-height: 5rem;
+    --lift-height: 3.5rem;
     --shadow-lifted: calc(var(--sun-x) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)) * -1)
       calc(var(--sun-y) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)))
       calc(var(--shadow-blur) + var(--shadow-soften) * (var(--lift-height) + var(--shadow-rest))) var(--shadow-color);

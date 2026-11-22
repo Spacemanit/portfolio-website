@@ -37,7 +37,6 @@ import {
   ID_CARD_HELD_SPIN_SMOOTHING,
   ID_CARD_HELD_STILL,
   ID_CARD_HELD_TURN,
-  ID_CARD_LIFT,
   ID_CARD_MAX_BUFFER_PIXELS,
   ID_CARD_MAX_PIXEL_RATIO,
   ID_CARD_MAX_PIXEL_RATIO_TOUCH,
@@ -132,7 +131,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const thick = readLength('--id-card-thickness');
   const ribbonW = readLength('--lanyard-width');
   const corner = cardW * ID_CARD_CORNER;
-  const liftHeight = cardW * ID_CARD_LIFT;
+  const liftHeight = readLength('--lift-height');
   const liftScale = readNumber('--card-lift-scale') || 1;
 
   // The renderer, the frame loop, the pixel ratio, the adaptive resolution and a lost graphics

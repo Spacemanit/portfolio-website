@@ -40,7 +40,6 @@ import {
   DISC_FRICTION,
   DISC_INSERT_MS,
   DISC_LAYOUT,
-  DISC_LIFT,
   DISC_MAX_SPEED,
   DISC_PLAYER_BOUNCE,
   DISC_MUG_BOUNCE,
@@ -615,7 +614,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   // shadow sits just under it, so it falls on any disc below.
   const gapZ = discT + 0.3;
   const restZ = (d: Disc) => shadowZ + 0.4 + discT / 2 + d.order * gapZ;
-  const liftHeight = T * DISC_LIFT;
+  const liftHeight = readLength('--lift-height');
   // A loaded disc runs through the slot half way up the player.
   const slotZ = T / 2;
   // Where a disc's middle is when it's fully in and when it's just outside the slot, in the player's y.
