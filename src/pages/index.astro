@@ -519,7 +519,7 @@ const still = (name: keyof typeof stills) => {
       z-index: 2;
       left: calc(var(--start-x) * 1rem);
       top: calc(var(--start-y) * 1rem);
-      width: min(var(--intro-width), 90vw);
+      width: min(var(--intro-width), var(--opening-vw) * 90);
       transform: translate(-50%, -50%);
       text-align: var(--text-align);
       /* Multiply with the paper underneath, so the ink looks soaked in rather than laid on top. */

@@ -187,9 +187,14 @@
     --coffee-stain: #6e4f38;
 
     /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
-    --step-name: clamp(4.75rem, 2.7rem + 6.75vw, 9.5rem);
-    --step-role: clamp(2.375rem, 1.7rem + 2vw, 3.2rem);
-    --step-intro: clamp(1.45rem, 1.15rem + 0.85vw, 1.75rem);
+    /* The name, role and intro steps grow with the window the page opened in. The canvas sets
+       --view-width once at load and keeps the composition it chose, so its text keeps its size
+       too: widening a tall window no longer grows the name past its narrow column. Pages that
+       don't set it follow the live window. */
+    --opening-vw: calc(var(--view-width, 100vw) / 100);
+    --step-name: clamp(4.75rem, 2.7rem + 6.75 * var(--opening-vw), 9.5rem);
+    --step-role: clamp(2.375rem, 1.7rem + 2 * var(--opening-vw), 3.2rem);
+    --step-intro: clamp(1.45rem, 1.15rem + 0.85 * var(--opening-vw), 1.75rem);
     --step-title: clamp(2.75rem, 1.75rem + 3vw, 4.5rem);
     --step-card-title: 1.75rem;
     --step-card-title-feature: 2.25rem;
