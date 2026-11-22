@@ -128,7 +128,7 @@ export const INK_BAKE_PAD = 0.5;
 /**
  * Phones get their own opening. A screen narrower than `query` fits `width` rem of sheet across,
  * at a scale held between `minScale` and `maxScale`, so every phone sees the same width of paper
- * and a print set to peek in 4rem peeks 4rem on all of them. The script that applies it is the
+ * and a print set to peek in 3rem peeks 3rem on all of them. The script that applies it is the
  * first thing inside <main> in index.astro, so it is decided before the first paint, once per load.
  * maxScale equals CANVAS_SCALE, so the print images sized for desktop are sharp on phones too.
  */

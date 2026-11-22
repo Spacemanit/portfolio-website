@@ -142,17 +142,17 @@ export const CANVAS_AREAS: AreaPlace[] = [
 export const PHONE_PLACES = {
   // y = min(nearest, -half + fromTop), where half is half the visible height in sheet rem.
   idCard: { x: -7, fromTop: 14, nearest: -26 },
-  coffeeMug: { x: 13, fromTop: 9, nearest: -26 },
+  coffeeMug: { x: 13, fromTop: 15, nearest: -26 },
   // y = max(nearest, half - fromBottom).
   musicPlayer: { x: 7, fromBottom: 1.5, nearest: 30 },
 };
 
 /**
- * The work on a phone. Only the x changes. The row nearest the screen's side peeks in 4rem (its
- * edge 16rem from the name, with the screen's side at 20), and the other row starts 2rem past the side.
+ * The work on a phone. Only the x changes. The row nearest the screen's side peeks in 3rem (its
+ * edge 17rem from the name, with the screen's side at 20), and the other row starts 2rem past the side.
  */
 export const PHONE_AREAS: AreaPlace[] = CANVAS_AREAS.map((area) =>
   area.side === 'left'
-    ? { ...area, edge: CANVAS_START.x - 16, shift: [6, 0] }
-    : { ...area, edge: CANVAS_START.x + 16, shift: [0, 6] },
+    ? { ...area, edge: CANVAS_START.x - 17, shift: [6, 0] }
+    : { ...area, edge: CANVAS_START.x + 17, shift: [0, 6] },
 );
