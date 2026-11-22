@@ -276,7 +276,20 @@ export function onSheetPress(viewport: HTMLElement, order: number, handle: (e: P
     const list: { order: number; handle: (e: PointerEvent) => void }[] = [];
     queue = list;
     pressQueues.set(viewport, list);
-    viewport.addEventListener('pointerdown', (e) => list.forEach((q) => q.handle(e)), { capture: true });
+    viewport.addEventListener(
+      'pointerdown',
+      (e) => {
+        // One object going wrong mustn't stop the others under it hearing the press.
+        for (const q of list) {
+          try {
+            q.handle(e);
+          } catch (err) {
+            reportError(err);
+          }
+        }
+      },
+      { capture: true },
+    );
   }
   queue.push({ order, handle });
   queue.sort((a, b) => b.order - a.order);

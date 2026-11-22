@@ -26,7 +26,8 @@ export const STILL_REM_PX = 16;
  * Frame gaps outside `frameGapMin` to `frameGapMax` ms say nothing about the device and aren't
  * counted: a longer one is a switched-away tab or a stalled page, and a shorter one is two frames
  * landing almost together. `settleFrames` frames are left out of the count after the pixel ratio
- * changes, while the new buffer is made.
+ * changes, while the new buffer is made. Nothing is judged for `startQuiet` ms after an object
+ * goes live, while the page is still busy loading, nor while the opening slides its canvas in.
  */
 export const DESK_OBJECT_ADAPTIVE = {
   slowFrame: 22,
@@ -38,4 +39,5 @@ export const DESK_OBJECT_ADAPTIVE = {
   frameGapMin: 3,
   frameGapMax: 100,
   settleFrames: 5,
+  startQuiet: 2000,
 };

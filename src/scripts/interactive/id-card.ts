@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { Spring } from './spring';
 import { createDeskObject } from './desk-object';
 import { DRAG_TILT_FADE, DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, HOVER_LEAN, THROW_WINDOW } from '../../config/handling';
-import { loadImage, onSheetPress, roundedRect, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, shadowRule, splitAlpha, TurningShadow, type Panel, type SheetView } from './desk';
+import { loadImage, roundedRect, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, shadowRule, splitAlpha, TurningShadow, type Panel, type SheetView } from './desk';
 import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
 import { impact, mugFootprint, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from './physics';
 import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
@@ -150,6 +150,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     step: (dt, now) => advance(dt, now),
     draw,
     restore: () => restoreStudios(),
+    atStart: () => atStart(),
     onPan: () => {
       if (grab) {
         // A wheel pan slides the sheet from under a carried card, so it's moved back under the pointer.
@@ -907,37 +908,32 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // Pointers already down on the sheet and not holding the card. A second finger joining a pan is
   // the start of a pinch, so the card leaves it to the sheet even when it lands on the card.
   const others = new Set<number>();
-  onSheetPress(
-    view.viewport,
-    SHEET_PRESS_ORDER.idCard,
-    (e) => {
-      // A press the other object on the sheet has already taken is left to it.
-      const free = e.button === 0 && !e.defaultPrevented && pressed < 0 && others.size === 0;
-      const pt = toPaper(e);
-      const target = free && !(e.target as Element).closest(NOT_THE_CARD) ? hitTest(pt.x, pt.y) : null;
-      if (!target) {
-        // Only fingers can pinch. A mouse press that opens a context menu may never send its
-        // release, and would leave the card refusing every later press.
-        if (e.pointerType === 'touch' && e.pointerId !== pressed) others.add(e.pointerId);
-        return;
-      }
-      try {
-        view.viewport.setPointerCapture(e.pointerId);
-      } catch {
-        // The pointer is already gone, so its release may never arrive. Leave it to the sheet.
-        return;
-      }
-      // Cancelling the press tells the sheet underneath not to pan. It isn't stopped, so the sheet
-      // still halts its glide.
-      e.preventDefault();
-      pressed = e.pointerId;
-      pending = { x: e.clientX, y: e.clientY, target };
-      pointer = pt;
-      lastMove = { x: pt.x, y: pt.y, t: performance.now() };
-      trail.length = 0;
-      wake();
-    },
-  );
+  obj.press(SHEET_PRESS_ORDER.idCard, (e) => {
+    // A press the other object on the sheet has already taken is left to it.
+    const free = e.button === 0 && !e.defaultPrevented && pressed < 0 && others.size === 0;
+    const pt = toPaper(e);
+    const target = free && !(e.target as Element).closest(NOT_THE_CARD) ? hitTest(pt.x, pt.y) : null;
+    if (!target) {
+      // Only fingers can pinch. A mouse press that opens a context menu may never send its
+      // release, and would leave the card refusing every later press.
+      if (e.pointerType === 'touch' && e.pointerId !== pressed) others.add(e.pointerId);
+      return;
+    }
+    try {
+      view.viewport.setPointerCapture(e.pointerId);
+    } catch {
+      // The pointer is already gone, so its release may never arrive. Leave it to the sheet.
+      return;
+    }
+    // Cancelling the press tells the sheet underneath not to pan. It isn't stopped, so the sheet
+    // still halts its glide.
+    e.preventDefault();
+    pressed = e.pointerId;
+    pending = { x: e.clientX, y: e.clientY, target };
+    pointer = pt;
+    lastMove = { x: pt.x, y: pt.y, t: performance.now() };
+    trail.length = 0;
+  });
 
   obj.pointer.on('move', (e) => {
     // Only the pointer holding the card moves it. Any other just leans the card on hover.
@@ -1419,8 +1415,13 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // Compile every shader before the first draw, so it doesn't stall the page doing it there. Both
   // shadows are shown for it, since three.js skips anything hidden.
   contactShadow.visible = liftedShadow.visible = true;
+  // Where the still picture shows the card. A lost graphics context only puts the picture back
+  // while the card is still there.
+  const opening = { x: card.x, y: card.y, angle: card.angle };
+  const atStart = () =>
+    !grab && Math.hypot(card.x - opening.x, card.y - opening.y) < 1 && Math.abs(card.angle - opening.angle) < 0.01;
   await renderer.compileAsync(scene, camera);
   wake();
 
-  obj.register();
+  await obj.start();
 }

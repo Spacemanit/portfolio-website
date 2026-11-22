@@ -42,7 +42,7 @@ export function mugFootprint(): Circle[] {
   const D = readLength('--mug-diameter') / rem || 9.5;
   const H = readLength('--mug-height') / rem || 7.2;
   const liftScale = readNumber('--card-lift-scale') || 1;
-  const liftHeight = readLength('--lift-height') / rem || 5;
+  const liftHeight = readLength('--lift-height') / rem || 3.5;
   const grow = (h: number) => 1 + ((liftScale - 1) * h) / liftHeight;
 
   const { x, y } = COFFEE_MUG_PLACE;

@@ -85,7 +85,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   const liftScale = readNumber('--card-lift-scale') || 1;
   const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   // The two heights a print has a shadow drawn for, in rem. Length tokens come back in px.
-  const liftHeight = readLength('--lift-height') / rem() || 5;
+  const liftHeight = readLength('--lift-height') / rem() || 3.5;
   const mugHeight = readLength('--mug-height') / rem() || 7.2;
   // Carried over the mug, a print rises above the rim, so it never looks to pass through it.
   const carryHeight = mugHeight + readLength('--mug-carry-clearance') / rem();
@@ -259,9 +259,10 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     // Higher is bigger, at the same rate the lift uses: --card-lift-scale at --lift-height.
     const size = scaleAt(h);
     c.el.style.transform = `translate(${c.dx}rem, ${c.dy}rem) rotate(${c.angle.value}deg) scale(${size})`;
-    // Two shadows are drawn once, for the lift and for the mug's rim, and only their opacity
-    // changes. Off the paper the lifted one fades in. Between the two heights they cross-fade,
-    // and above the rim the higher one stays on. Moving a shadow instead would mean painting it.
+    // Three shadows are drawn once, for resting flat, for the lift and for the mug's rim, and only
+    // their opacity changes. Off the paper the lifted one fades in as the resting one fades out.
+    // Between the two heights they cross-fade, and above the rim the higher one stays on. Moving a
+    // shadow instead would mean painting it.
     const high = clamp((h - liftHeight) / (mugHeight - liftHeight), 0, 1);
     const lift = clamp(h / liftHeight, 0, 1) * (1 - high);
     c.el.style.setProperty('--lift', lift.toFixed(3));

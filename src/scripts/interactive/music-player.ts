@@ -20,7 +20,7 @@ import { Spring } from './spring';
 import { impact, mugFootprint, mugSolid, pushCircleOffCircle } from './physics';
 import { createDeskObject } from './desk-object';
 import { DRAG_TILT_FADE, DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, HOVER_LEAN, THROW_WINDOW } from '../../config/handling';
-import { onSheetPress, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, TurningShadow, type SheetView } from './desk';
+import { sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, TurningShadow, type SheetView } from './desk';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { unlockAudio, slotClick } from '../sound/audio';
 import { Deck, prepare } from '../sound/player';
@@ -371,6 +371,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     step: (dt, now) => step(dt, now),
     draw: () => renderer.render(scene, camera),
     restore: () => restoreStudios(),
+    atStart: () => atStart(),
     // The hovers and the carried disc follow the pointer, which a pan has just moved away from.
     onPan: () => {
       if (held) {
@@ -1013,36 +1014,31 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     return null;
   }
 
-  onSheetPress(
-    view.viewport,
-    SHEET_PRESS_ORDER.musicPlayer,
-    (e) => {
-      // A press the other object on the sheet has already taken is left to it.
-      const free = e.button === 0 && !e.defaultPrevented && pressed < 0 && others.size === 0;
-      const pt = toPaper(e);
-      const target = free && !(e.target as Element).closest(NOT_OURS) ? hitTest(pt.x, pt.y) : null;
-      if (!target) {
-        if (e.pointerType === 'touch' && e.pointerId !== pressed) others.add(e.pointerId);
-        return;
-      }
-      try {
-        view.viewport.setPointerCapture(e.pointerId);
-      } catch {
-        return;
-      }
-      e.preventDefault();
-      // Audio unlocks only inside a press, so it's woken here, before any slide plays.
-      unlockAudio();
-      if (target.kind === 'disc') prepare(target.disc.track).catch(() => {});
-      pressed = e.pointerId;
-      pending = { x: e.clientX, y: e.clientY, target };
-      pointer = pt;
-      lastMove = { x: pt.x, y: pt.y, t: performance.now() };
-      trail.length = 0;
-      if (target.kind === 'button') press.target = 1;
-      wake();
-    },
-  );
+  obj.press(SHEET_PRESS_ORDER.musicPlayer, (e) => {
+    // A press the other object on the sheet has already taken is left to it.
+    const free = e.button === 0 && !e.defaultPrevented && pressed < 0 && others.size === 0;
+    const pt = toPaper(e);
+    const target = free && !(e.target as Element).closest(NOT_OURS) ? hitTest(pt.x, pt.y) : null;
+    if (!target) {
+      if (e.pointerType === 'touch' && e.pointerId !== pressed) others.add(e.pointerId);
+      return;
+    }
+    try {
+      view.viewport.setPointerCapture(e.pointerId);
+    } catch {
+      return;
+    }
+    e.preventDefault();
+    // Audio unlocks only inside a press, so it's woken here, before any slide plays.
+    unlockAudio();
+    if (target.kind === 'disc') prepare(target.disc.track).catch(() => {});
+    pressed = e.pointerId;
+    pending = { x: e.clientX, y: e.clientY, target };
+    pointer = pt;
+    lastMove = { x: pt.x, y: pt.y, t: performance.now() };
+    trail.length = 0;
+    if (target.kind === 'button') press.target = 1;
+  });
 
   obj.pointer.on('move', (e) => {
     if (pressed >= 0 && e.pointerId !== pressed) return;
@@ -1367,8 +1363,13 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   placeDiscs();
   frameView(true, true);
   placeControls();
+  // Where the still picture shows the discs. A lost graphics context only puts the picture back
+  // while every disc is still there and none is in the player.
+  const opening = discs.map((d) => ({ x: d.x, y: d.y }));
+  const atStart = () =>
+    discs.every((d, i) => d.state === 'free' && Math.hypot(d.x - opening[i].x, d.y - opening[i].y) < 1);
   await renderer.compileAsync(scene, camera);
   wake();
 
-  obj.register();
+  await obj.start();
 }

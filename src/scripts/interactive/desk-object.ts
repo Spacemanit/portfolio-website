@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { DESK_OBJECT_ADAPTIVE as ADAPTIVE } from '../../config/desk-objects';
-import type { SheetView } from './desk';
+import { onSheetPress, type SheetView } from './desk';
 
 type PointerKind = 'move' | 'up' | 'cancel';
 
@@ -23,10 +23,22 @@ const handlers: Record<PointerKind, ((e: PointerEvent) => void)[]> = { move: [],
  * first time any object asks for that kind. Presses go through `onSheetPress` in desk.ts instead,
  * which has an order for objects that overlap.
  */
-export const pointerHub: PointerHub = {
+const pointerHub: PointerHub = {
   on(kind, handler) {
     const list = handlers[kind];
-    if (!list.length) window.addEventListener(`pointer${kind}`, (e) => list.forEach((h) => h(e as PointerEvent)));
+    if (!list.length) {
+      window.addEventListener(`pointer${kind}`, (e) => {
+        // One object going wrong mustn't stop the others hearing the pointer. A card that never
+        // hears its release stays stuck to the pointer.
+        for (const h of list) {
+          try {
+            h(e as PointerEvent);
+          } catch (err) {
+            reportError(err);
+          }
+        }
+      });
+    }
     list.push(handler);
   },
 };
@@ -63,6 +75,16 @@ export interface DeskObjectSpec {
   onPan?: () => void;
   /** Called when the reduced-motion setting changes. */
   onReduced?: (reduced: boolean) => void;
+  /**
+   * Whether the object still looks as its still picture does, so the picture can stand in for it
+   * while the graphics context is lost. Left out, it always does.
+   */
+  atStart?: () => boolean;
+  /**
+   * Whether a slow device lowers the pixel ratio. The mug only moves for short ripples, too few
+   * frames to ever earn the sharpness back, so it keeps its ratio.
+   */
+  adaptive?: boolean;
 }
 
 export interface DeskObject {
@@ -88,9 +110,16 @@ export interface DeskObject {
   remake: () => void;
   /** Lay the canvas out at the current ratio. Returns whether anything changed. */
   fit: (settled?: boolean, force?: boolean) => boolean;
-  /** Offer the still-making hook. Call once the object has drawn for the first time. */
-  register: () => void;
+  /**
+   * Call last in the mount, once everything the callbacks use exists. It hooks the object up to
+   * the sheet, the pointer and the graphics context, and in development waits for the
+   * still-making hook. A mount that throws before this leaves nothing behind that could run.
+   */
+  start: () => Promise<void>;
+  /** Pointer moves and releases, held back until `start`. */
   pointer: PointerHub;
+  /** A press on the sheet, as `onSheetPress` in desk.ts, held back until `start`. */
+  press: (order: number, handle: (e: PointerEvent) => void) => void;
 }
 
 export function createDeskObject(spec: DeskObjectSpec): DeskObject {
@@ -105,10 +134,6 @@ export function createDeskObject(spec: DeskObjectSpec): DeskObject {
   // Read live, so turning reduced motion on takes effect straight away.
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = reduceMotion.matches;
-  reduceMotion.addEventListener('change', () => {
-    reduced = reduceMotion.matches;
-    spec.onReduced?.(reduced);
-  });
 
   // Device pixels per CSS px of the canvas. It follows the sheet's scale, but only once a pinch has
   // stopped (see view.onChange), so a pinch doesn't reallocate the buffer every frame. A slow
@@ -163,6 +188,10 @@ export function createDeskObject(spec: DeskObjectSpec): DeskObject {
   // asked for, and the first few after a new buffer, which are slow to make.
   let unjudged = 0;
   let sharpen = 0;
+  // Nothing is judged until a moment after the object starts, while the page is still busy
+  // loading three.js and decoding prints, nor while the opening slides the canvas in. Those frames
+  // are slow because of the page, not the device.
+  let judgeFrom = Infinity;
 
   /** Remake the buffer at the pixel ratio needed now, and draw into it. */
   const remake = () => {
@@ -187,7 +216,8 @@ export function createDeskObject(spec: DeskObjectSpec): DeskObject {
     else remake();
   };
 
-  function judge(gap: number) {
+  function judge(gap: number, now: number) {
+    if (spec.adaptive === false || now < judgeFrom || canvas.getAnimations().length) return;
     if (unjudged > 0) {
       unjudged--;
       return;
@@ -224,7 +254,7 @@ export function createDeskObject(spec: DeskObjectSpec): DeskObject {
     stale = !onScreen();
     if (!stale) spec.draw();
     if (moving) {
-      judge(gap);
+      judge(gap, now);
       raf = requestAnimationFrame(frame);
     } else frames = 0;
   }
@@ -237,58 +267,92 @@ export function createDeskObject(spec: DeskObjectSpec): DeskObject {
     }
   }
 
-  // A pan moves the canvas with the sheet and needs nothing more than a fresh box. A pinch changes
-  // how many pixels the object needs, but the browser scales the canvas with the sheet meanwhile,
-  // so the buffer is only remade, sharp at the new size, once the pinch has stopped.
-  view.onChange(() => {
-    quietUntil = performance.now() + spec.panQuiet;
-    box = null;
-    spec.onPan?.();
-    if (stale && !raf && onScreen()) {
-      stale = false;
-      spec.draw();
-    }
-    if (pixelRatio() !== ratio) sharpenSoon();
-  });
-
-  // A phone short on memory can take the graphics context away and give it back later. While it's
-  // gone the still picture shows again. three.js uploads the textures again by itself, but the
-  // reflection maps were drawn on the GPU and would come back black, so the object draws them again.
-  // three.js's own handler runs first, since it was added when the renderer was made.
+  // A phone short on memory can take the graphics context away and give it back later. three.js
+  // uploads the textures again by itself, but the reflection maps were drawn on the GPU and would
+  // come back black, so the object draws them again. three.js's own handler runs first, since it
+  // was added when the renderer was made.
+  let lost = false;
+  let stillShown = false;
   const still = () => document.querySelector<HTMLElement>(`[data-still="${spec.name}"]`);
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    const s = still();
-    if (s) s.hidden = false;
-  });
-  canvas.addEventListener('webglcontextrestored', () => {
-    spec.restore();
-    fit(false, true);
-    stale = !onScreen();
-    if (!stale) spec.draw();
-    const s = still();
-    if (s) s.hidden = true;
-    // Anything that was still moving when the context went carries on.
-    wake();
-  });
 
-  // The still pictures are made from the live objects, in development only.
-  const register = () => {
-    if (!import.meta.env.DEV) return;
-    import('./still').then(({ registerStill }) => {
-      const drawAt = (r: number) => {
-        ratio = r;
-        spec.fit(r, { settled: true, force: true });
+  // Presses and moves wait for `start`, and are ignored while the context is lost, since the
+  // object can't be seen then. Releases still go through, so nothing stays held.
+  const waiting: (() => void)[] = [];
+  let started = false;
+  const whenStarted = (hook: () => void) => (started ? hook() : waiting.push(hook));
+  const pointer: PointerHub = {
+    on: (kind, handler) =>
+      whenStarted(() => pointerHub.on(kind, kind === 'move' ? (e) => !lost && handler(e) : handler)),
+  };
+  const press = (order: number, handle: (e: PointerEvent) => void) =>
+    whenStarted(() => onSheetPress(view.viewport, order, (e) => !lost && handle(e)));
+
+  const start = async () => {
+    started = true;
+    judgeFrom = performance.now() + ADAPTIVE.startQuiet;
+    waiting.splice(0).forEach((hook) => hook());
+
+    reduceMotion.addEventListener('change', () => {
+      reduced = reduceMotion.matches;
+      spec.onReduced?.(reduced);
+    });
+
+    // A pan moves the canvas with the sheet and needs nothing more than a fresh box. A pinch
+    // changes how many pixels the object needs, but the browser scales the canvas with the sheet
+    // meanwhile, so the buffer is only remade, sharp at the new size, once the pinch has stopped.
+    view.onChange(() => {
+      quietUntil = performance.now() + spec.panQuiet;
+      box = null;
+      spec.onPan?.();
+      if (stale && !raf && onScreen()) {
+        stale = false;
         spec.draw();
-      };
-      registerStill(spec.name, {
-        canvas,
-        sheet: view.sheet,
-        scale: () => view.state().scale,
-        place: spec.place,
-        shoot: drawAt,
-        restore: () => drawAt(pixelRatio()),
-      });
+      }
+      if (pixelRatio() !== ratio) sharpenSoon();
+    });
+
+    // The still picture stands in while the context is gone, but only if the object hasn't moved
+    // from where the picture shows it. Otherwise it jumps back to its opening spot, so the object
+    // is left unseen until the context returns. The opening may have left the picture faded out.
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      lost = true;
+      const s = still();
+      stillShown = !!s && (spec.atStart?.() ?? true);
+      if (s && stillShown) {
+        s.style.opacity = '';
+        s.hidden = false;
+      }
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      lost = false;
+      spec.restore();
+      fit(false, true);
+      stale = !onScreen();
+      if (!stale) spec.draw();
+      const s = still();
+      if (s && stillShown) s.hidden = true;
+      stillShown = false;
+      // Anything that was still moving when the context went carries on.
+      wake();
+    });
+
+    // The still pictures are made from the live objects, in development only. It's waited for, so
+    // the tool that makes them finds the hook as soon as the object is live.
+    if (!import.meta.env.DEV) return;
+    const { registerStill } = await import('./still');
+    const drawAt = (r: number) => {
+      ratio = r;
+      spec.fit(r, { settled: true, force: true });
+      spec.draw();
+    };
+    registerStill(spec.name, {
+      canvas,
+      sheet: view.sheet,
+      scale: () => view.state().scale,
+      place: spec.place,
+      shoot: drawAt,
+      restore: () => drawAt(pixelRatio()),
     });
   };
 
@@ -305,7 +369,8 @@ export function createDeskObject(spec: DeskObjectSpec): DeskObject {
     maxBufferPixels: spec.maxBufferPixels,
     remake,
     fit,
-    register,
-    pointer: pointerHub,
+    start,
+    pointer,
+    press,
   };
 }

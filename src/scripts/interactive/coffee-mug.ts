@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import { createDeskObject } from './desk-object';
-import { blurredFill, loadImage, onSheetPress, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
+import { blurredFill, loadImage, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
 import type { Impact } from './physics';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { CANVAS_NO_PAN, SHEET_PRESS_ORDER } from '../../config/canvas';
@@ -199,6 +199,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     step: (dt, now) => step(dt, now),
     draw: () => renderer.render(scene, camera),
     restore: () => restoreStudios(),
+    adaptive: false,
     // Any ripples already running stop where they are.
     onReduced: (reduced) => {
       if (reduced) for (const r of uniforms.uRipples.value) r.w = 0;
@@ -744,7 +745,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
 
   // A tap sloshes it too. The press isn't taken, so a drag that starts on the mug still pans.
   let press: { id: number; x: number; y: number; t: number } | null = null;
-  onSheetPress(view.viewport, SHEET_PRESS_ORDER.coffeeMug, (e) => {
+  obj.press(SHEET_PRESS_ORDER.coffeeMug, (e) => {
     if (e.defaultPrevented || e.button !== 0 || (e.target as Element).closest(NOT_OURS)) return;
     if (!over(toMug(e))) return;
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
@@ -796,5 +797,5 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   frameView();
   await renderer.compileAsync(scene, camera);
   renderer.render(scene, camera);
-  obj.register();
+  await obj.start();
 }

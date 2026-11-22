@@ -52,6 +52,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
   {...attrs}
 >
   <span class="art" data-card-art>
+    <span class="rest" aria-hidden="true" />
     {
       image ? (
         // The caption already names the work, so the image is left out of the link's name.
@@ -115,22 +116,27 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       cursor: grabbing;
     }
 
-    /* The resting shadow is static, so it's painted once and costs nothing while panning. */
     .art {
       position: relative;
       display: block;
-      box-shadow: var(--shadow-rest-print);
     }
 
-    /* The one shadow on the site, drawn once for each of the two heights a print can stand at:
-       lifted, and resting on the mug's rim. Only their opacity changes, which the script sets
-       from the print's height. */
+    /* The one shadow on the site, drawn once for each of the three heights a print can stand at:
+       flat on the paper, lifted, and resting on the mug's rim. Only their opacity changes, which
+       the script sets from the print's height, so nothing is painted while panning or lifting.
+       The resting one fades out as the others fade in, or a lifted print would cast two. */
+    .rest,
     .art::before,
     .art::after {
       content: '';
       position: absolute;
       inset: 0;
       pointer-events: none;
+    }
+
+    .rest {
+      box-shadow: var(--shadow-rest-print);
+      opacity: calc(1 - var(--lift, 0) - var(--lift-high, 0));
     }
 
     .art::after {
@@ -144,6 +150,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
     }
 
     /* While a print moves, each shadow gets its own layer, so fading it doesn't repaint the image. */
+    .work:global(.is-moving) .rest,
     .work:global(.is-moving) .art::before,
     .work:global(.is-moving) .art::after {
       will-change: opacity;
