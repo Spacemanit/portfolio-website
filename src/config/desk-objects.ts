@@ -13,3 +13,29 @@ export const OBJECT_LOAD_DELAY = { idle: 1500, idleStep: 500, timer: 300, timerS
  * this many sheet px to a rem, at twice that many image pixels.
  */
 export const STILL_REM_PX = 16;
+
+/**
+ * A device that can't keep up gets fewer pixels, a step at a time, so the motion stays smooth, and
+ * gets them back once it has kept up for a while. Frames that take longer than `slowFrame` ms on
+ * average while an object moves mean the device can't keep up, and the pixel ratio drops by
+ * `ratioStep`, down to `ratioFloor`. A screen that only refreshes 30 times a second (a phone
+ * saving battery) isn't slow, so a frame only counts as slow if it also takes `slowFrameRatio`
+ * times the quickest frame seen. It's judged over `slowFrameCount` frames at a time. Frames that
+ * stay quick for `quickFrameCount` let the ratio climb back a step.
+ *
+ * Frame gaps outside `frameGapMin` to `frameGapMax` ms say nothing about the device and aren't
+ * counted: a longer one is a switched-away tab or a stalled page, and a shorter one is two frames
+ * landing almost together. `settleFrames` frames are left out of the count after the pixel ratio
+ * changes, while the new buffer is made.
+ */
+export const DESK_OBJECT_ADAPTIVE = {
+  slowFrame: 22,
+  slowFrameRatio: 1.5,
+  slowFrameCount: 30,
+  quickFrameCount: 240,
+  ratioStep: 0.5,
+  ratioFloor: 1,
+  frameGapMin: 3,
+  frameGapMax: 100,
+  settleFrames: 5,
+};
