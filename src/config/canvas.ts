@@ -14,8 +14,8 @@ export const CANVAS_RESTORE_KEY = 'canvas-position';
 export const CANVAS_MOMENTUM_DECAY = 0.92;
 
 /**
- * On touch screens, two fingers can pinch the canvas up to this scale and back down to
- * CANVAS_SCALE. Phones and tablets have no Ctrl + plus, and the canvas blocks the browser's
+ * On touch screens, two fingers can pinch the canvas up to this scale and back down to the
+ * opening scale. Phones and tablets have no Ctrl + plus, and the canvas blocks the browser's
  * own pinch zoom, so without this their visitors couldn't make the text bigger.
  */
 export const CANVAS_TOUCH_MAX_SCALE = 1.5;
@@ -124,3 +124,19 @@ export const INK_REDRAW_DELAY = 200;
 
 /** Room left round the text in the ink picture, as a share of the largest text's font size, for glyphs that reach past their line. */
 export const INK_BAKE_PAD = 0.5;
+
+/**
+ * The opening scale on smaller screens. The sheet opens at CANVAS_SCALE when the screen's short
+ * side can show `shortSide` rem of sheet at it, and smaller when it can't, down to `minScale`. So
+ * a phone held either way, a short laptop and a zoomed-in browser all keep the name and the
+ * text around it in view. It never opens larger than CANVAS_SCALE, which the print images are sized for.
+ */
+export const OPENING_FIT = { shortSide: 40, minScale: 0.56 };
+
+/**
+ * On a touch screen, turning the device between portrait and landscape swaps the composition
+ * (OPENING_LAYOUT), so the page reloads under this sessionStorage key and opens without the
+ * entrance. A mouse device keeps the composition it opened with, so docking dev tools or
+ * dragging a window narrow never reloads it.
+ */
+export const OPENING_RELOAD_KEY = 'canvas-turned';

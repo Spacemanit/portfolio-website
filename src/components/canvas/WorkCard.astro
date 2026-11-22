@@ -90,7 +90,8 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
   @layer components {
     .work {
       position: absolute;
-      left: calc(var(--x) * 1rem);
+      /* --dx is the section's slide, set on WorkArea's <section>. */
+      left: calc((var(--x) + var(--dx, 0)) * 1rem);
       top: calc(var(--y) * 1rem);
       z-index: 3;
       display: block;

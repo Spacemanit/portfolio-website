@@ -1,5 +1,5 @@
-// Panning for a bounded sheet inside a fixed viewport. The sheet opens at CANVAS_SCALE. With a mouse
-// or trackpad it never zooms, and browser zoom (Ctrl + scroll, Ctrl + plus) is left alone, so it keeps
+// Panning for a bounded sheet inside a fixed viewport. The sheet opens at the opening scale the page
+// passes in (CANVAS_SCALE, or less on a small screen). With a mouse or trackpad it never zooms, and browser zoom (Ctrl + scroll, Ctrl + plus) is left alone, so it keeps
 // working. On touch screens two fingers can pinch it larger, up to CANVAS_TOUCH_MAX_SCALE.
 // The sheet is real DOM moved with a CSS transform, so text stays selectable and focus stays visible.
 //
@@ -7,9 +7,9 @@
 //   wheel / two-finger scroll   pan (Shift turns vertical wheel into horizontal)
 //   drag (mouse, pen, touch)    pan, with a little momentum on release. A finger that starts on a
 //                               work card pans too; cards.ts takes it over if the finger holds still
-//   two-finger touch            pan, and pinch to zoom between CANVAS_SCALE and CANVAS_TOUCH_MAX_SCALE
+//   two-finger touch            pan, and pinch between the opening scale and CANVAS_TOUCH_MAX_SCALE
 //   arrow keys                  pan (Shift pans further)
-//   0 or Home                   back to the middle at CANVAS_SCALE
+//   0 or Home                   back to the middle at the opening scale
 
 import { CANVAS_MOMENTUM_DECAY, CANVAS_NO_PAN, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, TOUCH_SLOP } from '../../config/canvas';
 import { onTokensChange, readLength } from '../shared/tokens';
@@ -29,11 +29,13 @@ export interface CanvasOptions {
   /**
    * Remember where the visitor was in sessionStorage under this key when they leave, and put
    * them back there when they return. The spot is kept as a point on the sheet, so it still
-   * lands in the right place if the window has been resized.
+   * lands in the right place if the window has been resized, along with any pinch.
    */
   restoreKey?: string;
   /** The saved spot is only used when this returns true. Anything else opens on the start element. */
   restoreWhen?: () => boolean;
+  /** The scale the sheet opens at, and the smallest a pinch can go. Defaults to CANVAS_SCALE. Small screens open smaller. */
+  scale?: number;
 }
 
 export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options: CanvasOptions = {}) {
@@ -51,10 +53,11 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   };
   readTokens();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const openScale = options.scale ?? CANVAS_SCALE;
 
   let x = 0;
   let y = 0;
-  let scale = CANVAS_SCALE;
+  let scale = openScale;
   let vw = 0;
   let vh = 0;
   let sw = 0;
@@ -113,7 +116,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   /** Pinch zoom by a factor, keeping the point (cx, cy) in viewport px still. Touch only. */
   const zoomAt = (factor: number, cx: number, cy: number) => {
-    const ns = Math.min(CANVAS_TOUCH_MAX_SCALE, Math.max(CANVAS_SCALE, scale * factor));
+    const ns = Math.min(CANVAS_TOUCH_MAX_SCALE, Math.max(openScale, scale * factor));
     const k = ns / scale;
     scale = ns;
     set(cx - (cx - x) * k, cy - (cy - y) * k);
@@ -136,7 +139,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     stopMomentum();
     // Measure first, at whatever scale is showing, then go back to the opening scale.
     const p = options.start ? sheetPointOf(options.start) : { x: sw / 2, y: sh / 2 };
-    scale = CANVAS_SCALE;
+    scale = openScale;
     centreOn(p.x, p.y);
   };
 
@@ -340,13 +343,17 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     const key = options.restoreKey;
     try {
       const saved = options.restoreWhen && !options.restoreWhen() ? null : JSON.parse(sessionStorage.getItem(key) ?? 'null');
-      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) centreOn(saved.x, saved.y);
+      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+        // The inline restore script in index.astro clamps the pinch the same way, so nothing moves when this takes over.
+        if (Number.isFinite(saved.scale)) scale = Math.min(CANVAS_TOUCH_MAX_SCALE, Math.max(openScale, saved.scale));
+        centreOn(saved.x, saved.y);
+      }
     } catch {
       // A missing or broken saved spot just means the opening view.
     }
     window.addEventListener('pagehide', () => {
       try {
-        sessionStorage.setItem(key, JSON.stringify({ x: (vw / 2 - x) / scale, y: (vh / 2 - y) / scale }));
+        sessionStorage.setItem(key, JSON.stringify({ x: (vw / 2 - x) / scale, y: (vh / 2 - y) / scale, scale }));
       } catch {
         // Storage can be blocked. The visitor just lands in the middle next time.
       }

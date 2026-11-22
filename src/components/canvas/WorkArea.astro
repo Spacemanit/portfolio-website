@@ -19,11 +19,9 @@ const bySlug = new Map(projects.map((p) => [p.id, p]));
 const headingId = `area-${area.id}`;
 const round = (n: number) => Math.round(n * 100) / 100;
 
-// The heading sits over the middle of the widest row, not on the edge facing the name.
-let widest = 0;
-let middle = 0;
-const prints = area.rows.flatMap((row, r) => {
-  const items = row.map((place) => {
+// Every print's width, from its image's shape.
+const rows = area.rows.map((row) =>
+  row.map((place) => {
     const project = bySlug.get(place.slug);
     if (!project) throw new Error(`canvas-layout.ts lists "${place.slug}", but src/content/projects has no such file.`);
     const print = place.print ?? 0;
@@ -31,22 +29,46 @@ const prints = area.rows.flatMap((row, r) => {
     if (print > 0 && !image) throw new Error(`canvas-layout.ts asks for print ${print} of "${place.slug}", but it has no such print.`);
     const ratio = image ? image.width / image.height : STAND_IN_RATIO;
     return { project, print, image, rotate: place.rotate ?? 0, width: round(PRINT_HEIGHT * ratio) };
+  }),
+);
+
+// Each row is packed from the edge that faces the name. The heading sits over the middle of the
+// widest row, not on that edge. Returns every print's x, row by row, and the heading's x.
+const pack = (place: AreaPlace) => {
+  let widest = 0;
+  let middle = 0;
+  const xs = rows.map((items, r) => {
+    const total = items.reduce((sum, it) => sum + it.width, 0) + PRINT_GAP * (items.length - 1);
+    const back = place.shift?.[r] ?? 0;
+    let x = place.side === 'left' ? place.edge - back - total : place.edge + back;
+    if (total > widest) (widest = total), (middle = round(x + total / 2));
+    return items.map((it) => {
+      const at = round(x);
+      x += it.width + PRINT_GAP;
+      return at;
+    });
   });
-  const total = items.reduce((sum, it) => sum + it.width, 0) + PRINT_GAP * (items.length - 1);
-  const y = area.top + HEADING_TO_ROW + r * ROW_PITCH;
-  const back = area.shift?.[r] ?? 0;
-  let x = area.side === 'left' ? area.edge - back - total : area.edge + back;
-  if (total > widest) (widest = total), (middle = round(x + total / 2));
-  return items.map((it) => {
-    const placed = { ...it, x: round(x), y, later: area.laterRows?.includes(r) ?? false };
-    x += it.width + PRINT_GAP;
-    return placed;
-  });
-});
+  return { xs, middle };
+};
+const desk = pack(area);
+
+const prints = rows.flatMap((items, r) =>
+  items.map((it, i) => ({
+    ...it,
+    x: desk.xs[r][i],
+    y: area.top + HEADING_TO_ROW + r * ROW_PITCH,
+    later: area.laterRows?.includes(r) ?? false,
+  })),
+);
 ---
 
-<section class="area" aria-labelledby={headingId}>
-  <header class="head" data-present style={`--x: ${middle}; --y: ${area.top}`}>
+<!--
+  On screens other than the one the layout was composed for, the whole section slides sideways to
+  stay the same distance from the screen's edge. The script at the top of <main> in index.astro
+  sets --product-dx and --brand-dx from OPENING_LAYOUT.
+-->
+<section class="area" aria-labelledby={headingId} style={`--dx: var(--${area.id}-dx, 0)`}>
+  <header class="head" data-present style={`--x: ${desk.middle}; --y: ${area.top}`}>
     <h2 id={headingId} class="heading">{words.heading}</h2>
     <p class="line">{words.line}</p>
   </header>
@@ -57,7 +79,7 @@ const prints = area.rows.flatMap((row, r) => {
   @layer components {
     .head {
       position: absolute;
-      left: calc(var(--x) * 1rem);
+      left: calc((var(--x) + var(--dx)) * 1rem);
       top: calc(var(--y) * 1rem);
       z-index: 2;
       white-space: nowrap;
