@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Spring } from './spring';
 import { impact, mugFootprint, mugSolid, pushCircleOffCircle } from './physics';
+import { createDeskObject } from './desk-object';
 import { onSheetPress, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, TurningShadow, type SheetView } from './desk';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { unlockAudio, slotClick } from '../sound/audio';
@@ -352,10 +353,6 @@ interface Disc {
 export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Options) {
   const { view, tracks } = options;
   await sheetReady(view);
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let reduced = reduceMotion.matches;
-  reduceMotion.addEventListener('change', () => (reduced = reduceMotion.matches));
-
   const W = readLength('--player-width');
   const L = readLength('--player-length');
   const T = readLength('--player-thickness');
@@ -364,11 +361,35 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   const discT = readLength('--disc-thickness');
   const liftScale = readNumber('--card-lift-scale') || 1;
 
-  // Renderer and camera, set up like the ID card's: no tone mapping, so colours come out as tokens.
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < PLAYER_ANTIALIAS_BELOW, alpha: true });
-  renderer.setClearColor(0x000000, 0);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
+  // The renderer, the frame loop, the pixel ratio and a lost graphics context are the host's. The
+  // functions it calls are declared below.
+  const obj = createDeskObject({
+    canvas,
+    view,
+    name: 'music-player',
+    place: options.place,
+    antialiasBelow: PLAYER_ANTIALIAS_BELOW,
+    maxRatio: PLAYER_MAX_PIXEL_RATIO,
+    maxRatioTouch: PLAYER_MAX_PIXEL_RATIO_TOUCH,
+    maxBufferPixels: PLAYER_MAX_BUFFER_PIXELS,
+    panQuiet: PLAYER_PAN_QUIET,
+    fit: (_ratio, { settled, force }) => frameView(settled, force),
+    step: (dt, now) => step(dt, now),
+    draw: () => renderer.render(scene, camera),
+    restore: () => restoreStudios(),
+    // The hovers and the carried disc follow the pointer, which a pan has just moved away from.
+    onPan: () => {
+      if (held) {
+        pointer = toPaper(client);
+        wake();
+      } else if (hoverDisc || hoverPlayer) {
+        hoverDisc = null;
+        hoverPlayer = false;
+        wake();
+      }
+    },
+  });
+  const { renderer, wake } = obj;
   const scene = new THREE.Scene();
   // Two reflection maps: a dark room for the plastic, glass and vinyl, and a lit one for the metal,
   // which shows only what it reflects.
@@ -689,7 +710,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     d.vx = d.vy = 0;
     d.tween = { start: performance.now(), from: new THREE.Vector3(d.x, d.y, restZ(d) + d.lift.value), phase: 'approach' };
     d.order = discs.length;
-    if (reduced) finishInsert(d);
+    if (obj.reduced()) finishInsert(d);
     wake();
   }
 
@@ -723,18 +744,18 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     slotClick(undefined, true);
     drawScreen();
     announce();
-    if (reduced) finishEject(d);
+    if (obj.reduced()) finishEject(d);
     wake();
   }
 
   function finishEject(d: Disc) {
-    const at = fromPlayer(0, outsideY + (reduced ? R * 0.6 : 0));
+    const at = fromPlayer(0, outsideY + (obj.reduced() ? R * 0.6 : 0));
     d.x = at.x;
     d.y = at.y;
     d.state = 'free';
     d.tween = null;
     // It leaves the slot moving up the player and a little to the side, and slides to a stop.
-    const speed = reduced ? 0 : DISC_EJECT_SPEED;
+    const speed = obj.reduced() ? 0 : DISC_EJECT_SPEED;
     const dir = { x: 0.35 * ejectSide, y: 1 };
     const len = Math.hypot(dir.x, dir.y);
     const c = Math.cos(player.angle);
@@ -854,7 +875,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
 
   /** A thrown disc slides on, slowing, bouncing off the sheet's edges and the player. Returns its speed. */
   function slide(d: Disc, dt: number) {
-    if (reduced) d.vx = d.vy = 0;
+    if (obj.reduced()) d.vx = d.vy = 0;
     const speed = Math.hypot(d.vx, d.vy);
     if (speed > DISC_MAX_SPEED) {
       d.vx *= DISC_MAX_SPEED / speed;
@@ -905,21 +926,10 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   let viewY = 0;
   let viewW = 0;
   let viewH = 0;
-  const ratioCap = matchMedia('(pointer: coarse)').matches ? PLAYER_MAX_PIXEL_RATIO_TOUCH : PLAYER_MAX_PIXEL_RATIO;
-  const pixelRatio = () => Math.min(devicePixelRatio * (view.state().scale || 1), ratioCap);
-  let ratio = pixelRatio();
-  const gl = renderer.getContext();
-  const [maxViewW, maxViewH] = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
-  const maxBuffer = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), maxViewW, maxViewH, 4096);
   let drawn = { left: NaN, top: NaN, w: 0, h: 0, ratio: 0 };
-  let box: DOMRect | null = null;
-  const onScreen = () => {
-    box ??= canvas.getBoundingClientRect();
-    return box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight;
-  };
-
   /** Lay the canvas over everything it holds. Returns whether anything changed. */
   function frameView(settled = false, force = false) {
+    const ratio = obj.ratio();
     const scale = view.state().scale;
     if (!scale) return false;
     const [x0, x1, y0, y1] = content();
@@ -943,13 +953,13 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     if (!sized) {
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
-      const r = Math.min(ratio, maxBuffer / Math.max(w, h), Math.sqrt(PLAYER_MAX_BUFFER_PIXELS / (w * h)));
+      const r = Math.min(ratio, obj.maxBuffer / Math.max(w, h), Math.sqrt(obj.maxBufferPixels / (w * h)));
       renderer.setPixelRatio(1);
       renderer.setSize(Math.round(w * r), Math.round(h * r), false);
     }
     canvas.style.transform = `translate(${left}px, ${top}px)`;
     drawn = { left, top, w, h, ratio };
-    box = null;
+    obj.resetBox();
     viewW = w / k;
     viewH = h / k;
     viewX = left / k + viewW / 2;
@@ -975,14 +985,13 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   let dragSpeed = { x: 0, y: 0 };
   const trail: { x: number; y: number; t: number }[] = [];
   let pressed = -1;
-  let quietUntil = 0;
   let client = { clientX: 0, clientY: 0 };
   const setCursor = sheetCursor(view.viewport);
   const others = new Set<number>();
 
   const toPaper = (e: { clientX: number; clientY: number }) => {
     client = { clientX: e.clientX, clientY: e.clientY };
-    const r = (box ??= canvas.getBoundingClientRect());
+    const r = obj.box();
     return {
       x: viewX - viewW / 2 + ((e.clientX - r.left) / r.width) * viewW,
       y: viewY + viewH / 2 - ((e.clientY - r.top) / r.height) * viewH,
@@ -1041,7 +1050,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     },
   );
 
-  window.addEventListener('pointermove', (e) => {
+  obj.pointer.on('move', (e) => {
     if (pressed >= 0 && e.pointerId !== pressed) return;
     if (pressed < 0 && !view.viewport.contains(e.target as Node)) return;
     const pt = toPaper(e);
@@ -1069,7 +1078,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       while (trail.length > 2 && now - trail[0].t > DISC_THROW_WINDOW) trail.shift();
     } else if (!pending) {
       // Another object, or the sheet, has a button held down: leave it alone.
-      if (performance.now() < quietUntil || e.buttons) return;
+      if (obj.quiet() || e.buttons) return;
       const wasDisc = hoverDisc;
       const wasPlayer = hoverPlayer;
       const free = !(e.target as Element).closest(NOT_OURS);
@@ -1122,7 +1131,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       if (!cancelled && onPlayer(d.x, d.y, R * DISC_DROP_MARGIN) && !busy()) {
         insert(d);
       } else {
-        const v = reduced ? { x: 0, y: 0 } : throwSpeed();
+        const v = obj.reduced() ? { x: 0, y: 0 } : throwSpeed();
         const speed = Math.hypot(v.x, v.y);
         const cap = speed > DISC_MAX_SPEED ? DISC_MAX_SPEED / speed : 1;
         d.vx = v.x * cap;
@@ -1137,11 +1146,9 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     setCursor(null);
     wake();
   };
-  window.addEventListener('pointerup', release);
-  window.addEventListener('pointercancel', release);
+  obj.pointer.on('up', release);
+  obj.pointer.on('cancel', release);
   view.viewport.addEventListener('lostpointercapture', release);
-  window.addEventListener('resize', () => (box = null));
-  window.addEventListener('scroll', () => (box = null), { capture: true, passive: true });
   view.viewport.addEventListener('pointerleave', () => {
     if (held || (!hoverDisc && !hoverPlayer)) return;
     hoverDisc = null;
@@ -1281,7 +1288,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       springs.push(...own);
     }
     for (const s of springs) {
-      if (reduced) s.snap();
+      if (obj.reduced()) s.snap();
       else s.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
     }
     for (const d of discs) {
@@ -1301,14 +1308,8 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     glass.emissiveIntensity = Math.max(0, glow.value);
   }
 
-  // Draw only while something moves.
-  let raf = 0;
-  let last = 0;
-  let stale = false;
-  function frame(now: number) {
-    raf = 0;
-    const dt = Math.min(Math.max(0, now - last) / 1000, 0.05);
-    last = now;
+  /** Advance everything by `dt` seconds. Returns whether anything still moves. */
+  function step(dt: number, now: number) {
     let moving = !!held;
     for (const d of discs) {
       if (d.tween) {
@@ -1332,42 +1333,8 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       frameView(true);
       placeControls();
     }
-    stale = !onScreen();
-    if (!stale) renderer.render(scene, camera);
-    if (moving || springing) raf = requestAnimationFrame(frame);
+    return moving || springing;
   }
-  function wake() {
-    if (!raf) {
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
-    }
-  }
-
-  let sharpen = 0;
-  const remakeBuffer = () => {
-    ratio = pixelRatio();
-    if (frameView(false, true) && !(stale = !onScreen())) renderer.render(scene, camera);
-  };
-  view.onChange(() => {
-    quietUntil = performance.now() + PLAYER_PAN_QUIET;
-    box = null;
-    if (held) {
-      pointer = toPaper(client);
-      wake();
-    } else if (hoverDisc || hoverPlayer) {
-      hoverDisc = null;
-      hoverPlayer = false;
-      wake();
-    }
-    if (stale && !raf && onScreen()) {
-      stale = false;
-      renderer.render(scene, camera);
-    }
-    if (pixelRatio() !== ratio) {
-      clearTimeout(sharpen);
-      sharpen = window.setTimeout(remakeBuffer, PLAYER_PAN_QUIET);
-    }
-  });
 
   // A font size change resizes the sheet. Discs past its new edges are brought back inside.
   let sheetSize = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
@@ -1388,18 +1355,14 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   }).observe(view.sheet);
 
   // A lost graphics context comes back with the studio reflection blank, so it's drawn again.
-  canvas.addEventListener('webglcontextrestored', () => {
+  const restoreStudios = () => {
     studios.dark.dispose();
     studios.lit.dispose();
     studios = makeStudios();
     scene.environment = studios.dark.texture;
     metal.envMap = studios.lit.texture;
     metal.needsUpdate = true;
-    frameView(false, true);
-    stale = !onScreen();
-    if (!stale) renderer.render(scene, camera);
-    wake();
-  });
+  };
 
   discs.forEach((d) => {
     fitDisc(d);
@@ -1413,20 +1376,5 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   await renderer.compileAsync(scene, camera);
   wake();
 
-  if (import.meta.env.DEV) {
-    const { registerStill } = await import('./still');
-    const drawAt = (r: number) => {
-      ratio = r;
-      frameView(true, true);
-      renderer.render(scene, camera);
-    };
-    registerStill('music-player', {
-      canvas,
-      sheet: view.sheet,
-      scale: () => view.state().scale,
-      place: options.place,
-      shoot: drawAt,
-      restore: () => drawAt(pixelRatio()),
-    });
-  }
+  obj.register();
 }
