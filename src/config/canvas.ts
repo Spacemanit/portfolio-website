@@ -30,17 +30,18 @@ export const PRINT_IMAGE_DENSITY = 2;
 
 /**
  * The prints' images are sized for the opening scale, so most phones never download files big
- * enough for a pinch. Once a pinch has held still past `scale` for `delay` ms, the prints on or
- * near the screen ask for files sized for CANVAS_TOUCH_MAX_SCALE, all in one step, so each print
- * is fetched again at most once.
+ * enough for a pinch. Once a pinch has held still past `scale` for `delay` ms, the prints on the
+ * screen or within `margin` screens of it ask for files sized for CANVAS_TOUCH_MAX_SCALE, all in
+ * one step, so each print is fetched again at most once.
  */
-export const PRINT_SHARPEN = { scale: 1, delay: 200 };
+export const PRINT_SHARPEN = { scale: 1, delay: 200, margin: 0.5 };
 
 /**
- * The row on each side that starts off screen loads after the opening, once the browser is idle.
- * `idle` is the longest it waits for that, in ms. Browsers without requestIdleCallback wait `timer` ms.
+ * The row on each side that starts off screen loads after the 3D objects have loaded, so it doesn't
+ * hold them up on a slow connection, or after `cap` ms if they're still loading. Then it waits for
+ * the browser to be idle, `idle` ms at most. Browsers without requestIdleCallback wait `timer` ms.
  */
-export const PRINT_LATER_DELAY = { idle: 1000, timer: 200 };
+export const PRINT_LATER_DELAY = { cap: 4000, idle: 1000, timer: 200 };
 
 /**
  * How far a finger may move, in CSS px, and still count as holding still. Past this the touch

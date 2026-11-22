@@ -9,8 +9,13 @@ import { PRINT_IMAGE_DENSITY } from '../../config/canvas';
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/** `width` is the print's width on the sheet in rem, `scale` the sheet's scale to size it for. */
-export function printSizes(width: number, scale: number) {
+/**
+ * `width` is the print's width on the sheet in rem, `scale` the sheet's scale to size it for.
+ * After a pinch the print is already shown larger, so `dense: false` leaves out the extra pixels
+ * for low-density screens.
+ */
+export function printSizes(width: number, scale: number, { dense = true } = {}) {
   const onScreen = width * scale;
+  if (!dense) return `${round(onScreen)}rem`;
   return `(max-resolution: 1.5dppx) ${round(onScreen * PRINT_IMAGE_DENSITY)}rem, ${round(onScreen)}rem`;
 }

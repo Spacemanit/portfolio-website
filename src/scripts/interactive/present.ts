@@ -17,7 +17,7 @@
 //
 // Until the prints have landed the sheet can't be panned, so nobody wanders off onto empty paper.
 
-import { PRESENT_MAX_WAIT, PRESENT_STAGGER, PRESENT_TILT } from '../../config/canvas';
+import { PRESENT_MAX_WAIT, PRESENT_STAGGER, PRESENT_TILT, PRINT_LATER_DELAY } from '../../config/canvas';
 import { OBJECT_LOAD_DELAY } from '../../config/desk-objects';
 import { readTime } from '../shared/tokens';
 
@@ -56,8 +56,14 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const objects: DeskObject[] = [];
   let revealed = false;
-  let opened!: () => void;
-  const openedPromise = new Promise<void>((resolve) => (opened = resolve));
+  // Settles once every object has mounted or failed, so the rest of the page can load after them.
+  const mounts: Promise<void>[] = [];
+  let settled!: () => void;
+  const settledPromise = new Promise<void>((resolve) => (settled = resolve));
+  const allMounted = () => {
+    Promise.allSettled(mounts).then(() => settled());
+    setTimeout(settled, PRINT_LATER_DELAY.cap);
+  };
 
   // Every way of moving the sheet is stopped before the canvas script sees it. Listening on the
   // window in the capture phase comes first, ahead of the canvas and the ID card.
@@ -230,8 +236,8 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
 
   return {
     active,
-    /** Resolves once the prints start landing, or straight away when there's no opening. */
-    opened: openedPromise,
+    /** Resolves once every 3D object has loaded or failed, or after PRINT_LATER_DELAY.cap ms. */
+    objectsSettled: settledPromise,
     /**
      * A 3D object with a still picture that shows until it has drawn. Its canvas stays clear
      * until then. `mount` is called when it's time to load it.
@@ -244,14 +250,18 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     /** Start, once every object has been added. */
     begin() {
       if (!active) {
-        opened();
         // Nothing is waiting on the objects, so they load once the page has settled, one after another.
         objects.forEach((obj, i) => {
-          const go = () => mountObject(obj);
-          const { idle, idleStep, timer, timerStep } = OBJECT_LOAD_DELAY;
-          if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: idle + i * idleStep });
-          else setTimeout(go, timer + i * timerStep);
+          mounts.push(
+            new Promise<void>((resolve) => {
+              const go = () => mountObject(obj).then(resolve, resolve);
+              const { idle, idleStep, timer, timerStep } = OBJECT_LOAD_DELAY;
+              if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: idle + i * idleStep });
+              else setTimeout(go, timer + i * timerStep);
+            }),
+          );
         });
+        allMounted();
         return;
       }
       // Only what shows in the opening view is waited for. The rest lands anyway and finishes
@@ -270,8 +280,8 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
         begun = true;
         clearTimeout(cap);
         reveal();
-        opened();
-        objects.forEach(mountObject);
+        objects.forEach((obj) => mounts.push(mountObject(obj)));
+        allMounted();
       };
       const cap = setTimeout(go, PRESENT_MAX_WAIT - performance.now());
       Promise.all(images).then(go);

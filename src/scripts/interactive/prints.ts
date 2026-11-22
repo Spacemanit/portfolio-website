@@ -1,6 +1,6 @@
 // When the prints' images load, and at what size. The page asks for files sized for the opening
 // scale (WorkCard.astro), and the row on each side that starts off screen is lazy. This file loads
-// that row once the opening is done, and asks for bigger files after a pinch.
+// that row once the 3D objects have loaded, and asks for bigger files after a pinch.
 
 import { CANVAS_TOUCH_MAX_SCALE, PRINT_LATER_DELAY, PRINT_SHARPEN } from '../../config/canvas';
 import { printSizes } from '../shared/print-sizes';
@@ -27,10 +27,10 @@ export function createPrints(viewport: HTMLElement, sheet: HTMLElement, state: (
   const sharpenNow = () => {
     if (state().scale <= PRINT_SHARPEN.scale) return;
     for (const img of images) {
-      if ('sharp' in img.dataset || !near(img, 0.5)) continue;
+      if ('sharp' in img.dataset || !near(img, PRINT_SHARPEN.margin)) continue;
       img.dataset.sharp = '';
       // The browser keeps showing the smaller file until the bigger one has arrived.
-      img.sizes = printSizes(Number(img.dataset.printWidth), CANVAS_TOUCH_MAX_SCALE);
+      img.sizes = printSizes(Number(img.dataset.printWidth), CANVAS_TOUCH_MAX_SCALE, { dense: false });
       load(img);
     }
   };

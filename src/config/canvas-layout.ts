@@ -81,6 +81,8 @@ export interface AreaPlace {
   edge: number;
   /** How far each row stands back from `edge`, away from the name. Missing rows stand at it. */
   shift?: number[];
+  /** The rows, by index, that start off screen. Their images load after the opening. */
+  laterRows?: number[];
   /** The top of the heading. */
   top: number;
   rows: PrintPlace[][];
@@ -93,6 +95,7 @@ export const CANVAS_AREAS: AreaPlace[] = [
     // The lower row peeks in 4rem. Its inner print's caption ends further left than that.
     edge: CANVAS_START.x - 68,
     shift: [OFF_SCREEN - 68, 0],
+    laterRows: [0],
     top: SECTION_TOP,
     rows: [
       [
@@ -112,6 +115,7 @@ export const CANVAS_AREAS: AreaPlace[] = [
     // picture shows. The cover and its caption are next to it, a pan away.
     edge: CANVAS_START.x + 66,
     shift: [0, OFF_SCREEN - 66],
+    laterRows: [1],
     top: SECTION_TOP,
     rows: [
       [

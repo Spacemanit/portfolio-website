@@ -57,7 +57,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
         // The caption already names the work, so the image is left out of the link's name.
         // The full-screen view and the case study show it again with its real alt text.
         // The prints in the opening view load straight away. The row that starts off screen is
-        // lazy, and prints.ts loads it once the opening is done, before anyone pans there.
+        // lazy, and prints.ts loads it once the 3D objects have loaded.
         <Image
           src={image}
           alt=""

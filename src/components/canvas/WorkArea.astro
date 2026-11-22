@@ -38,8 +38,7 @@ const prints = area.rows.flatMap((row, r) => {
   let x = area.side === 'left' ? area.edge - back - total : area.edge + back;
   if (total > widest) (widest = total), (middle = round(x + total / 2));
   return items.map((it) => {
-    // A row that stands back from the edge starts off screen, so its images can load later.
-    const placed = { ...it, x: round(x), y, later: back > 0 };
+    const placed = { ...it, x: round(x), y, later: area.laterRows?.includes(r) ?? false };
     x += it.width + PRINT_GAP;
     return placed;
   });

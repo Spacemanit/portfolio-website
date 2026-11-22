@@ -207,7 +207,7 @@ const still = (name: keyof typeof stills) => {
   createViewer(cards);
   const presentation = createPresentation({ viewport, sheet, start, setDown: cards.setDown });
   // The prints' images are sized for the opening scale and get bigger files after a pinch. The
-  // row that starts off screen loads once the opening is done.
+  // row that starts off screen loads once the 3D objects have, so it doesn't hold them up.
   const prints = createPrints(viewport, sheet, canvas.state);
   onPan.push(prints.sharpen);
 
@@ -263,7 +263,7 @@ const still = (name: keyof typeof stills) => {
 
   prints.loadVisible();
   presentation.begin();
-  presentation.opened.then(prints.loadRest);
+  presentation.objectsSettled.then(prints.loadRest);
 </script>
 
 <style>
