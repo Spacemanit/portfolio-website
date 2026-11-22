@@ -75,13 +75,13 @@ const still = (name: keyof typeof stills) => {
       {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
       <!-- The mug comes first and the player before the ID card, so the card lies on top where they meet. -->
       <Image class="desk-still" {...still('coffee-mug')} densities={[1, 2]} alt="" loading="eager" data-still="coffee-mug" data-present />
-      <canvas class="coffee-mug" data-coffee-mug data-present data-latte={latte} aria-hidden="true"></canvas>
+      <canvas class="desk-object" data-coffee-mug data-present data-latte={latte} aria-hidden="true"></canvas>
       <Image class="desk-still" {...still('music-player')} densities={[1, 2]} alt="" loading="eager" data-still="music-player" data-present />
-      <canvas class="music-player" data-music-player data-present aria-hidden="true"></canvas>
+      <canvas class="desk-object" data-music-player data-present aria-hidden="true"></canvas>
       <div class="player-controls" data-player-controls></div>
       <Image class="desk-still" {...still('id-card')} densities={[1, 2]} alt="" loading="eager" data-still="id-card" data-present />
       <canvas
-        class="id-card"
+        class="desk-object"
         data-id-card
         data-present
         data-front={cardFront}
@@ -228,39 +228,42 @@ const still = (name: keyof typeof stills) => {
   };
 
   // The ID card starts first, since it's in the opening view. It can be moved anywhere on the
-  // sheet, and presses that miss the card and strap still pan the sheet.
-  const idCard = document.querySelector<HTMLCanvasElement>('[data-id-card]');
-  if (idCard) {
-    const { front = '', strap = '' } = idCard.dataset;
-    presentation.addObject(stillOf('id-card'), idCard, () =>
-      import('../scripts/interactive/id-card')
-        .then(({ mountIdCard }) => mountIdCard(idCard, { front, strap, view, place: ID_CARD_PLACE }))
-        .then(() => true, failed(idCard)),
-    );
-  }
-
-  // The player's discs have buttons for the keyboard, and a live region says what's playing.
-  const player = document.querySelector<HTMLCanvasElement>('[data-music-player]');
+  // sheet, and presses that miss the card and strap still pan the sheet. The player's discs have
+  // buttons for the keyboard, and a live region says what's playing. The mug is only decoration,
+  // so a reader skips it. It starts last.
   const playerControls = document.querySelector<HTMLElement>('[data-player-controls]');
   const playerStatus = document.querySelector<HTMLElement>('[data-player-status]');
-  if (player && playerControls && playerStatus) {
-    presentation.addObject(stillOf('music-player'), player, () =>
-      import('../scripts/interactive/music-player')
-        .then(({ mountMusicPlayer }) =>
-          mountMusicPlayer(player, { view, place: MUSIC_PLAYER_PLACE, tracks: TRACKS, controls: playerControls, status: playerStatus }),
-        )
-        .then(() => true, failed(player, playerControls)),
-    );
-  }
-
-  // The mug is only decoration, so a reader skips it. It starts last.
-  const mug = document.querySelector<HTMLCanvasElement>('[data-coffee-mug]');
-  if (mug) {
-    presentation.addObject(stillOf('coffee-mug'), mug, () =>
-      import('../scripts/interactive/coffee-mug')
-        .then(({ mountCoffeeMug }) => mountCoffeeMug(mug, { view, place: COFFEE_MUG_PLACE, latte: mug.dataset.latte ?? '' }))
-        .then(() => true, failed(mug)),
-    );
+  const objects = [
+    {
+      name: 'id-card',
+      canvas: document.querySelector<HTMLCanvasElement>('[data-id-card]'),
+      load: (canvas: HTMLCanvasElement) =>
+        import('../scripts/interactive/id-card').then(({ mountIdCard }) =>
+          mountIdCard(canvas, { front: canvas.dataset.front ?? '', strap: canvas.dataset.strap ?? '', view, place: ID_CARD_PLACE }),
+        ),
+      also: [],
+    },
+    {
+      name: 'music-player',
+      canvas: playerControls && playerStatus ? document.querySelector<HTMLCanvasElement>('[data-music-player]') : null,
+      load: (canvas: HTMLCanvasElement) =>
+        import('../scripts/interactive/music-player').then(({ mountMusicPlayer }) =>
+          mountMusicPlayer(canvas, { view, place: MUSIC_PLAYER_PLACE, tracks: TRACKS, controls: playerControls!, status: playerStatus! }),
+        ),
+      also: [playerControls],
+    },
+    {
+      name: 'coffee-mug',
+      canvas: document.querySelector<HTMLCanvasElement>('[data-coffee-mug]'),
+      load: (canvas: HTMLCanvasElement) =>
+        import('../scripts/interactive/coffee-mug').then(({ mountCoffeeMug }) =>
+          mountCoffeeMug(canvas, { view, place: COFFEE_MUG_PLACE, latte: canvas.dataset.latte ?? '' }),
+        ),
+      also: [],
+    },
+  ];
+  for (const { name, canvas, load, also } of objects) {
+    if (canvas) presentation.addObject(stillOf(name), canvas, () => load(canvas).then(() => true, failed(canvas, ...also)));
   }
 
   prints.loadVisible();
@@ -428,10 +431,12 @@ const still = (name: keyof typeof stills) => {
       display: none;
     }
 
-    /* The script makes this a box round the card and strap, and moves it with them. It takes no
-       clicks: the script catches presses on the card from the viewport, so everything under it
-       still works. z-index 2 keeps it under the prints, so a card slid onto a print goes under it. */
-    .id-card {
+    /* The live canvas of a 3D object. The script makes it a box round the object and moves it with
+       the object. It takes no clicks: the script catches presses from the viewport, so everything
+       under it still works. z-index 2 keeps it under the prints, so an object slid onto a print goes
+       under it. The mug comes first in the sheet, then the player, then the card, so where they
+       meet the card lies on top of the player and the player on top of the mug. */
+    .desk-object {
       position: absolute;
       z-index: 2;
       left: 0;
@@ -452,29 +457,6 @@ const still = (name: keyof typeof stills) => {
       to {
         visibility: visible;
       }
-    }
-
-    /* Like the ID card's: a box round the music player and its discs, moved by the script, taking
-       no clicks. Its canvas comes first in the sheet, so the card lies on top. */
-    .music-player {
-      position: absolute;
-      z-index: 2;
-      left: 0;
-      top: 0;
-      width: 0;
-      height: 0;
-      pointer-events: none;
-    }
-
-    /* The same for the coffee mug. It comes first in the sheet, so the card and player lie on top. */
-    .coffee-mug {
-      position: absolute;
-      z-index: 2;
-      left: 0;
-      top: 0;
-      width: 0;
-      height: 0;
-      pointer-events: none;
     }
 
     /* Buttons for the keyboard and screen readers, laid over the player and each disc. They're
