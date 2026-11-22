@@ -8,7 +8,7 @@ import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 import { CANVAS_ONLY } from '../config/site';
 import { CANVAS_AREAS, CANVAS_START, COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE, OPENING_LAYOUT } from '../config/canvas-layout';
-import { CANVAS_RESTORE_KEY, CANVAS_SCALE, OPENING_FIT, OPENING_RELOAD_KEY } from '../config/canvas';
+import { CANVAS_RESTORE_KEY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, OPENING_FIT, OPENING_RELOAD_KEY } from '../config/canvas';
 import WorkArea from '../components/canvas/WorkArea.astro';
 import SoundToggle from '../components/canvas/SoundToggle.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
@@ -152,7 +152,7 @@ const still = (name: keyof typeof stills) => {
     canvas script knows to keep the spot. Every other visit, reloads included, opens on the name,
     which the sheet's CSS does on its own.
   -->
-  <script is:inline define:vars={{ scale: CANVAS_SCALE, key: CANVAS_RESTORE_KEY }}>
+  <script is:inline define:vars={{ scale: CANVAS_SCALE, maxScale: CANVAS_TOUCH_MAX_SCALE, key: CANVAS_RESTORE_KEY }}>
     (function () {
       // The screen's own opening scale, set by the script at the top of <main>. The page's own
       // `scale` is a const, so it goes in a new name.
@@ -167,7 +167,8 @@ const still = (name: keyof typeof stills) => {
         saved = JSON.parse(sessionStorage.getItem(key) || 'null');
       } catch (e) {}
       if (!saved || !isFinite(saved.x) || !isFinite(saved.y)) return;
-      var at = open;
+      // A pinch is kept, as long as it's one this screen allows. canvas.ts uses the same rule.
+      var at = isFinite(saved.scale) ? Math.min(maxScale, Math.max(open, saved.scale)) : open;
       var main = document.querySelector('[data-viewport]');
       var sheet = document.querySelector('[data-sheet]');
       sheet.dataset.restore = '';
