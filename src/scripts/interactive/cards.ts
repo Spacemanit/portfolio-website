@@ -16,19 +16,17 @@ import {
   CARD_DRAG_THRESHOLD,
   CARD_HOLD_DELAY,
   CARD_SPRING,
-  CARD_TILT_MAX,
-  CARD_TILT_PER_SPEED,
   PRINT_EDGE_BOUNCE,
   PRINT_FRICTION,
   PRINT_MAX_SPEED,
   PRINT_MUG_BOUNCE,
   PRINT_RIM_MARGIN,
   PRINT_SLEEP_SPEED,
-  PRINT_THROW_WINDOW,
   PRINT_TIP_ACCEL,
   PRINT_TIP_SPEED,
   TOUCH_SLOP,
 } from '../../config/canvas';
+import { DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, THROW_WINDOW } from '../../config/handling';
 import { readLength, readNumber } from '../shared/tokens';
 import { impact, mugFootprint, mugSolid, pushBoxOffCircle, type Box, type Circle } from './physics';
 import { Spring } from './spring';
@@ -76,7 +74,7 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 function throwVelocity(trail: { x: number; y: number; t: number }[], now: number) {
   const a = trail[0];
   const b = trail[trail.length - 1];
-  if (!a || !b || a === b || now - b.t > PRINT_THROW_WINDOW / 2) return { x: 0, y: 0 };
+  if (!a || !b || a === b || now - b.t > THROW_WINDOW / 2) return { x: 0, y: 0 };
   const dt = Math.max(b.t - a.t, 1) / 1000;
   const v = { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
   return Number.isFinite(v.x) && Number.isFinite(v.y) ? v : { x: 0, y: 0 };
@@ -478,13 +476,13 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         const dt = Math.max(1, ev.timeStamp - lastT);
         speed = speed * 0.75 + ((ev.clientX - lastX) / dt) * 0.25;
         if (!reduceMotion.matches) {
-          c.angle.target = c.rest + clamp(speed * CARD_TILT_PER_SPEED, -CARD_TILT_MAX, CARD_TILT_MAX);
+          c.angle.target = c.rest + clamp(speed * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
         }
         lastX = ev.clientX;
         lastY = ev.clientY;
         lastT = ev.timeStamp;
         trail.push({ x: c.dx, y: c.dy, t: ev.timeStamp });
-        while (trail.length > 2 && ev.timeStamp - trail[0].t > PRINT_THROW_WINDOW) trail.shift();
+        while (trail.length > 2 && ev.timeStamp - trail[0].t > THROW_WINDOW) trail.shift();
         draw(c);
       };
 

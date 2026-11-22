@@ -19,6 +19,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Spring } from './spring';
 import { impact, mugFootprint, mugSolid, pushCircleOffCircle } from './physics';
 import { createDeskObject } from './desk-object';
+import { DRAG_TILT_FADE, DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, HOVER_LEAN, THROW_WINDOW } from '../../config/handling';
 import { onSheetPress, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, TurningShadow, type SheetView } from './desk';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { unlockAudio, slotClick } from '../sound/audio';
@@ -31,16 +32,12 @@ import {
   DISC_ARC,
   DISC_BOUNCE,
   DISC_DRAG_SMOOTHING,
-  DISC_DRAG_TILT_FADE,
-  DISC_DRAG_TILT_MAX,
-  DISC_DRAG_TILT_PER_SPEED,
   DISC_DROP_MARGIN,
   DISC_EDGE_BOUNCE,
   DISC_EJECT_MS,
   DISC_EJECT_SPEED,
   DISC_FACE,
   DISC_FRICTION,
-  DISC_HOVER_TILT,
   DISC_INSERT_MS,
   DISC_LAYOUT,
   DISC_LIFT,
@@ -49,7 +46,6 @@ import {
   DISC_MUG_BOUNCE,
   DISC_ROUGHNESS,
   DISC_SLEEP_SPEED,
-  DISC_THROW_WINDOW,
   PLAYER_ANGLE,
   PLAYER_ANTIALIAS_BELOW,
   PLAYER_BEZEL,
@@ -58,7 +54,6 @@ import {
   PLAYER_DARK_STUDIO,
   PLAYER_FOV,
   PLAYER_GLASS_ROUGHNESS,
-  PLAYER_HOVER_TILT,
   PLAYER_MAX_BUFFER_PIXELS,
   PLAYER_MAX_PIXEL_RATIO,
   PLAYER_MAX_PIXEL_RATIO_TOUCH,
@@ -1075,7 +1070,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       dragSpeed.y = dragSpeed.y * DISC_DRAG_SMOOTHING + ((pt.y - lastMove.y) / dt) * (1 - DISC_DRAG_SMOOTHING);
       lastMove = { x: pt.x, y: pt.y, t: now };
       trail.push(lastMove);
-      while (trail.length > 2 && now - trail[0].t > DISC_THROW_WINDOW) trail.shift();
+      while (trail.length > 2 && now - trail[0].t > THROW_WINDOW) trail.shift();
     } else if (!pending) {
       // Another object, or the sheet, has a button held down: leave it alone.
       if (obj.quiet() || e.buttons) return;
@@ -1095,7 +1090,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     const now = performance.now();
     const a = trail[0];
     const b = trail[trail.length - 1];
-    if (!a || !b || a === b || now - b.t > DISC_THROW_WINDOW / 2) return { x: 0, y: 0 };
+    if (!a || !b || a === b || now - b.t > THROW_WINDOW / 2) return { x: 0, y: 0 };
     const dt = Math.max(b.t - a.t, 1) / 1000;
     const v = { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
     return Number.isFinite(v.x) && Number.isFinite(v.y) ? v : { x: 0, y: 0 };
@@ -1263,8 +1258,8 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     let ty = 0;
     if (hoverPlayer && !held) {
       const l = toPlayer(pointer.x, pointer.y);
-      tx = -clamp(l.y / (L / 2), -1, 1) * PLAYER_HOVER_TILT;
-      ty = clamp(l.x / (W / 2), -1, 1) * PLAYER_HOVER_TILT;
+      tx = -clamp(l.y / (L / 2), -1, 1) * HOVER_LEAN;
+      ty = clamp(l.x / (W / 2), -1, 1) * HOVER_LEAN;
     }
     leanX.target = rad(tx);
     leanY.target = rad(ty);
@@ -1273,14 +1268,14 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       let dx = 0;
       let dy = 0;
       if (held?.disc === d) {
-        const fade = Math.exp((-dt * 1000) / DISC_DRAG_TILT_FADE);
+        const fade = Math.exp((-dt * 1000) / DRAG_TILT_FADE);
         dragSpeed.x *= fade;
         dragSpeed.y *= fade;
-        dy = clamp(dragSpeed.x * DISC_DRAG_TILT_PER_SPEED, -DISC_DRAG_TILT_MAX, DISC_DRAG_TILT_MAX);
-        dx = clamp(-dragSpeed.y * DISC_DRAG_TILT_PER_SPEED, -DISC_DRAG_TILT_MAX, DISC_DRAG_TILT_MAX);
+        dy = clamp(dragSpeed.x * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
+        dx = clamp(-dragSpeed.y * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
       } else if (hoverDisc === d) {
-        dx = -clamp((pointer.y - d.y) / R, -1, 1) * DISC_HOVER_TILT;
-        dy = clamp((pointer.x - d.x) / R, -1, 1) * DISC_HOVER_TILT;
+        dx = -clamp((pointer.y - d.y) / R, -1, 1) * HOVER_LEAN;
+        dy = clamp((pointer.x - d.x) / R, -1, 1) * HOVER_LEAN;
       }
       d.leanX.target = rad(dx);
       d.leanY.target = rad(dy);

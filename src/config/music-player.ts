@@ -48,9 +48,6 @@ export const PLAYER_BUTTON_TRAVEL = 0.05;
  */
 export const PLAYER_SLOT = { width: 1.05, peek: 0.13, fromTop: 0.025, line: 0.07 };
 
-/** The player leans towards the pointer by up to this many degrees, so the light moves across the metal. */
-export const PLAYER_HOVER_TILT = 3;
-
 /**
  * How rough each surface is to the light, from 0 (a mirror) to 1 (chalk). The metal is smooth, like
  * the reference players: a brushed grain broke the side highlights into streaks.
@@ -135,9 +132,6 @@ export const DISC_ANISOTROPY = 0.75;
 /** A picked-up disc rises this many player thicknesses off the paper, so it clears the player. */
 export const DISC_LIFT = 1.6;
 
-/** A hovered disc leans towards the pointer by up to this many degrees. */
-export const DISC_HOVER_TILT = 5;
-
 /** A thrown disc slows by this rate per second (an exponential decay), like the ID card. */
 export const DISC_FRICTION = 6;
 
@@ -154,14 +148,8 @@ export const DISC_MUG_BOUNCE = 0.4;
 /** When a dropped disc meets the paper it bounces back up with this share of its speed. */
 export const DISC_BOUNCE = 0.25;
 
-/** While dragged a disc leans with its speed, the same as the prints and the ID card. */
-export const DISC_DRAG_TILT_PER_SPEED = 2;
-export const DISC_DRAG_TILT_MAX = 4;
+/** The drag speed keeps this share of its last value on each pointer move, so one jittery event doesn't flick the lean. */
 export const DISC_DRAG_SMOOTHING = 0.6;
-export const DISC_DRAG_TILT_FADE = 90;
-
-/** A throw takes the pointer's speed over this many ms before it was let go. */
-export const DISC_THROW_WINDOW = 80;
 
 /**
  * A disc let go of this close to the player goes in: its middle within the player's outline grown

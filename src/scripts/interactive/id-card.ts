@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { Spring } from './spring';
 import { createDeskObject } from './desk-object';
+import { DRAG_TILT_FADE, DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, HOVER_LEAN, THROW_WINDOW } from '../../config/handling';
 import { loadImage, onSheetPress, roundedRect, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, shadowRule, splitAlpha, TurningShadow, type Panel, type SheetView } from './desk';
 import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
 import { impact, mugFootprint, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from './physics';
@@ -27,9 +28,6 @@ import {
   ID_CARD_BOUNCE,
   ID_CARD_CORNER,
   ID_CARD_DRAG_SMOOTHING,
-  ID_CARD_DRAG_TILT_FADE,
-  ID_CARD_DRAG_TILT_MAX,
-  ID_CARD_DRAG_TILT_PER_SPEED,
   ID_CARD_EDGE_BOUNCE,
   ID_CARD_MUG_BOUNCE,
   ID_CARD_MUG_SPIN,
@@ -39,7 +37,6 @@ import {
   ID_CARD_HELD_SPIN_SMOOTHING,
   ID_CARD_HELD_STILL,
   ID_CARD_HELD_TURN,
-  ID_CARD_HOVER_TILT,
   ID_CARD_LIFT,
   ID_CARD_MAX_BUFFER_PIXELS,
   ID_CARD_MAX_PIXEL_RATIO,
@@ -57,7 +54,6 @@ import {
   ID_CARD_STEPS_PER_SECOND,
   ID_CARD_LIGHT,
   ID_CARD_THROW_SPIN,
-  ID_CARD_THROW_WINDOW,
   ID_CARD_VIEW_BLOCK,
   ID_CARD_VIEW_SPARE,
   LANYARD_EDGE_EASE,
@@ -968,7 +964,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       dragSpeed.y = dragSpeed.y * ID_CARD_DRAG_SMOOTHING + ((pt.y - lastMove.y) / dt) * (1 - ID_CARD_DRAG_SMOOTHING);
       lastMove = { x: pt.x, y: pt.y, t: now };
       trail.push(lastMove);
-      while (trail.length > 2 && now - trail[0].t > ID_CARD_THROW_WINDOW) trail.shift();
+      while (trail.length > 2 && now - trail[0].t > THROW_WINDOW) trail.shift();
     } else if (!pending) {
       // Another object, or the sheet, has a button held down: leave it alone.
       if (obj.quiet() || e.buttons) return;
@@ -987,7 +983,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     const now = performance.now();
     const a = trail[0];
     const b = trail[trail.length - 1];
-    if (!a || !b || a === b || now - b.t > ID_CARD_THROW_WINDOW / 2) return { x: 0, y: 0 };
+    if (!a || !b || a === b || now - b.t > THROW_WINDOW / 2) return { x: 0, y: 0 };
     // Two moves can share a timestamp, so the time between them is never taken as less than a ms.
     const dt = Math.max(b.t - a.t, 1) / 1000;
     const v = { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
@@ -1289,7 +1285,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     let ty = 0;
     if (grab?.kind === 'card') {
       // The speed fades with time, so a card held still settles flat even with no new pointer moves.
-      const fade = Math.exp((-dt * 1000) / ID_CARD_DRAG_TILT_FADE);
+      const fade = Math.exp((-dt * 1000) / DRAG_TILT_FADE);
       dragSpeed.x *= fade;
       dragSpeed.y *= fade;
       // The speed is across the screen, but the lean turns with the card, so turn it into the card's own axes.
@@ -1298,12 +1294,12 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       const vx = dragSpeed.x * c - dragSpeed.y * s;
       const vy = dragSpeed.x * s + dragSpeed.y * c;
       // The same lean as a dragged print at the opening zoom.
-      ty = clamp(vx * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
-      tx = clamp(-vy * ID_CARD_DRAG_TILT_PER_SPEED, -ID_CARD_DRAG_TILT_MAX, ID_CARD_DRAG_TILT_MAX);
+      ty = clamp(vx * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
+      tx = clamp(-vy * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
     } else if (hover && !grab) {
       const l = toCard(pointer.x, pointer.y, shown);
-      tx = -clamp(l.y / (cardH / 2), -1, 1) * ID_CARD_HOVER_TILT;
-      ty = clamp(l.x / (cardW / 2), -1, 1) * ID_CARD_HOVER_TILT;
+      tx = -clamp(l.y / (cardH / 2), -1, 1) * HOVER_LEAN;
+      ty = clamp(l.x / (cardW / 2), -1, 1) * HOVER_LEAN;
     }
     leanX.target = rad(tx);
     leanY.target = rad(ty);

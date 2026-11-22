@@ -64,9 +64,6 @@ export const ID_CARD_PAN_QUIET = 150;
 /** How far a picked-up card rises off the paper, as a share of its width. */
 export const ID_CARD_LIFT = 0.12;
 
-/** A hovered card leans towards the pointer by up to this many degrees, so the shine moves across it. */
-export const ID_CARD_HOVER_TILT = 6;
-
 /**
  * A thrown card slides to a stop like the sheet after a flick: its speed falls by this rate per
  * second (an exponential decay), and its spin by the second rate.
@@ -111,21 +108,8 @@ export const ID_CARD_HELD_SPIN_SMOOTHING = 0.7;
 /** A let-go card, or one let go of by its strap, keeps this share of its turn, so it doesn't spin off. */
 export const ID_CARD_THROW_SPIN = 0.4;
 
-/**
- * While dragged, the card leans with its speed: degrees per CSS px of sheet per ms, up to the most.
- * The same numbers as a dragged print, so the two lean alike at the opening zoom.
- */
-export const ID_CARD_DRAG_TILT_PER_SPEED = 2;
-export const ID_CARD_DRAG_TILT_MAX = 4;
-
 /** The drag speed keeps this share of its last value on each pointer move, so one jittery event doesn't flick the lean. */
 export const ID_CARD_DRAG_SMOOTHING = 0.6;
-
-/** The drag speed fades this fast once the pointer stops: the time in ms for it to fall by about two thirds. */
-export const ID_CARD_DRAG_TILT_FADE = 90;
-
-/** A throw takes the pointer's speed over this many ms before it was let go. */
-export const ID_CARD_THROW_WINDOW = 80;
 
 /** When a dropped card meets the paper it bounces back up with this share of its speed. */
 export const ID_CARD_BOUNCE = 0.28;
