@@ -26,7 +26,7 @@ export function audioOut() {
   return context && master ? { context, master } : null;
 }
 
-/** For the mute toggle that comes with the rest of the site's sound. */
+/** Silence everything, or bring it back. The sound toggle on the canvas calls it. */
 export function setMuted(value: boolean) {
   muted = value;
   if (context && master) master.gain.setTargetAtTime(muted ? 0 : SOUND_MASTER_GAIN, context.currentTime, 0.02);

@@ -39,6 +39,40 @@ a:hover {
   background: color-mix(in srgb, var(--color-text) 18%, transparent);
 }
 
+/* A plain underlined DM Sans link or button on a patch of paper colour, fixed in the top-right
+   corner. It's the Close on opened works and the sound toggle on the canvas. The patch keeps it
+   readable over an image or the black past the canvas edge without making it a filled button. */
+.corner-patch {
+  position: fixed;
+  inset-block-start: max(var(--switcher-inset), env(safe-area-inset-top));
+  inset-inline-end: max(var(--switcher-inset), env(safe-area-inset-right));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding-inline: var(--switcher-padding);
+  border: 0;
+  border-radius: var(--radius-patch);
+  background: var(--color-page);
+  color: var(--color-link);
+  font: var(--step-small) / 1 var(--font-ui);
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-thickness: var(--underline-thickness);
+  text-underline-offset: var(--underline-offset);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* The display above would otherwise beat the hidden attribute. */
+.corner-patch[hidden] {
+  display: none;
+}
+
+.corner-patch:hover {
+  text-decoration-thickness: var(--underline-thickness-hover);
+}
+
 .skip-link {
   position: absolute;
   left: 1rem;

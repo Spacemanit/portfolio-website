@@ -10,6 +10,7 @@ import { CANVAS_ONLY } from '../config/site';
 import { CANVAS_AREAS, CANVAS_START, COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE } from '../config/canvas-layout';
 import { CANVAS_RESTORE_KEY, CANVAS_SCALE } from '../config/canvas';
 import WorkArea from '../components/canvas/WorkArea.astro';
+import SoundToggle from '../components/canvas/SoundToggle.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
 import cardFront from '../assets/objects/id-card-front.webp?url';
 import cardStrap from '../assets/objects/lanyard-print.webp?url';
@@ -136,6 +137,7 @@ const still = (name: keyof typeof stills) => {
       e.viewTransition.finished.finally(() => named.forEach((i) => (i.style.viewTransitionName = '')));
     });
   </script>
+  <SoundToggle />
   <WorkViewer />
   {!CANVAS_ONLY && <Switcher to="simple" />}
 

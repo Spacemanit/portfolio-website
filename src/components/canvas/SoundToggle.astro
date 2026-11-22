@@ -1,0 +1,34 @@
+---
+// Turns the canvas's sound off and on. It's always on screen, in the top-right corner away from
+// the player, and outside the sheet so it never pans away. The choice is kept for later visits.
+// It stays hidden without JavaScript, because then nothing makes a sound.
+// The label names what a press will do, so it doesn't also need aria-pressed.
+---
+
+<button class="corner-patch sound" type="button" data-sound-toggle hidden>Mute</button>
+
+<script>
+  import { setMuted } from '../../scripts/sound/audio';
+  import { SOUND_MUTED_KEY } from '../../config/music-player';
+
+  const button = document.querySelector<HTMLButtonElement>('[data-sound-toggle]');
+  if (button) {
+    let muted = false;
+    try {
+      muted = localStorage.getItem(SOUND_MUTED_KEY) === 'true';
+    } catch {}
+    const show = () => {
+      setMuted(muted);
+      button.textContent = muted ? 'Unmute' : 'Mute';
+    };
+    show();
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      muted = !muted;
+      show();
+      try {
+        localStorage.setItem(SOUND_MUTED_KEY, String(muted));
+      } catch {}
+    });
+  }
+</script>

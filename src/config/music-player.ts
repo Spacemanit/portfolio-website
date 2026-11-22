@@ -206,6 +206,9 @@ export const PLAYER_PAN_QUIET = 150;
 /** The level everything plays at, before the mute. */
 export const SOUND_MASTER_GAIN = 0.8;
 
+/** Where the sound toggle keeps the visitor's choice between visits. */
+export const SOUND_MUTED_KEY = 'sound-muted';
+
 /** The slot's click: a short tick of filtered noise and a low knock, lengths in seconds. */
 export const SOUND_SLOT_CLICK = {
   gain: 0.35,
