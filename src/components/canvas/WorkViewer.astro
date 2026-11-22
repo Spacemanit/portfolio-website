@@ -127,14 +127,14 @@ const tall = { widths: [400, 800, 1200], sizes: '(min-width: 70rem) 20rem, 33vw'
       color: var(--color-link);
       font: var(--step-small) / 1 var(--font-ui);
       text-decoration: underline;
-      text-decoration-thickness: 1px;
+      text-decoration-thickness: var(--underline-thickness);
       text-underline-offset: var(--underline-offset);
       cursor: pointer;
       touch-action: manipulation;
     }
 
     .close:hover {
-      text-decoration-thickness: 2px;
+      text-decoration-thickness: var(--underline-thickness-hover);
     }
 
     .body {

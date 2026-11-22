@@ -496,9 +496,8 @@ const still = (name: keyof typeof stills) => {
     }
 
     .player-controls :global([data-player-control]:focus-visible) {
+      /* The ring itself is the shared one from base.css. */
       opacity: 1;
-      outline: 0.1875rem solid var(--color-text);
-      outline-offset: 0.25rem;
     }
 
     .defs {

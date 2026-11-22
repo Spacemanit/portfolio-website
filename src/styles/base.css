@@ -21,12 +21,12 @@ body {
 
 a {
   color: var(--color-link);
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--underline-thickness);
   text-underline-offset: var(--underline-offset);
 }
 
 a:hover {
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: var(--underline-thickness-hover);
 }
 
 :focus-visible {

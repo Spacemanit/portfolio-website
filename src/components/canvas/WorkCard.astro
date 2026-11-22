@@ -175,7 +175,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       color: var(--color-heading);
       text-decoration-line: underline;
       text-decoration-color: transparent;
-      text-decoration-thickness: 1px;
+      text-decoration-thickness: var(--underline-thickness);
       text-underline-offset: var(--underline-offset);
       transition: text-decoration-color var(--duration-quick) ease-out;
     }
@@ -194,7 +194,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       margin-top: var(--work-more-gap);
       color: var(--color-link);
       text-decoration: underline;
-      text-decoration-thickness: 1px;
+      text-decoration-thickness: var(--underline-thickness);
       text-underline-offset: var(--underline-offset);
     }
 
@@ -208,7 +208,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       }
 
       .work--case:global(.is-hover) .more {
-        text-decoration-thickness: 2px;
+        text-decoration-thickness: var(--underline-thickness-hover);
       }
     }
 
