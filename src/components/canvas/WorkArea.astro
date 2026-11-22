@@ -38,7 +38,8 @@ const prints = area.rows.flatMap((row, r) => {
   let x = area.side === 'left' ? area.edge - back - total : area.edge + back;
   if (total > widest) (widest = total), (middle = round(x + total / 2));
   return items.map((it) => {
-    const placed = { ...it, x: round(x), y };
+    // A row that stands back from the edge starts off screen, so its images can load later.
+    const placed = { ...it, x: round(x), y, later: back > 0 };
     x += it.width + PRINT_GAP;
     return placed;
   });
@@ -50,7 +51,7 @@ const prints = area.rows.flatMap((row, r) => {
     <h2 id={headingId} class="heading">{words.heading}</h2>
     <p class="line">{words.line}</p>
   </header>
-  {prints.map((p) => <WorkCard project={p.project} print={p.print} image={p.image} x={p.x} y={p.y} width={p.width} rotate={p.rotate} />)}
+  {prints.map((p) => <WorkCard project={p.project} print={p.print} image={p.image} x={p.x} y={p.y} width={p.width} rotate={p.rotate} later={p.later} />)}
 </section>
 
 <style>

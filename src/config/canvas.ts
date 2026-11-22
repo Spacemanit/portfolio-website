@@ -29,6 +29,20 @@ export const CANVAS_TOUCH_MAX_SCALE = 1.5;
 export const PRINT_IMAGE_DENSITY = 2;
 
 /**
+ * The prints' images are sized for the opening scale, so most phones never download files big
+ * enough for a pinch. Once a pinch has held still past `scale` for `delay` ms, the prints on or
+ * near the screen ask for files sized for CANVAS_TOUCH_MAX_SCALE, all in one step, so each print
+ * is fetched again at most once.
+ */
+export const PRINT_SHARPEN = { scale: 1, delay: 200 };
+
+/**
+ * The row on each side that starts off screen loads after the opening, once the browser is idle.
+ * `idle` is the longest it waits for that, in ms. Browsers without requestIdleCallback wait `timer` ms.
+ */
+export const PRINT_LATER_DELAY = { idle: 1000, timer: 200 };
+
+/**
  * How far a finger may move, in CSS px, and still count as holding still. Past this the touch
  * is a pan: it can no longer tap or lift a card.
  */

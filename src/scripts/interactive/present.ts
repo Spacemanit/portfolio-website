@@ -1,5 +1,6 @@
 // The opening on a fresh visit. The page shows the paper and the name on their own while the
-// prints and the still pictures of the 3D objects decode. Then the prints are set down on the
+// prints and still pictures in the opening view decode. Ones off screen don't hold it up: on a
+// phone the opening view is the name alone, so it hardly waits at all. Then the prints are set down on the
 // paper one after another from the name outwards, each landing like a print dropped by hand, and
 // the objects slide in last.
 //
@@ -55,6 +56,8 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const objects: DeskObject[] = [];
   let revealed = false;
+  let opened!: () => void;
+  const openedPromise = new Promise<void>((resolve) => (opened = resolve));
 
   // Every way of moving the sheet is stopped before the canvas script sees it. Listening on the
   // window in the capture phase comes first, ahead of the canvas and the ID card.
@@ -227,6 +230,8 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
 
   return {
     active,
+    /** Resolves once the prints start landing, or straight away when there's no opening. */
+    opened: openedPromise,
     /**
      * A 3D object with a still picture that shows until it has drawn. Its canvas stays clear
      * until then. `mount` is called when it's time to load it.
@@ -239,6 +244,7 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     /** Start, once every object has been added. */
     begin() {
       if (!active) {
+        opened();
         // Nothing is waiting on the objects, so they load once the page has settled, one after another.
         objects.forEach((obj, i) => {
           const go = () => mountObject(obj);
@@ -248,15 +254,23 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
         });
         return;
       }
-      const images = [...sheet.querySelectorAll<HTMLImageElement>('[data-present] img, img[data-present]')].map((img) =>
-        img.decode().catch(() => {}),
-      );
+      // Only what shows in the opening view is waited for. The rest lands anyway and finishes
+      // loading off screen.
+      const v = viewport.getBoundingClientRect();
+      const onScreen = (img: HTMLImageElement) => {
+        const r = img.getBoundingClientRect();
+        return r.right > v.left && r.left < v.right && r.bottom > v.top && r.top < v.bottom;
+      };
+      const images = [...sheet.querySelectorAll<HTMLImageElement>('[data-present] img, img[data-present]')]
+        .filter(onScreen)
+        .map((img) => img.decode().catch(() => {}));
       let begun = false;
       const go = () => {
         if (begun) return;
         begun = true;
         clearTimeout(cap);
         reveal();
+        opened();
         objects.forEach(mountObject);
       };
       const cap = setTimeout(go, PRESENT_MAX_WAIT - performance.now());

@@ -169,6 +169,7 @@ const still = (name: keyof typeof stills) => {
   import { createViewer } from '../scripts/interactive/viewer';
   import { createInk } from '../scripts/interactive/ink';
   import { createPresentation } from '../scripts/interactive/present';
+  import { createPrints } from '../scripts/interactive/prints';
   import { readNumber } from '../scripts/shared/tokens';
   import { CANVAS_RESTORE_KEY } from '../config/canvas';
   import { COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE } from '../config/canvas-layout';
@@ -205,6 +206,10 @@ const still = (name: keyof typeof stills) => {
   const cards = createCards(sheet, canvas);
   createViewer(cards);
   const presentation = createPresentation({ viewport, sheet, start, setDown: cards.setDown });
+  // The prints' images are sized for the opening scale and get bigger files after a pinch. The
+  // row that starts off screen loads once the opening is done.
+  const prints = createPrints(viewport, sheet, canvas.state);
+  onPan.push(prints.sharpen);
 
   // The ink runs once into a picture rather than live on the text, which lagged the pan on phones.
   const ink = createInk(start, () => canvas.state().scale);
@@ -256,7 +261,9 @@ const still = (name: keyof typeof stills) => {
     );
   }
 
+  prints.loadVisible();
   presentation.begin();
+  presentation.opened.then(prints.loadRest);
 </script>
 
 <style>
