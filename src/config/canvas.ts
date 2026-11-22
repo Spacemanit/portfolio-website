@@ -124,3 +124,12 @@ export const INK_REDRAW_DELAY = 200;
 
 /** Room left round the text in the ink picture, as a share of the largest text's font size, for glyphs that reach past their line. */
 export const INK_BAKE_PAD = 0.5;
+
+/**
+ * Phones get their own opening. A screen narrower than `query` fits `width` rem of sheet across,
+ * at a scale held between `minScale` and `maxScale`, so every phone sees the same width of paper
+ * and a print set to peek in 4rem peeks 4rem on all of them. The script that applies it is the
+ * first thing inside <main> in index.astro, so it is decided before the first paint, once per load.
+ * maxScale equals CANVAS_SCALE, so the print images sized for desktop are sharp on phones too.
+ */
+export const PHONE_VIEW = { query: '(max-width: 40rem)', width: 40, minScale: 0.56, maxScale: 0.8 };

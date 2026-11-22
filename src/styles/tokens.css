@@ -324,6 +324,12 @@
     --work-title-size: 1.45rem;
     --work-title-leading: 1.25;
     --work-meta-size: 1rem;
+    /* Phones open at about 0.6 scale (PHONE_VIEW in src/config/canvas.ts), so the work's type is
+       raised there to keep the captions at 11px or more on screen. The intro column is fixed in
+       rem, since viewport units inside a scaled sheet shrink with the scale. */
+    --work-title-size-phone: 1.75rem;
+    --work-meta-size-phone: 1.25rem;
+    --intro-width-phone: 28rem;
     --work-caption-gap: 0.875rem;
     --work-caption-leading: 1.4;
     --work-more-gap: 0.125rem;

@@ -129,3 +129,30 @@ export const CANVAS_AREAS: AreaPlace[] = [
     ],
   },
 ];
+
+// Phones (PHONE_VIEW in canvas.ts) see 40rem across, so 20rem either side of the name, and
+// between about 71rem (an iPhone SE) and 87rem (recent phones) top to bottom. Their opening is
+// its own pinwheel: the ID card up and left with its strap looped off the top, the mug up and
+// right, the player rising from the bottom with its stray disc pointing at the name, the Branding
+// prints peeking in on the upper right and the UI/UX prints on the lower left. The objects are
+// placed from the screen's top or bottom edge at load, but never closer to the name than
+// `nearest`, so on a short phone they get cut by the edge instead of running into the text.
+
+/** The objects on a phone, in rem from the name's middle. The y comes from the screen's edge. */
+export const PHONE_PLACES = {
+  // y = min(nearest, -half + fromTop), where half is half the visible height in sheet rem.
+  idCard: { x: -7, fromTop: 14, nearest: -26 },
+  coffeeMug: { x: 13, fromTop: 9, nearest: -26 },
+  // y = max(nearest, half - fromBottom).
+  musicPlayer: { x: 7, fromBottom: 1.5, nearest: 30 },
+};
+
+/**
+ * The work on a phone. Only the x changes. The row nearest the screen's side peeks in 4rem (its
+ * edge 16rem from the name, with the screen's side at 20), and the other row starts 2rem past the side.
+ */
+export const PHONE_AREAS: AreaPlace[] = CANVAS_AREAS.map((area) =>
+  area.side === 'left'
+    ? { ...area, edge: CANVAS_START.x - 16, shift: [6, 0] }
+    : { ...area, edge: CANVAS_START.x + 16, shift: [0, 6] },
+);
