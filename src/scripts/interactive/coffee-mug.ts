@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import { createDeskObject } from './desk-object';
-import { blurredFill, loadImage, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
+import { blurredFill, loadImage, sheetCursor, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
 import type { Impact } from './physics';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { CANVAS_NO_PAN, SHEET_PRESS_ORDER } from '../../config/canvas';
@@ -712,6 +712,8 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   };
   const over = (p: { x: number; y: number }) => Math.hypot(p.x, p.y) <= R;
   let inside = false;
+  // The mug doesn't open or move, so it shows the plain arrow instead of the sheet's grab hand.
+  const setCursor = sheetCursor(view.viewport);
   let lastRipple: { x: number; y: number } | null = null;
   let lastPoint: { x: number; y: number } | null = null;
 
@@ -726,6 +728,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
       lastRipple = null;
       lastPoint = null;
     }
+    if (now !== inside) setCursor(now ? 'default' : null);
     inside = now;
     if (!now) return;
     // Moving round the middle stirs: the turn this move makes about the middle, eased near the
@@ -741,7 +744,10 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     }
     wake();
   });
-  view.viewport.addEventListener('pointerleave', () => (inside = false));
+  view.viewport.addEventListener('pointerleave', () => {
+    inside = false;
+    setCursor(null);
+  });
 
   // A tap sloshes it too. The press isn't taken, so a drag that starts on the mug still pans.
   let press: { id: number; x: number; y: number; t: number } | null = null;
