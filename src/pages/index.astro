@@ -7,8 +7,8 @@ import Switcher from '../components/shared/Switcher.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 import { CANVAS_ONLY } from '../config/site';
-import { CANVAS_AREAS, CANVAS_START, COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE } from '../config/canvas-layout';
-import { CANVAS_RESTORE_KEY, CANVAS_SCALE } from '../config/canvas';
+import { CANVAS_AREAS, CANVAS_START, COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE, PHONE_AREAS, PHONE_PLACES } from '../config/canvas-layout';
+import { CANVAS_RESTORE_KEY, CANVAS_SCALE, PHONE_VIEW } from '../config/canvas';
 import WorkArea from '../components/canvas/WorkArea.astro';
 import SoundToggle from '../components/canvas/SoundToggle.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
@@ -27,6 +27,8 @@ const inks = ['name', 'role', 'intro'] as const;
 
 // Each 3D object shows a still picture of itself until its live canvas has drawn, and keeps it if
 // WebGL never starts (src/scripts/interactive/still.ts). The boxes are in rem from the object's place.
+// On a phone the script at the top of <main> moves the objects by setting --<name>-x and
+// --<name>-y on the html element. Everywhere else those aren't set and the desktop place is used.
 const stills = {
   'coffee-mug': { src: mugStill, place: COFFEE_MUG_PLACE },
   'music-player': { src: playerStill, place: MUSIC_PLAYER_PLACE },
@@ -39,13 +41,41 @@ const still = (name: keyof typeof stills) => {
     src,
     // Sheet px at the default font size. The picture was drawn at twice that.
     width: Math.floor(box.w * STILL_REM_PX),
-    style: `left: ${place.x + box.x}rem; top: ${place.y + box.y}rem; width: ${box.w}rem; height: ${box.h}rem`,
+    style: `left: calc((var(--${name}-x, ${place.x}) + ${box.x}) * 1rem); top: calc((var(--${name}-y, ${place.y}) + ${box.y}) * 1rem); width: ${box.w}rem; height: ${box.h}rem`,
   };
 };
 ---
 
 <Base title={`${site.name}, ${site.role}`} chooseView>
   <main id="main" class="viewport" data-viewport>
+    <!--
+      Phones get their own opening (PHONE_VIEW, PHONE_PLACES). This runs before the sheet is read,
+      so the first paint is already right. It fits PHONE_VIEW.width rem of sheet across the screen,
+      places the objects from the screen's top and bottom edges, and marks the page with is-phone,
+      which moves the prints and raises the type. It's decided once per load. Turning the phone doesn't redo it.
+    -->
+    <script is:inline define:vars={{ phone: PHONE_VIEW, places: PHONE_PLACES, start: CANVAS_START }}>
+      (function () {
+        if (!matchMedia(phone.query).matches) return;
+        var root = document.documentElement;
+        var rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+        var scale = Math.min(phone.maxScale, Math.max(phone.minScale, innerWidth / (phone.width * rem)));
+        var half = innerHeight / (2 * rem * scale);
+        var round = function (v) { return Math.round(v * 100) / 100; };
+        var put = function (name, x, y) {
+          root.style.setProperty('--' + name + '-x', round(start.x + x));
+          root.style.setProperty('--' + name + '-y', round(start.y + y));
+        };
+        var card = places.idCard;
+        var mug = places.coffeeMug;
+        var player = places.musicPlayer;
+        put('id-card', card.x, Math.min(card.nearest, -half + card.fromTop));
+        put('coffee-mug', mug.x, Math.min(mug.nearest, -half + mug.fromTop));
+        put('music-player', player.x, Math.max(player.nearest, half - player.fromBottom));
+        root.style.setProperty('--opening-scale', round(scale));
+        root.classList.add('is-phone');
+      })();
+    </script>
     <!--
       A fresh visit opens on the name alone, and the work is set down once it has loaded
       (src/scripts/interactive/present.ts). This runs before the sheet is read, so the work is
@@ -66,13 +96,13 @@ const still = (name: keyof typeof stills) => {
         document.documentElement.classList.add('is-presenting');
       })();
     </script>
-    <div class="sheet" data-sheet style={`--start-x: ${CANVAS_START.x}; --start-y: ${CANVAS_START.y}; --canvas-scale: ${CANVAS_SCALE}`}>
+    <div class="sheet" data-sheet style={`--start-x: ${CANVAS_START.x}; --start-y: ${CANVAS_START.y}; --canvas-scale: var(--opening-scale, ${CANVAS_SCALE})`}>
       <div class="centre" data-start>
         <h1 class="t t-name"><span class="fx" data-ink-text="name">{site.name}</span></h1>
         <p class="t t-role"><span class="fx" data-ink-text="role"><RoleText /></span></p>
         <p class="t t-intro"><span class="fx" data-ink-text="intro">{site.shortText}</span></p>
       </div>
-      {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
+      {CANVAS_AREAS.map((area, i) => <WorkArea area={area} phone={PHONE_AREAS[i]} />)}
       <!-- The mug comes first and the player before the ID card, so the card lies on top where they meet. -->
       <Image class="desk-still" {...still('coffee-mug')} densities={[1, 2]} alt="" loading="eager" data-still="coffee-mug" data-present />
       <canvas class="desk-object" data-coffee-mug data-present data-latte={latte} aria-hidden="true"></canvas>
@@ -102,6 +132,9 @@ const still = (name: keyof typeof stills) => {
   -->
   <script is:inline define:vars={{ scale: CANVAS_SCALE, key: CANVAS_RESTORE_KEY }}>
     (function () {
+      // A phone opens at its own scale, set by the script at the top of <main>. The page's own
+      // `scale` is a const, so the phone's goes in a new name.
+      var open = Number(getComputedStyle(document.documentElement).getPropertyValue('--opening-scale')) || scale;
       var activation = window.navigation && navigation.activation;
       var from = (activation && activation.from && activation.from.url) || document.referrer;
       var entry = performance.getEntriesByType('navigation')[0];
@@ -115,7 +148,7 @@ const still = (name: keyof typeof stills) => {
       var sheet = document.querySelector('[data-sheet]');
       sheet.dataset.restore = '';
       sheet.style.transform =
-        'translate3d(' + (innerWidth / 2 - saved.x * scale) + 'px, ' + (innerHeight / 2 - saved.y * scale) + 'px, 0) scale(' + scale + ')';
+        'translate3d(' + (innerWidth / 2 - saved.x * open) + 'px, ' + (innerHeight / 2 - saved.y * open) + 'px, 0) scale(' + open + ')';
     })();
   </script>
   <!--
@@ -173,13 +206,32 @@ const still = (name: keyof typeof stills) => {
   import { createPresentation } from '../scripts/interactive/present';
   import { createPrints } from '../scripts/interactive/prints';
   import { readNumber } from '../scripts/shared/tokens';
-  import { CANVAS_RESTORE_KEY } from '../config/canvas';
+  import { CANVAS_RESTORE_KEY, CANVAS_SCALE } from '../config/canvas';
   import { COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE } from '../config/canvas-layout';
+  import { setMugPlace } from '../scripts/interactive/physics';
   import { TRACKS } from '../data/music';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
   const sheet = document.querySelector<HTMLElement>('[data-sheet]')!;
   const start = document.querySelector<HTMLElement>('[data-start]')!;
+
+  // On a phone the script at the top of <main> has set the scale and the objects' places on the
+  // html element. Read them back here, so the sums live in one place. Elsewhere they aren't set
+  // and the desktop values stand.
+  const rootStyle = getComputedStyle(document.documentElement);
+  const cssNumber = (name: string) => parseFloat(rootStyle.getPropertyValue(name));
+  const placeOf = (name: string, fallback: { x: number; y: number }) => {
+    const x = cssNumber(`--${name}-x`);
+    const y = cssNumber(`--${name}-y`);
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : fallback;
+  };
+  const openScale = cssNumber('--opening-scale') || CANVAS_SCALE;
+  const places = {
+    idCard: placeOf('id-card', ID_CARD_PLACE),
+    musicPlayer: placeOf('music-player', MUSIC_PLAYER_PLACE),
+    coffeeMug: placeOf('coffee-mug', COFFEE_MUG_PLACE),
+  };
+  setMugPlace(places.coffeeMug);
 
   // SVG filter attributes can't read CSS variables, so the ink numbers are copied over from
   // the tokens once at load. Strength runs 0 to 1 and texture size 1 to 10.
@@ -201,6 +253,7 @@ const still = (name: keyof typeof stills) => {
   const onPan: (() => void)[] = [];
   const canvas = createCanvas(viewport, sheet, {
     start,
+    scale: openScale,
     restoreKey: CANVAS_RESTORE_KEY,
     restoreWhen: () => 'restore' in sheet.dataset,
     onChange: () => onPan.forEach((f) => f()),
@@ -240,7 +293,7 @@ const still = (name: keyof typeof stills) => {
       canvas: document.querySelector<HTMLCanvasElement>('[data-id-card]'),
       load: (canvas: HTMLCanvasElement) =>
         import('../scripts/interactive/id-card').then(({ mountIdCard }) =>
-          mountIdCard(canvas, { front: canvas.dataset.front ?? '', strap: canvas.dataset.strap ?? '', view, place: ID_CARD_PLACE }),
+          mountIdCard(canvas, { front: canvas.dataset.front ?? '', strap: canvas.dataset.strap ?? '', view, place: places.idCard }),
         ),
       also: [],
     },
@@ -250,7 +303,7 @@ const still = (name: keyof typeof stills) => {
       canvas: playerControls && playerStatus ? document.querySelector<HTMLCanvasElement>('[data-music-player]') : null,
       load: (canvas: HTMLCanvasElement) =>
         import('../scripts/interactive/music-player').then(({ mountMusicPlayer }) =>
-          mountMusicPlayer(canvas, { view, place: MUSIC_PLAYER_PLACE, tracks: TRACKS, controls: playerControls!, status: playerStatus! }),
+          mountMusicPlayer(canvas, { view, place: places.musicPlayer, tracks: TRACKS, controls: playerControls!, status: playerStatus! }),
         ),
       also: [playerControls],
     },
@@ -260,7 +313,7 @@ const still = (name: keyof typeof stills) => {
       canvas: document.querySelector<HTMLCanvasElement>('[data-coffee-mug]'),
       load: (canvas: HTMLCanvasElement) =>
         import('../scripts/interactive/coffee-mug').then(({ mountCoffeeMug }) =>
-          mountCoffeeMug(canvas, { view, place: COFFEE_MUG_PLACE, latte: canvas.dataset.latte ?? '' }),
+          mountCoffeeMug(canvas, { view, place: places.coffeeMug, latte: canvas.dataset.latte ?? '' }),
         ),
       also: [],
     },
@@ -343,6 +396,17 @@ const still = (name: keyof typeof stills) => {
       text-align: var(--text-align);
       /* Multiply with the paper underneath, so the ink looks soaked in rather than laid on top. */
       mix-blend-mode: var(--ink-blend);
+    }
+
+    /* Phones open smaller (PHONE_VIEW), so the work's type is raised and the intro column is set
+       in rem. 90vw inside the scaled sheet would shrink with the scale. */
+    :global(.is-phone) .centre {
+      width: var(--intro-width-phone);
+    }
+
+    :global(.is-phone) .sheet {
+      --work-title-size: var(--work-title-size-phone);
+      --work-meta-size: var(--work-meta-size-phone);
     }
 
     .t {
