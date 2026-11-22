@@ -306,8 +306,11 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
         objects.forEach((obj) => mounts.push(mountObject(obj)));
         allMounted();
       };
+      // The prints wait for the paper cover too (index.astro), so they're set down on a finished
+      // sheet rather than under the cover. It lifts well inside PRESENT_MAX_WAIT.
+      const sheetShown = (window as Window & { sheetShown?: Promise<void> }).sheetShown;
       const cap = setTimeout(go, PRESENT_MAX_WAIT - performance.now());
-      Promise.all(images).then(go);
+      Promise.all([...images, sheetShown]).then(go);
     },
   };
 }

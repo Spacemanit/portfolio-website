@@ -62,6 +62,15 @@ export const CARD_HOLD_DELAY = 300;
 export const CARD_SPRING = { stiffness: 420, damping: 24 };
 
 /**
+ * On a cold load the sheet waits under a cover of plain paper until the paper tile has decoded
+ * and the name, role and intro fonts have arrived, so it never shows half painted (index.astro).
+ *   SHEET_COVER_MAX_WAIT   ms to wait at most, counted from when the page opened. On a slow
+ *                          connection the cover lifts anyway, and the texture goes on once the
+ *                          tile has decoded.
+ */
+export const SHEET_COVER_MAX_WAIT = 2000;
+
+/**
  * The opening on a first visit (src/scripts/interactive/present.ts). The name shows on its own
  * while the prints decode and the ID card draws its first frame, then everything is set down.
  *   PRESENT_MAX_WAIT   ms to wait at most. Anything not ready by then lands on its own later.

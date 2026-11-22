@@ -460,6 +460,12 @@
     --duration-present-slide: 520ms;
     /* If the script never runs, the hidden work shows anyway after this long. */
     --present-fallback: 6s;
+    /* On a cold load a cover of plain paper hides the sheet until its texture and fonts are in,
+       then fades away over this time (SHEET_COVER_MAX_WAIT in canvas.ts). If the script that
+       lifts it fails, it goes on its own after --sheet-cover-fallback. */
+    --color-sheet-cover: var(--color-page);
+    --duration-sheet-cover: 420ms;
+    --sheet-cover-fallback: 3s;
 
     /* The view switcher, fixed in the bottom corner. Its height is the minimum touch target. */
     --switcher-height: var(--target-min);

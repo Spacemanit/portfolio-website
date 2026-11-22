@@ -8,13 +8,14 @@ import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 import { CANVAS_ONLY } from '../config/site';
 import { CANVAS_AREAS, CANVAS_START, COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE, OPENING_LAYOUT } from '../config/canvas-layout';
-import { CANVAS_RESTORE_KEY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, OPENING_FIT, OPENING_RELOAD_KEY } from '../config/canvas';
+import { CANVAS_RESTORE_KEY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, OPENING_FIT, OPENING_RELOAD_KEY, SHEET_COVER_MAX_WAIT } from '../config/canvas';
 import WorkArea from '../components/canvas/WorkArea.astro';
 import SoundToggle from '../components/canvas/SoundToggle.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
 import cardFront from '../assets/objects/id-card-front.webp?url';
 import cardStrap from '../assets/objects/lanyard-print.webp?url';
 import latte from '../assets/objects/latte-banded.webp?url';
+import paperTile from '../assets/textures/paper-recycled.webp?url';
 import { Image } from 'astro:assets';
 import stillBoxes from '../data/desk-stills.json';
 import { STILL_REM_PX } from '../config/desk-objects';
@@ -47,7 +48,66 @@ const still = (name: keyof typeof stills) => {
 ---
 
 <Base title={`${site.name}, ${site.role}`} chooseView>
+  <!--
+    The paper tile is a url() inside the stylesheet, so the browser would only find it once the CSS
+    had been read. Asking for it here starts it alongside the CSS and the fonts.
+  -->
+  <link slot="head" rel="preload" as="image" href={paperTile} fetchpriority="high" />
+  <!--
+    On a cold load the paper tile, the fonts and the ink all arrive at different moments, and a
+    sheet this big paints its texture in patches as the tile decodes. So the sheet waits under a
+    cover of plain paper, put up here before anything is painted, and the script after the name
+    lifts it in one fade once everything is in. Coming back from a case study or opening a work by
+    its link there is no cover, since the browser's own transition needs the prints visible.
+  -->
+  <script slot="head" is:inline define:vars={{ tile: paperTile }}>
+    (function () {
+      if (location.hash && location.hash !== '#main') return;
+      var activation = window.navigation && navigation.activation;
+      var from = (activation && activation.from && activation.from.url) || document.referrer;
+      var entry = performance.getEntriesByType('navigation')[0];
+      if (from && !(entry && entry.type === 'reload')) {
+        var url = new URL(from, location.href);
+        if (url.origin === location.origin && /^\/work\//.test(url.pathname)) return;
+      }
+      var root = document.documentElement;
+      root.classList.add('is-covered', 'is-paper-pending');
+      // The sheet leaves the texture off until the whole tile has decoded. Otherwise, if the cover
+      // has to lift first on a slow connection, the half-downloaded tile paints in strips.
+      var img = new Image();
+      img.src = tile;
+      window.sheetTile = img.decode().then(
+        function () { root.classList.remove('is-paper-pending'); },
+        function () { root.classList.remove('is-paper-pending'); },
+      );
+    })();
+  </script>
   <main id="main" class="viewport" data-viewport>
+    <!--
+      The displacement roughs up the edges a touch, the blur lets them bleed, and a slow noise
+      darkens spots where ink pools. The numbers are set from the tokens by ink.ts. The filters come
+      before the sheet: at the end of the page they weren't there yet when the name first painted,
+      so it showed without ink.
+    -->
+    <svg class="defs" aria-hidden="true" focusable="false">
+      {
+        inks.map((key) => (
+          <filter id={`ink-${key}`} x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB" data-ink={key}>
+            <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="4" result="grain" />
+            <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.5" xChannelSelector="R" yChannelSelector="G" result="rough" />
+            <feGaussianBlur in="rough" stdDeviation="0.3" result="bleed" />
+            <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="pool" />
+            <feColorMatrix in="pool" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 -0.1" result="poolAlpha" />
+            <feComposite in="poolAlpha" in2="bleed" operator="in" result="pooled" />
+            <feMerge>
+              <feMergeNode in="bleed" />
+              <feMergeNode in="pooled" />
+            </feMerge>
+          </filter>
+        ))
+      }
+    </svg>
+    <div class="sheet-cover" aria-hidden="true"></div>
     <!--
       The opening is worked out for this screen before the sheet is read, so the first paint is
       already right (OPENING_FIT, OPENING_LAYOUT). It measures <main>, the same box the canvas
@@ -125,6 +185,47 @@ const still = (name: keyof typeof stills) => {
         <p class="t t-role"><span class="fx" data-ink-text="role"><RoleText /></span></p>
         <p class="t t-intro"><span class="fx" data-ink-text="intro">{site.shortText}</span></p>
       </div>
+      <!--
+        Lifts the cover put up in the head once the tile has decoded and the three faces above have
+        loaded, or after SHEET_COVER_MAX_WAIT. If that happens before the first paint, it just goes,
+        so a warm reload never shows it. Otherwise the sheet gets two frames to paint under it and
+        the cover fades. window.sheetShown settles when it's gone, and present.ts waits on it.
+      -->
+      <script is:inline define:vars={{ maxWait: SHEET_COVER_MAX_WAIT }}>
+        (function () {
+          var root = document.documentElement;
+          var shown;
+          window.sheetShown = new Promise(function (resolve) { shown = resolve; });
+          if (!root.classList.contains('is-covered')) return shown();
+          var painted = false;
+          requestAnimationFrame(function () { painted = true; });
+          var block = document.currentScript.previousElementSibling;
+          var fonts = Array.prototype.map.call(block.querySelectorAll('.t'), function (el) {
+            var cs = getComputedStyle(el);
+            return document.fonts.load(cs.fontStyle + ' ' + cs.fontWeight + ' 1em ' + cs.fontFamily, el.textContent.trim());
+          });
+          var done = false;
+          var lift = function () {
+            if (done) return;
+            done = true;
+            if (!painted) {
+              root.classList.remove('is-covered');
+              return shown();
+            }
+            requestAnimationFrame(function () {
+              requestAnimationFrame(function () {
+                root.classList.remove('is-covered');
+                // Read after the class is off, since the cover has no transition while it's up.
+                var cover = document.querySelector('.sheet-cover');
+                var duration = parseFloat(getComputedStyle(cover).transitionDuration) * 1000 || 0;
+                setTimeout(shown, duration);
+              });
+            });
+          };
+          setTimeout(lift, Math.max(0, maxWait - performance.now()));
+          Promise.all(fonts.concat(window.sheetTile)).then(lift, lift);
+        })();
+      </script>
       {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
       <!-- The mug comes first and the player before the ID card, so the card lies on top where they meet. -->
       <Image class="desk-still" {...still('coffee-mug')} densities={[1, 2]} alt="" loading="eager" data-still="coffee-mug" data-present />
@@ -200,28 +301,6 @@ const still = (name: keyof typeof stills) => {
   <WorkViewer />
   {!CANVAS_ONLY && <Switcher to="simple" />}
 
-  <!--
-    The displacement roughs up the edges a touch, the blur lets them bleed, and a slow noise
-    darkens spots where ink pools. The numbers are set from the tokens in the script below.
-  -->
-  <svg class="defs" aria-hidden="true" focusable="false">
-    {
-      inks.map((key) => (
-        <filter id={`ink-${key}`} x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB" data-ink={key}>
-          <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="4" result="grain" />
-          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.5" xChannelSelector="R" yChannelSelector="G" result="rough" />
-          <feGaussianBlur in="rough" stdDeviation="0.3" result="bleed" />
-          <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="pool" />
-          <feColorMatrix in="pool" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 -0.1" result="poolAlpha" />
-          <feComposite in="poolAlpha" in2="bleed" operator="in" result="pooled" />
-          <feMerge>
-            <feMergeNode in="bleed" />
-            <feMergeNode in="pooled" />
-          </feMerge>
-        </filter>
-      ))
-    }
-  </svg>
 </Base>
 
 <script>
@@ -419,6 +498,11 @@ const still = (name: keyof typeof stills) => {
         scale(var(--canvas-scale));
     }
 
+    /* Plain paper colour until the tile has decoded (the script in the head). */
+    :global(html.is-paper-pending) .sheet {
+      background-image: none;
+    }
+
     /* The feathered edge is an image, not a filter, so it costs nothing when the sheet repaints.
        It sits under the prints, so a print dragged past the edge hangs over the black. */
     .edge {
@@ -556,6 +640,41 @@ const still = (name: keyof typeof stills) => {
     :global(html.is-presenting) :global([data-present]) {
       visibility: hidden;
       animation: present-fallback 0s var(--present-fallback) forwards;
+    }
+
+    /* The cover over the sheet on a cold load. It's paper colour without the texture, so lifting
+       it looks like the grain and the ink settling into the sheet. */
+    .sheet-cover {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      background: var(--color-sheet-cover);
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition:
+        opacity var(--duration-sheet-cover) var(--ease-out),
+        visibility 0s linear var(--duration-sheet-cover);
+    }
+
+    :global(html.is-covered) .sheet-cover {
+      opacity: 1;
+      visibility: visible;
+      transition: none;
+      animation: sheet-cover-fallback 0s var(--sheet-cover-fallback) forwards;
+    }
+
+    @keyframes sheet-cover-fallback {
+      to {
+        opacity: 0;
+        visibility: hidden;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sheet-cover {
+        transition: none;
+      }
     }
 
     @keyframes present-fallback {
