@@ -103,13 +103,15 @@ export const SCREEN_PAUSED = 0.45;
 
 /**
  * Where the discs first lie, around the player's middle, in player widths, with y down the page.
- * Three lie fanned out on the right, overlapping, and one is on its own to the lower left.
+ * Three lie fanned out on the right, overlapping, and one has got away up and to the left. The
+ * player opens half off the bottom-right corner of the screen, so the stray one leads the eye in
+ * towards the name, and the middle of the fan sits just low enough not to show as a sliver.
  */
 export const DISC_LAYOUT = [
   { x: 1.12, y: -0.62 },
-  { x: 1.38, y: 0.02 },
-  { x: 1.08, y: 0.62 },
-  { x: -1.16, y: 0.86 },
+  { x: 1.38, y: 0.3 },
+  { x: 1.08, y: 0.72 },
+  { x: -1.6, y: -1.3 },
 ];
 
 /**

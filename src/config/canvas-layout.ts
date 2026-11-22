@@ -12,14 +12,21 @@
 //
 // The two sections mirror each other either side of the name: UI/UX to the left, its rows lined
 // up on their right edge, and Branding to the right, lined up on their left edge. Their two rows
-// straddle the name, one above its middle and one below, so when the page opens on the name,
-// prints show half cut off at the left and right edges of the screen and there is clearly more
-// to find. On a 1280 to 1440 laptop those are the inner prints, and on wider screens the outer ones.
+// straddle the name, one above its middle and one below.
 //
+// The opening view is set for a 1920px laptop, which shows about 72rem either side of the name and
+// 36rem above and below it. Its edges are composed as a pinwheel round the name, so the eye goes
+// round it instead of along one strip: the mug cut off by the top-left corner, the ID card hanging
+// in from the top, the Branding prints peeking in on the upper right, the player and a disc coming
+// up from the bottom-right corner, and the UI/UX prints peeking in on the lower left. Each thing is
+// cut at a different depth. Only a few rem of picture shows at the sides, never a caption, because
+// a sliver of picture says there's more over there and a sliver of a word looks broken. The other
+// row on each side starts just off screen. Ultrawide screens see further in, which can't be helped.
+
 // The words for each section are in src/data/site.ts. The works come from the projects collection.
 
 /** The middle of the name block, where the canvas opens. */
-export const CANVAS_START = { x: 120, y: 60 };
+export const CANVAS_START = { x: 150, y: 82 };
 
 /** Every print on the canvas is this tall. */
 export const PRINT_HEIGHT = 14;
@@ -29,30 +36,30 @@ export const PRINT_GAP = 4;
 export const ROW_PITCH = 24;
 /** From the top of a section's heading to the top of its first row. */
 export const HEADING_TO_ROW = 10;
-/** From the name to the edge of each section that faces it. */
-const SECTION_GAP = 48;
+/** How far past the screen's side the row that's meant to be hidden starts, so none of it shows. */
+const OFF_SCREEN = 74;
 /** The heading's top, chosen so the section's two rows sit evenly above and below the name. */
 const SECTION_TOP = CANVAS_START.y - (ROW_PITCH + PRINT_HEIGHT) / 2 - HEADING_TO_ROW;
 
 /**
- * Where the club ID card's middle lies when the page opens: in the gap below the name, a little
- * right of centre, with its strap looped off to the left. It can be moved anywhere on the sheet.
+ * Where the club ID card's middle lies when the page opens: hanging in from the top edge, left of
+ * the name's middle, with a little under half of it showing, photo and all, and the strap looped
+ * away above. It can be moved anywhere on the sheet.
  */
-export const ID_CARD_PLACE = { x: CANVAS_START.x + 8, y: 98 };
+export const ID_CARD_PLACE = { x: CANVAS_START.x - 12, y: CANVAS_START.y - 37 };
 
 /**
- * Where the music player's middle lies: right of the ID card, below the intro, with its discs fanned
- * out towards the Branding prints and one dropped by the card. It stays put. The discs can be
- * thrown anywhere on the sheet.
+ * Where the music player's middle lies: in the bottom-right corner, its top end with the slot and
+ * its screen coming up into view, about two fifths of it. One disc has got away towards the
+ * name, and another shows at the corner. It stays put. The discs can be thrown anywhere on the sheet.
  */
-export const MUSIC_PLAYER_PLACE = { x: CANVAS_START.x + 26, y: 88 };
+export const MUSIC_PLAYER_PLACE = { x: CANVAS_START.x + 58, y: CANVAS_START.y + 37 };
 
 /**
- * Where the coffee mug stands: left of the ID card's strap. The player's discs fan out further
- * right than the mug reaches left, so it stands a little further out than the player, which
- * keeps the whole group centred under the name. It never moves.
+ * Where the coffee mug stands: on the top-left corner of the screen, cut by both edges, so the
+ * coffee, a stretch of rim and the handle show. It never moves.
  */
-export const COFFEE_MUG_PLACE = { x: CANVAS_START.x - 28, y: 90 };
+export const COFFEE_MUG_PLACE = { x: CANVAS_START.x - 72, y: CANVAS_START.y - 34.5 };
 
 /** The shape stand-ins take while a work has no image yet. */
 export const STAND_IN_RATIO = 4 / 3;
@@ -70,8 +77,10 @@ export interface AreaPlace {
   id: 'product' | 'brand';
   /** Which side of the name the section sits on. Its rows line up on the edge facing the name. */
   side: 'left' | 'right';
-  /** The x of that edge. */
+  /** The x of that edge, for the row nearest the name. */
   edge: number;
+  /** How far each row stands back from `edge`, away from the name. Missing rows stand at it. */
+  shift?: number[];
   /** The top of the heading. */
   top: number;
   rows: PrintPlace[][];
@@ -81,7 +90,9 @@ export const CANVAS_AREAS: AreaPlace[] = [
   {
     id: 'product',
     side: 'left',
-    edge: CANVAS_START.x - SECTION_GAP,
+    // The lower row peeks in 4rem. Its inner print's caption ends further left than that.
+    edge: CANVAS_START.x - 68,
+    shift: [OFF_SCREEN - 68, 0],
     top: SECTION_TOP,
     rows: [
       [
@@ -97,12 +108,15 @@ export const CANVAS_AREAS: AreaPlace[] = [
   {
     id: 'brand',
     side: 'right',
-    edge: CANVAS_START.x + SECTION_GAP,
+    // The upper row peeks in 6rem. It leads with the labels print, which has no caption, so only
+    // picture shows. The cover and its caption are next to it, a pan away.
+    edge: CANVAS_START.x + 66,
+    shift: [0, OFF_SCREEN - 66],
     top: SECTION_TOP,
     rows: [
       [
-        { slug: 'plenova', rotate: -0.8 },
         { slug: 'plenova', print: 1, rotate: 0.5 },
+        { slug: 'plenova', rotate: -0.8 },
       ],
       [
         { slug: 'pizzaloca', rotate: 0.9 },

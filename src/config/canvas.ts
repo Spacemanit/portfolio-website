@@ -1,8 +1,8 @@
 // Canvas behaviour numbers. Lengths such as the edge allowance and the arrow-key steps are rem
 // tokens in src/styles/tokens.css; these are the unitless numbers for how the canvas moves.
 
-/** The sheet opens at this scale, 85% of its natural size. With a mouse or trackpad it stays there. */
-export const CANVAS_SCALE = 0.85;
+/** The sheet opens at this scale, 80% of its natural size. With a mouse or trackpad it stays there. */
+export const CANVAS_SCALE = 0.8;
 
 /**
  * Where the home page keeps the visitor's spot on the sheet in sessionStorage, so coming back

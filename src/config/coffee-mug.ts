@@ -134,11 +134,13 @@ export const MUG_SHADOW = { steps: 16, handleSteps: 20, ambient: 0.35, ambientBl
 
 /**
  * The faint ring stain, from the mug's wet foot set down once before. It lies `distance` rim radii
- * from the mug's middle towards `bearing` degrees (0 up the page, 90 right), so part of it is
- * under the mug's shadow. `size` is its radius as a share of the foot's. `wobble` is how far its
+ * from the mug's middle towards `bearing` degrees (0 up the page, 90 right), so it overlaps the
+ * mug's foot. It lies up and to the left, because the mug opens on the top-left corner of the
+ * screen, and half a ring cut off by the screen's edge reads as a smudge. This way it's all off
+ * screen until someone pans there. `size` is its radius as a share of the foot's. `wobble` is how far its
  * edge wanders, as a share of its radius, and `gap` how faint its faintest stretch gets.
  */
-export const MUG_STAIN = { distance: 1.2, bearing: 218, size: 1, wobble: 0.012, gap: 0.25, seed: 7 };
+export const MUG_STAIN = { distance: 1.2, bearing: 315, size: 1, wobble: 0.012, gap: 0.25, seed: 7 };
 
 /**
  * The soft boxes the glaze and foam reflect, in the same dark room as the ID card, so the navy

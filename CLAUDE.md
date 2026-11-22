@@ -31,6 +31,7 @@ Eklavya designs this site by hand. If it reads as an AI-generated website, it fa
 - Never add real facts (roles, dates, wins, numbers, project details). Use `[placeholders]` and lorem ipsum until Eklavya provides them. Eklavya writes the case studies.
 - Never hardcode design values in components. Colours, fonts, sizes, spacing, radii, shadows and durations live in `src/styles/tokens.css`. Behaviour numbers such as the canvas scale live in `src/config/`.
 - Build everything responsive: `rem` for sizes, `clamp()` for headings and margins, container queries for components, `px` only for hairlines.
+- The 3D objects (ID card, music player, mug) first show as saved still pictures, and the live 3D version fades in over them. The pictures don't update by themselves. Whenever an object's size, colour, position or disc layout changes, remake its picture in the same session, or the opening shows the old look and then jumps to the new one. The tool that remakes them is in the local-only `scratch/` folder.
 - `/test` is a permanent tuning page. Never delete it or its data files.
 - Write code comments like a person explaining why, in plain sentences. Skip comments that restate the code.
 - Never credit Claude, Anthropic or any AI tool anywhere: commits, PRs, code or docs. No Co-Authored-By lines.

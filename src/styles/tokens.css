@@ -295,9 +295,9 @@
     --ink-under: on;
 
     /* The canvas sheet. It's in rem, so the layout in src/config/canvas-layout.ts keeps its shape
-       on every screen. At the opening 85% that's about 2.2 laptop screens across and 1.8 down. */
-    --sheet-width: 240rem;
-    --sheet-height: 120rem;
+       on every screen. At the opening 80% that's about 2.1 screens of a 1920px laptop across and 2.3 down. */
+    --sheet-width: 300rem;
+    --sheet-height: 164rem;
     --canvas-edge: 12rem;
     --canvas-fit-margin: 2rem;
     --canvas-key-step: 6rem;
@@ -352,11 +352,11 @@
        object's own colour, the same way colour on the sheet comes from the work images. The strap
        is narrower than a real 20 mm one so it doesn't outweigh the card. Its shadows are the one
        shadow, for the card's thickness at rest and --lift-height when it's picked up. */
-    --id-card-width: 10rem;
-    --id-card-thickness: 0.15rem;
+    --id-card-width: 10.625rem;
+    --id-card-thickness: 0.16rem;
     --id-card-edge: var(--pvc-white);
     --id-card-metal: var(--nickel);
-    --lanyard-width: 1.875rem;
+    --lanyard-width: 2rem;
     --lanyard-color: var(--codechef-orange);
     --lanyard-print: var(--codechef-print);
     /* How high the strap's shade is cast from. It lies on the paper, but it's never quite flat,
@@ -371,9 +371,9 @@
        A disc is a little narrower than the player, so it fits the slot in the top end. The player
        reflects its own studio, a deep blue room, because metal shows only what it reflects: anodised
        aluminium keeps its colour where the sides turn away, and a grey room went black there. */
-    --player-width: 6rem;
-    --player-length: 12rem;
-    --player-thickness: 1.1rem;
+    --player-width: 6.375rem;
+    --player-length: 12.75rem;
+    --player-thickness: 1.17rem;
     --player-metal: var(--anodised-blue);
     --player-plastic: var(--abs-white);
     --player-glass: var(--glass-black);
@@ -381,16 +381,16 @@
     --player-screen-artist: var(--screen-text-dim);
     --player-screen-backlight: var(--screen-backlight);
     --player-studio: #1663a0;
-    --disc-size: 5.3rem;
-    --disc-thickness: 0.11rem;
+    --disc-size: 5.63rem;
+    --disc-thickness: 0.117rem;
     --disc-vinyl: var(--vinyl-black);
     --disc-centres: var(--centre-sage), var(--centre-lilac), var(--centre-butter), var(--centre-mist);
 
     /* The coffee mug, a live 3D object fixed on the sheet. It's a little under real size next to
        the ID card, so it doesn't outweigh the work. Its shadow is the one shadow, cast from every
        height of the mug, so the top of the wall casts furthest and softest. The stain is a clear brown against the blue paper, but thin. */
-    --mug-diameter: 9.5rem;
-    --mug-height: 7.2rem;
+    --mug-diameter: 10.1rem;
+    --mug-height: 7.65rem;
     /* A print carried over the mug rises this far above its rim, so it clearly passes over the
        top. Let go there, it settles onto the rim. */
     --mug-carry-clearance: 1.5rem;
