@@ -155,6 +155,8 @@ export function createDeskObject(spec: DeskObjectSpec): DeskObject {
     const b = getBox();
     return b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight;
   };
+  // The opening moves the canvas with a CSS transition, and a box read partway through it is wrong.
+  canvas.addEventListener('transitionend', () => (box = null));
   window.addEventListener('resize', () => (box = null));
   window.addEventListener('scroll', () => (box = null), { capture: true, passive: true });
 

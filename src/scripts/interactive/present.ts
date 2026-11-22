@@ -42,9 +42,13 @@ interface DeskObject {
   ok?: boolean;
   /** Whether it's on the paper yet, as a picture or live. */
   landed: boolean;
-  /** When the picture's slide in ends, so a canvas that takes over partway can finish it. */
+  /** How it arrives: the card is thrown in from the side, the player and the mug are set down. */
+  arrive: Arrival;
+  /** When the picture's arrival ends, so a canvas that takes over partway can finish it. */
   slideEnd: number;
 }
+
+type Arrival = 'slide' | 'set-down';
 
 export function createPresentation({ viewport, sheet, start, setDown }: Options) {
   const root = document.documentElement;
@@ -129,6 +133,23 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     el.style.opacity = '';
   };
 
+  // The player and the mug never move, so they aren't thrown in. They're set down: they fade in a
+  // little raised, as a picked-up thing is, and settle. This uses `scale`, since the object
+  // scripts set `transform` on the canvas.
+  const setDownObject = (el: HTMLElement) => {
+    if (reduceMotion) {
+      el.style.transition = 'opacity var(--duration-present-fade) var(--ease-out)';
+      clearAfter(el, 'opacity');
+    } else {
+      el.style.scale = 'var(--card-lift-scale)';
+      void el.offsetWidth;
+      el.style.transition = 'opacity var(--duration-present-fade) var(--ease-out), scale var(--duration-present-slide) var(--ease-out)';
+      el.style.scale = '';
+      clearAfter(el, 'scale');
+    }
+    el.style.opacity = '';
+  };
+
   const reveal = () => {
     if (revealed) return;
     revealed = true;
@@ -185,9 +206,9 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     obj.landed = true;
     if (obj.ok) {
       if (obj.still) obj.still.hidden = true;
-      slideIn(obj.canvas);
+      (obj.arrive === 'slide' ? slideIn : setDownObject)(obj.canvas);
     } else if (obj.still) {
-      slideIn(obj.still);
+      (obj.arrive === 'slide' ? slideIn : setDownObject)(obj.still);
       obj.slideEnd = performance.now() + (reduceMotion ? 0 : readTime('--duration-present-slide'));
     }
   };
@@ -197,18 +218,19 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
   // in, the canvas takes over the rest of the slide, so it's never live but unseen.
   const goLive = (obj: DeskObject) => {
     const { still, canvas } = obj;
+    const property = obj.arrive === 'slide' ? 'translate' : 'scale';
     // Without a picture there's nothing on the paper yet, so the canvas lands as it would have.
     if (!still) {
-      slideIn(canvas);
+      (obj.arrive === 'slide' ? slideIn : setDownObject)(canvas);
       return;
     }
     const left = obj.slideEnd - performance.now();
     if (left > 0) {
-      canvas.style.translate = getComputedStyle(still).translate;
+      canvas.style[property] = getComputedStyle(still)[property];
       void canvas.offsetWidth;
-      canvas.style.transition = `opacity var(--duration-quick) var(--ease-out), translate ${Math.round(left)}ms var(--ease-out)`;
-      canvas.style.translate = '';
-      clearAfter(canvas, 'translate');
+      canvas.style.transition = `opacity var(--duration-quick) var(--ease-out), ${property} ${Math.round(left)}ms var(--ease-out)`;
+      canvas.style[property] = '';
+      clearAfter(canvas, property);
     } else {
       canvas.style.transition = 'opacity var(--duration-quick) var(--ease-out)';
       clearAfter(canvas, 'opacity');
@@ -242,10 +264,10 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
      * A 3D object with a still picture that shows until it has drawn. Its canvas stays clear
      * until then. `mount` is called when it's time to load it.
      */
-    addObject(still: HTMLImageElement | null, canvas: HTMLElement, mount: () => Promise<boolean>) {
+    addObject(still: HTMLImageElement | null, canvas: HTMLElement, mount: () => Promise<boolean>, arrive: Arrival) {
       canvas.style.opacity = '0';
       // Without the opening, the pictures are already on the paper.
-      objects.push({ still, canvas, mount, landed: !active, slideEnd: 0 });
+      objects.push({ still, canvas, mount, arrive, landed: !active, slideEnd: 0 });
     },
     /** Start, once every object has been added. */
     begin() {

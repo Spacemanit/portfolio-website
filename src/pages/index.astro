@@ -236,6 +236,7 @@ const still = (name: keyof typeof stills) => {
   const objects = [
     {
       name: 'id-card',
+      arrive: 'slide' as const,
       canvas: document.querySelector<HTMLCanvasElement>('[data-id-card]'),
       load: (canvas: HTMLCanvasElement) =>
         import('../scripts/interactive/id-card').then(({ mountIdCard }) =>
@@ -245,6 +246,7 @@ const still = (name: keyof typeof stills) => {
     },
     {
       name: 'music-player',
+      arrive: 'set-down' as const,
       canvas: playerControls && playerStatus ? document.querySelector<HTMLCanvasElement>('[data-music-player]') : null,
       load: (canvas: HTMLCanvasElement) =>
         import('../scripts/interactive/music-player').then(({ mountMusicPlayer }) =>
@@ -254,6 +256,7 @@ const still = (name: keyof typeof stills) => {
     },
     {
       name: 'coffee-mug',
+      arrive: 'set-down' as const,
       canvas: document.querySelector<HTMLCanvasElement>('[data-coffee-mug]'),
       load: (canvas: HTMLCanvasElement) =>
         import('../scripts/interactive/coffee-mug').then(({ mountCoffeeMug }) =>
@@ -262,8 +265,8 @@ const still = (name: keyof typeof stills) => {
       also: [],
     },
   ];
-  for (const { name, canvas, load, also } of objects) {
-    if (canvas) presentation.addObject(stillOf(name), canvas, () => load(canvas).then(() => true, failed(canvas, ...also)));
+  for (const { name, arrive, canvas, load, also } of objects) {
+    if (canvas) presentation.addObject(stillOf(name), canvas, () => load(canvas).then(() => true, failed(canvas, ...also)), arrive);
   }
 
   prints.loadVisible();
