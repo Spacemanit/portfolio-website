@@ -10,7 +10,8 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import type { CollectionEntry } from 'astro:content';
 import { STAND_IN_RATIO } from '../../config/canvas-layout';
-import { CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, PRINT_IMAGE_DENSITY } from '../../config/canvas';
+import { CANVAS_SCALE } from '../../config/canvas';
+import { printSizes } from '../../scripts/shared/print-sizes';
 
 interface Props {
   project: CollectionEntry<'projects'>;
@@ -20,9 +21,11 @@ interface Props {
   y: number;
   width: number;
   rotate: number;
+  /** The print starts off screen, so its image waits until after the opening (prints.ts). */
+  later?: boolean;
 }
 
-const { project, print, image, x, y, width, rotate } = Astro.props;
+const { project, print, image, x, y, width, rotate, later = false } = Astro.props;
 const d = project.data;
 const isCase = d.caseStudy;
 const isCover = print === 0;
@@ -31,18 +34,8 @@ const attrs: Record<string, string> = isCase
   ? { href: `/work/${project.id}/` }
   : { type: 'button', 'aria-haspopup': 'dialog', 'data-opens': project.id };
 if (!isCover) Object.assign(attrs, { tabindex: '-1', 'aria-hidden': 'true' });
-const round = (n: number) => Math.round(n * 100) / 100;
-// The browser picks an image from the width a print takes on screen, times the screen's own
-// pixel density. It doesn't know the sheet is scaled, so the hint does the sum for it:
-//   touch screens   the widest a pinch can make the print, so zooming in stays sharp
-//   low-density     PRINT_IMAGE_DENSITY pixels per screen pixel
-//   high-density    the screen's own density is already enough, so just the width on screen
-const onScreen = width * CANVAS_SCALE;
-const sizes = [
-  `(pointer: coarse) ${round(width * CANVAS_TOUCH_MAX_SCALE)}rem`,
-  `(max-resolution: 1.5dppx) ${round(onScreen * PRINT_IMAGE_DENSITY)}rem`,
-  `${round(onScreen)}rem`,
-].join(', ');
+// Sized for the opening scale. A pinch raises it on the prints on screen (prints.ts).
+const sizes = printSizes(width, CANVAS_SCALE);
 const key = isCover ? project.id : `${project.id}-${print}`;
 const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: ${STAND_IN_RATIO}`;
 ---
@@ -59,13 +52,24 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
   {...attrs}
 >
   <span class="art" data-card-art>
+    <span class="rest" aria-hidden="true" />
     {
       image ? (
         // The caption already names the work, so the image is left out of the link's name.
         // The full-screen view and the case study show it again with its real alt text.
-        // Every print sits within a screen or so of the name, so they all load straight away
-        // rather than popping in as the sheet is panned.
-        <Image src={image} alt="" widths={[480, 640, 800, 960, 1280, 1600]} sizes={sizes} loading="eager" decoding="async" draggable="false" class="image" />
+        // The prints in the opening view load straight away. The row that starts off screen is
+        // lazy, and prints.ts loads it once the 3D objects have loaded.
+        <Image
+          src={image}
+          alt=""
+          widths={[480, 640, 800, 960, 1280, 1600]}
+          sizes={sizes}
+          loading={later ? 'lazy' : 'eager'}
+          decoding="async"
+          draggable="false"
+          class="image"
+          data-print-width={width}
+        />
       ) : (
         <span class="image stand-in" />
       )
@@ -117,15 +121,39 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       display: block;
     }
 
-    /* The one shadow on the site. It's drawn once and only its opacity changes, which the script
-       sets from how far the print is lifted. */
+    /* The one shadow on the site, drawn once for each of the three heights a print can stand at:
+       flat on the paper, lifted, and resting on the mug's rim. Only their opacity changes, which
+       the script sets from the print's height, so nothing is painted while panning or lifting.
+       The resting one fades out as the others fade in, or a lifted print would cast two. */
+    .rest,
+    .art::before,
     .art::after {
       content: '';
       position: absolute;
       inset: 0;
+      pointer-events: none;
+    }
+
+    .rest {
+      box-shadow: var(--shadow-rest-print);
+      opacity: calc(1 - var(--lift, 0) - var(--lift-high, 0));
+    }
+
+    .art::after {
       box-shadow: var(--shadow-lifted);
       opacity: var(--lift, 0);
-      pointer-events: none;
+    }
+
+    .art::before {
+      box-shadow: var(--shadow-on-mug);
+      opacity: var(--lift-high, 0);
+    }
+
+    /* While a print moves, each shadow gets its own layer, so fading it doesn't repaint the image. */
+    .work:global(.is-moving) .rest,
+    .work:global(.is-moving) .art::before,
+    .work:global(.is-moving) .art::after {
+      will-change: opacity;
     }
 
     .image {
@@ -156,7 +184,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       color: var(--color-heading);
       text-decoration-line: underline;
       text-decoration-color: transparent;
-      text-decoration-thickness: 1px;
+      text-decoration-thickness: var(--underline-thickness);
       text-underline-offset: var(--underline-offset);
       transition: text-decoration-color var(--duration-quick) ease-out;
     }
@@ -175,7 +203,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       margin-top: var(--work-more-gap);
       color: var(--color-link);
       text-decoration: underline;
-      text-decoration-thickness: 1px;
+      text-decoration-thickness: var(--underline-thickness);
       text-underline-offset: var(--underline-offset);
     }
 
@@ -189,7 +217,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       }
 
       .work--case:global(.is-hover) .more {
-        text-decoration-thickness: 2px;
+        text-decoration-thickness: var(--underline-thickness-hover);
       }
     }
 

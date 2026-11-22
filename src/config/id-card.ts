@@ -41,30 +41,6 @@ export const ID_CARD_MAX_BUFFER_PIXELS = 6_000_000;
 export const ID_CARD_ANTIALIAS_BELOW = 2;
 
 /**
- * Frames that take longer than this many ms on average while the card moves mean the device can't
- * keep up, and the pixel ratio drops by a step, down to the floor. A screen that only refreshes 30
- * times a second (a phone saving battery) isn't slow, so a frame only counts as slow if it also
- * takes this many times the quickest frame seen. It's judged over this many frames at a time.
- * Frames that stay quick for the second count let the ratio climb back a step.
- */
-export const ID_CARD_SLOW_FRAME = 22;
-export const ID_CARD_SLOW_FRAME_RATIO = 1.5;
-export const ID_CARD_SLOW_FRAME_COUNT = 30;
-export const ID_CARD_QUICK_FRAME_COUNT = 240;
-export const ID_CARD_PIXEL_RATIO_STEP = 0.5;
-export const ID_CARD_PIXEL_RATIO_FLOOR = 1;
-
-/**
- * Frame gaps outside these ms say nothing about the device and aren't counted: a longer one is a
- * switched-away tab or a stalled page, and a shorter one is two frames landing almost together.
- */
-export const ID_CARD_FRAME_GAP_MIN = 3;
-export const ID_CARD_FRAME_GAP_MAX = 100;
-
-/** Frames left out of the count after the pixel ratio changes, while the new buffer is made. */
-export const ID_CARD_RATIO_SETTLE_FRAMES = 5;
-
-/**
  * How much of the direct light comes from all round and how much from the sun, as shares of π.
  * Together they add up to π on a surface facing up, which in three.js shows a colour exactly as
  * given. The music player and the mug share this light, which comes from the one sun, --sun-x
@@ -85,12 +61,6 @@ export const ID_CARD_VIEW_SPARE = 0.25;
  */
 export const ID_CARD_PAN_QUIET = 150;
 
-/** How far a picked-up card rises off the paper, as a share of its width. */
-export const ID_CARD_LIFT = 0.12;
-
-/** A hovered card leans towards the pointer by up to this many degrees, so the shine moves across it. */
-export const ID_CARD_HOVER_TILT = 6;
-
 /**
  * A thrown card slides to a stop like the sheet after a flick: its speed falls by this rate per
  * second (an exponential decay), and its spin by the second rate.
@@ -106,6 +76,13 @@ export const ID_CARD_MAX_SPIN = 0.4;
 
 /** A card hitting the sheet's edge bounces off with this share of its speed. */
 export const ID_CARD_EDGE_BOUNCE = 0.45;
+
+/**
+ * A card hitting the coffee mug bounces off with this share of its speed, and turns by this share
+ * of the spin a real knock at that spot would give it, so a glancing hit on a corner swings it round.
+ */
+export const ID_CARD_MUG_BOUNCE = 0.35;
+export const ID_CARD_MUG_SPIN = 0.6;
 
 /**
  * A card held off-centre turns to trail behind the hand, closing this share of the gap each step
@@ -128,21 +105,8 @@ export const ID_CARD_HELD_SPIN_SMOOTHING = 0.7;
 /** A let-go card, or one let go of by its strap, keeps this share of its turn, so it doesn't spin off. */
 export const ID_CARD_THROW_SPIN = 0.4;
 
-/**
- * While dragged, the card leans with its speed: degrees per CSS px of sheet per ms, up to the most.
- * The same numbers as a dragged print, so the two lean alike at the opening zoom.
- */
-export const ID_CARD_DRAG_TILT_PER_SPEED = 2;
-export const ID_CARD_DRAG_TILT_MAX = 4;
-
 /** The drag speed keeps this share of its last value on each pointer move, so one jittery event doesn't flick the lean. */
 export const ID_CARD_DRAG_SMOOTHING = 0.6;
-
-/** The drag speed fades this fast once the pointer stops: the time in ms for it to fall by about two thirds. */
-export const ID_CARD_DRAG_TILT_FADE = 90;
-
-/** A throw takes the pointer's speed over this many ms before it was let go. */
-export const ID_CARD_THROW_WINDOW = 80;
 
 /** When a dropped card meets the paper it bounces back up with this share of its speed. */
 export const ID_CARD_BOUNCE = 0.28;

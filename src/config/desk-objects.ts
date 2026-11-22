@@ -1,0 +1,55 @@
+// Behaviour numbers for the 3D objects on the sheet (the ID card, the music player, the mug).
+
+/**
+ * Coming back from a case study there's no opening, so the objects load once the page has
+ * settled, one after another. `idle` is the longest each waits for the browser to be idle, in ms,
+ * growing by `idleStep` per object. Browsers without requestIdleCallback wait `timer` ms, growing
+ * by `timerStep`.
+ */
+export const OBJECT_LOAD_DELAY = { idle: 1500, idleStep: 500, timer: 300, timerStep: 100 };
+
+/**
+ * The still pictures (src/assets/objects/stills/) were drawn at the browser's default font size,
+ * this many sheet px to a rem, at twice that many image pixels.
+ */
+export const STILL_REM_PX = 16;
+
+/**
+ * A device that can't keep up gets fewer pixels, a step at a time, so the motion stays smooth, and
+ * gets them back once it has kept up for a while. Frames that take longer than `slowFrame` ms on
+ * average while an object moves mean the device can't keep up, and the pixel ratio drops by
+ * `ratioStep`, down to `ratioFloor`. A screen that only refreshes 30 times a second (a phone
+ * saving battery) isn't slow, so a frame only counts as slow if it also takes `slowFrameRatio`
+ * times the quickest frame seen. It's judged over `slowFrameCount` frames at a time. Frames that
+ * stay quick for `quickFrameCount` let the ratio climb back a step.
+ *
+ * Frame gaps outside `frameGapMin` to `frameGapMax` ms say nothing about the device and aren't
+ * counted: a longer one is a switched-away tab or a stalled page, and a shorter one is two frames
+ * landing almost together. `settleFrames` frames are left out of the count after the pixel ratio
+ * changes, while the new buffer is made. Nothing is judged for `startQuiet` ms after an object
+ * goes live, while the page is still busy loading, nor while the opening slides its canvas in.
+ */
+export const DESK_OBJECT_ADAPTIVE = {
+  slowFrame: 22,
+  slowFrameRatio: 1.5,
+  slowFrameCount: 30,
+  quickFrameCount: 240,
+  ratioStep: 0.5,
+  ratioFloor: 1,
+  frameGapMin: 3,
+  frameGapMax: 100,
+  settleFrames: 5,
+  startQuiet: 2000,
+};
+
+/**
+ * How big each object's studio reflection is drawn, in px per cube face. three.js draws 256 by
+ * default. 128 is quicker to make when an object mounts and takes a quarter of the GPU memory.
+ * The mug's glaze and the player's plastic are rough enough that their stills came out the same
+ * at 128, and the card's laminate showed no change either, only a few pixels on the strap's edges.
+ */
+export const STUDIO_SIZE = {
+  'coffee-mug': 128,
+  'music-player': 128,
+  'id-card': 128,
+};

@@ -108,7 +108,17 @@
   inherits: true;
   initial-value: 0px;
 }
+@property --mug-carry-clearance {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 @property --duration-quick {
+  syntax: '<time>';
+  inherits: true;
+  initial-value: 0s;
+}
+@property --duration-pick-up {
   syntax: '<time>';
   inherits: true;
   initial-value: 0s;
@@ -217,6 +227,9 @@
     --page-width: 60rem;
     --heading-weight: 500;
     --underline-offset: 0.1875rem;
+    /* Links are underlined with a hairline that thickens on hover. */
+    --underline-thickness: 1px;
+    --underline-thickness-hover: 2px;
     --underline-offset-title: 0.375rem;
     --measure: 62ch;
     --target-min: 2.75rem;
@@ -231,8 +244,13 @@
     --color-stand-in: color-mix(in srgb, var(--color-text) 30%, var(--color-page));
 
     --duration-quick: 150ms;
+    /* How long a click lifts a print before it opens. Shorter than the lift's spring takes to
+       settle on purpose: the print is already rising when it starts to grow. */
+    --duration-pick-up: 140ms;
     --duration-turn: 400ms;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    /* For things leaving: slow to start, then gone. */
+    --ease-in: cubic-bezier(0.42, 0, 1, 1);
 
     /* 3. Components */
 
@@ -290,9 +308,9 @@
     --ink-under: on;
 
     /* The canvas sheet. It's in rem, so the layout in src/config/canvas-layout.ts keeps its shape
-       on every screen. At the opening 85% that's about 2.2 laptop screens across and 1.8 down. */
-    --sheet-width: 240rem;
-    --sheet-height: 120rem;
+       on every screen. At the opening 80% that's about 2.1 screens of a 1920px laptop across and 2.3 down. */
+    --sheet-width: 300rem;
+    --sheet-height: 164rem;
     --canvas-edge: 12rem;
     --canvas-fit-margin: 2rem;
     --canvas-key-step: 6rem;
@@ -333,20 +351,32 @@
     /* A picked-up print, disc or ID card rises --lift-height off the paper and grows by
        --card-lift-scale. Its shadow is the one shadow above, for that height. */
     --card-lift-scale: 1.04;
-    --lift-height: 5rem;
+    --lift-height: 3.5rem;
     --shadow-lifted: calc(var(--sun-x) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)) * -1)
       calc(var(--sun-y) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)))
       calc(var(--shadow-blur) + var(--shadow-soften) * (var(--lift-height) + var(--shadow-rest))) var(--shadow-color);
+    /* No shadow at all, in the same shape as the others so one can animate into it. */
+    --shadow-none: 0 0 0 transparent;
+    /* A print lying flat casts the same shadow for no height at all, only --shadow-rest, so it
+       doesn't look printed into the paper. */
+    --shadow-rest-print: calc(var(--sun-x) * var(--shadow-length) * var(--shadow-rest) * -1)
+      calc(var(--sun-y) * var(--shadow-length) * var(--shadow-rest))
+      calc(var(--shadow-blur) + var(--shadow-soften) * var(--shadow-rest)) var(--shadow-color);
+    /* A print resting on the mug's rim stands --mug-height off the paper, so it casts the same
+       shadow from there: further off and softer. */
+    --shadow-on-mug: calc(var(--sun-x) * var(--shadow-length) * (var(--mug-height) + var(--shadow-rest)) * -1)
+      calc(var(--sun-y) * var(--shadow-length) * (var(--mug-height) + var(--shadow-rest)))
+      calc(var(--shadow-blur) + var(--shadow-soften) * (var(--mug-height) + var(--shadow-rest))) var(--shadow-color);
 
     /* The club ID card, a live 3D object. The lanyard is the real one, so its orange is the
        object's own colour, the same way colour on the sheet comes from the work images. The strap
        is narrower than a real 20 mm one so it doesn't outweigh the card. Its shadows are the one
        shadow, for the card's thickness at rest and --lift-height when it's picked up. */
-    --id-card-width: 10rem;
-    --id-card-thickness: 0.15rem;
+    --id-card-width: 10.625rem;
+    --id-card-thickness: 0.16rem;
     --id-card-edge: var(--pvc-white);
     --id-card-metal: var(--nickel);
-    --lanyard-width: 1.875rem;
+    --lanyard-width: 2rem;
     --lanyard-color: var(--codechef-orange);
     --lanyard-print: var(--codechef-print);
     /* How high the strap's shade is cast from. It lies on the paper, but it's never quite flat,
@@ -361,9 +391,9 @@
        A disc is a little narrower than the player, so it fits the slot in the top end. The player
        reflects its own studio, a deep blue room, because metal shows only what it reflects: anodised
        aluminium keeps its colour where the sides turn away, and a grey room went black there. */
-    --player-width: 6rem;
-    --player-length: 12rem;
-    --player-thickness: 1.1rem;
+    --player-width: 6.375rem;
+    --player-length: 12.75rem;
+    --player-thickness: 1.17rem;
     --player-metal: var(--anodised-blue);
     --player-plastic: var(--abs-white);
     --player-glass: var(--glass-black);
@@ -371,16 +401,19 @@
     --player-screen-artist: var(--screen-text-dim);
     --player-screen-backlight: var(--screen-backlight);
     --player-studio: #1663a0;
-    --disc-size: 5.3rem;
-    --disc-thickness: 0.11rem;
+    --disc-size: 5.63rem;
+    --disc-thickness: 0.117rem;
     --disc-vinyl: var(--vinyl-black);
     --disc-centres: var(--centre-sage), var(--centre-lilac), var(--centre-butter), var(--centre-mist);
 
     /* The coffee mug, a live 3D object fixed on the sheet. It's a little under real size next to
        the ID card, so it doesn't outweigh the work. Its shadow is the one shadow, cast from every
        height of the mug, so the top of the wall casts furthest and softest. The stain is a clear brown against the blue paper, but thin. */
-    --mug-diameter: 9.5rem;
-    --mug-height: 7.2rem;
+    --mug-diameter: 10.1rem;
+    --mug-height: 7.65rem;
+    /* A print carried over the mug rises this far above its rim, so it clearly passes over the
+       top. Let go there, it settles onto the rim. */
+    --mug-carry-clearance: 1.5rem;
     --mug-glaze: var(--glaze-navy);
     --mug-inner-glaze: var(--glaze-amber);
     --mug-gold: var(--gold-lustre);
@@ -399,12 +432,23 @@
     /* Opening and closing a work, on the canvas and between pages. Every transition that moves
        a print uses this time and --ease-out, so they all feel like the same hand. */
     --duration-open: 520ms;
+    /* The full-screen view's fades around that movement. Opening, the paper fades in as the print
+       grows and the rest of the page follows once it's half way. Closing, the rest goes first and
+       the paper fades out under the shrinking print. Fading in uses --ease-out, fading out --ease-in. */
+    --duration-open-paper: 360ms;
+    --duration-open-rest: 310ms;
+    --delay-open-rest: 260ms;
+    --duration-close-rest: 160ms;
+    --duration-close-paper: 420ms;
+    --delay-close-paper: 100ms;
 
     /* The first visit opens on the name alone, then the prints are set down on the paper
        (src/scripts/interactive/present.ts). Each one fades in over this time as it lands. */
     --duration-present-fade: 180ms;
-    /* The ID card comes in last, sliding this far before it stops, like a light throw. */
+    /* The 3D objects come in last, each sliding this far, over this long, before it stops, like a
+       light throw. */
     --present-card-slide: 0.75rem;
+    --duration-present-slide: 520ms;
     /* If the script never runs, the hidden work shows anyway after this long. */
     --present-fallback: 6s;
 

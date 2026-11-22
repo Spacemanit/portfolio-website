@@ -15,14 +15,19 @@ export default defineConfig({
       subsets: ['latin'],
       fallbacks: ['Garamond', 'Georgia', 'serif'],
     },
+    // Homemade Apple only draws the role line, so the full 48 KB file is cut down to the letters it
+    // needs plus lowercase and a little punctuation for the handwritten notes to come (13 KB).
+    // Add the glyphs before writing anything new in it. The font is Apache 2.0, which allows this.
+    // Remade from the Fontsource file with:
+    //   pyftsubset <file> --text="UI|/X Designer abcdefghijklmnopqrstuvwxyz.,'!?-" --flavor=woff2
     {
-      provider: fontProviders.fontsource(),
+      provider: fontProviders.local(),
       name: 'Homemade Apple',
       cssVariable: '--font-homemade-apple',
-      weights: [400],
-      styles: ['normal'],
-      subsets: ['latin'],
       fallbacks: ['Segoe Script', 'cursive'],
+      options: {
+        variants: [{ src: ['./src/assets/fonts/homemade-apple-subset.woff2'], weight: 400, style: 'normal' }],
+      },
     },
     {
       provider: fontProviders.fontsource(),

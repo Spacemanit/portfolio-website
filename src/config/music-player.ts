@@ -48,9 +48,6 @@ export const PLAYER_BUTTON_TRAVEL = 0.05;
  */
 export const PLAYER_SLOT = { width: 1.05, peek: 0.13, fromTop: 0.025, line: 0.07 };
 
-/** The player leans towards the pointer by up to this many degrees, so the light moves across the metal. */
-export const PLAYER_HOVER_TILT = 3;
-
 /**
  * How rough each surface is to the light, from 0 (a mirror) to 1 (chalk). The metal is smooth, like
  * the reference players: a brushed grain broke the side highlights into streaks.
@@ -103,13 +100,15 @@ export const SCREEN_PAUSED = 0.45;
 
 /**
  * Where the discs first lie, around the player's middle, in player widths, with y down the page.
- * Three lie fanned out on the right, overlapping, and one is on its own to the lower left.
+ * Three lie fanned out on the right, overlapping, and one has got away up and to the left. The
+ * player opens half off the bottom-right corner of the screen, so the stray one leads the eye in
+ * towards the name, and the middle of the fan sits just low enough not to show as a sliver.
  */
 export const DISC_LAYOUT = [
   { x: 1.12, y: -0.62 },
-  { x: 1.38, y: 0.02 },
-  { x: 1.08, y: 0.62 },
-  { x: -1.16, y: 0.86 },
+  { x: 1.38, y: 0.3 },
+  { x: 1.08, y: 0.72 },
+  { x: -1.6, y: -1.3 },
 ];
 
 /**
@@ -130,12 +129,6 @@ export const DISC_GROOVE_LINE = 0.07;
 /** How far the vinyl's sheen stretches out from the middle, from 0 (a round spot) to 1. */
 export const DISC_ANISOTROPY = 0.75;
 
-/** A picked-up disc rises this many player thicknesses off the paper, so it clears the player. */
-export const DISC_LIFT = 1.6;
-
-/** A hovered disc leans towards the pointer by up to this many degrees. */
-export const DISC_HOVER_TILT = 5;
-
 /** A thrown disc slows by this rate per second (an exponential decay), like the ID card. */
 export const DISC_FRICTION = 6;
 
@@ -146,17 +139,14 @@ export const DISC_MAX_SPEED = 1600;
 export const DISC_EDGE_BOUNCE = 0.5;
 export const DISC_PLAYER_BOUNCE = 0.4;
 
+/** A disc hitting the coffee mug bounces off with this share of its speed. The mug never moves. */
+export const DISC_MUG_BOUNCE = 0.4;
+
 /** When a dropped disc meets the paper it bounces back up with this share of its speed. */
 export const DISC_BOUNCE = 0.25;
 
-/** While dragged a disc leans with its speed, the same as the prints and the ID card. */
-export const DISC_DRAG_TILT_PER_SPEED = 2;
-export const DISC_DRAG_TILT_MAX = 4;
+/** The drag speed keeps this share of its last value on each pointer move, so one jittery event doesn't flick the lean. */
 export const DISC_DRAG_SMOOTHING = 0.6;
-export const DISC_DRAG_TILT_FADE = 90;
-
-/** A throw takes the pointer's speed over this many ms before it was let go. */
-export const DISC_THROW_WINDOW = 80;
 
 /**
  * A disc let go of this close to the player goes in: its middle within the player's outline grown
@@ -200,6 +190,9 @@ export const PLAYER_PAN_QUIET = 150;
 
 /** The level everything plays at, before the mute. */
 export const SOUND_MASTER_GAIN = 0.8;
+
+/** Where the sound toggle keeps the visitor's choice between visits. */
+export const SOUND_MUTED_KEY = 'sound-muted';
 
 /** The slot's click: a short tick of filtered noise and a low knock, lengths in seconds. */
 export const SOUND_SLOT_CLICK = {

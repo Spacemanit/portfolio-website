@@ -36,7 +36,7 @@ const tall = { widths: [400, 800, 1200], sizes: '(min-width: 70rem) 20rem, 33vw'
 
 <dialog class="viewer" data-viewer aria-labelledby="viewer-title">
   <div class="paper" data-viewer-paper></div>
-  <button class="close" type="button" data-viewer-close data-viewer-fade>Close</button>
+  <button class="corner-patch" type="button" data-viewer-close data-viewer-fade>Close</button>
   <div class="body" data-viewer-body></div>
 </dialog>
 
@@ -112,29 +112,6 @@ const tall = { widths: [400, 800, 1200], sizes: '(min-width: 70rem) 20rem, 33vw'
       inset: 0;
       z-index: -1;
       background: var(--color-page);
-    }
-
-    .close {
-      position: fixed;
-      inset-block-start: max(var(--switcher-inset), env(safe-area-inset-top));
-      inset-inline-end: max(var(--switcher-inset), env(safe-area-inset-right));
-      z-index: 1;
-      min-height: var(--target-min);
-      padding-inline: var(--switcher-padding);
-      border: 0;
-      border-radius: var(--radius-patch);
-      background: var(--color-page);
-      color: var(--color-link);
-      font: var(--step-small) / 1 var(--font-ui);
-      text-decoration: underline;
-      text-decoration-thickness: 1px;
-      text-underline-offset: var(--underline-offset);
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    .close:hover {
-      text-decoration-thickness: 2px;
     }
 
     .body {

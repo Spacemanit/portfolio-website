@@ -1,8 +1,8 @@
 // Eklavya's coffee mug, as a live 3D object on the paper: a jumbo cappuccino mug in glossy navy
 // with an amber glaze inside and a gold line on the lip, traced from their photos. It's full of
-// cappuccino. The mug never moves, but the coffee does: a pointer crossing into the mug, or a tap,
-// sets it sloshing away from where it came in, ripples spread from under the pointer, and the
-// latte art drifts with it. It settles in about two seconds.
+// cappuccino. The mug never moves, but the coffee does: a pointer crossing into the mug, a tap, or
+// something knocking into it or landing on it sets it sloshing away from that side, ripples spread
+// from under the pointer, and the latte art drifts with it. It settles in about two seconds.
 //
 // Seen from straight above, a mug is only a ring, so the things that make it read as a mug are the
 // ones a photo from above has: the glossy lip catching the light, the coffee sitting below the rim
@@ -14,9 +14,12 @@
 // sheet lies at negative y), z towards the viewer, and the paper is z = 0.
 
 import * as THREE from 'three';
-import { blurredFill, loadImage, onSheetPress, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
+import { createDeskObject } from './desk-object';
+import { blurredFill, loadImage, sheetCursor, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
+import type { Impact } from './physics';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { CANVAS_NO_PAN, SHEET_PRESS_ORDER } from '../../config/canvas';
+import { STUDIO_SIZE } from '../../config/desk-objects';
 import { ID_CARD_LIGHT } from '../../config/id-card';
 import {
   MUG_ANTIALIAS_BELOW,
@@ -45,6 +48,7 @@ import {
   MUG_SHADOW,
   MUG_SLEEP,
   MUG_SLOSH,
+  MUG_IMPACT,
   MUG_STAIN,
   MUG_STEP_RATE,
   MUG_STUDIO,
@@ -165,14 +169,6 @@ function handleGeometry(curve: THREE.CubicBezierCurve3, halfWidth: number, halfD
 export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options) {
   const { view } = options;
   const [latteImage] = await Promise.all([loadImage(options.latte), sheetReady(view)]);
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let reduced = reduceMotion.matches;
-  reduceMotion.addEventListener('change', () => {
-    reduced = reduceMotion.matches;
-    // Any ripples already running stop where they are.
-    if (reduced) for (const r of uniforms.uRipples.value) r.w = 0;
-  });
-
   const D = readLength('--mug-diameter');
   const H = readLength('--mug-height');
   const R = D / 2;
@@ -188,16 +184,35 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     return footR + (R - footR) * (1 - (1 - u) ** p) ** (1 / p);
   };
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < MUG_ANTIALIAS_BELOW, alpha: true });
-  renderer.setClearColor(0x000000, 0);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
+  // The renderer, the frame loop, the pixel ratio and a lost graphics context are the host's. The
+  // functions it calls are declared below.
+  const obj = createDeskObject({
+    canvas,
+    view,
+    name: 'coffee-mug',
+    place: options.place,
+    antialiasBelow: MUG_ANTIALIAS_BELOW,
+    maxRatio: MUG_MAX_PIXEL_RATIO,
+    maxRatioTouch: MUG_MAX_PIXEL_RATIO_TOUCH,
+    maxBufferPixels: MUG_MAX_BUFFER_PIXELS,
+    panQuiet: MUG_PAN_QUIET,
+    fit: () => frameView(),
+    step: (dt, now) => step(dt, now),
+    draw: () => renderer.render(scene, camera),
+    restore: () => restoreStudios(),
+    adaptive: false,
+    // Any ripples already running stop where they are.
+    onReduced: (reduced) => {
+      if (reduced) for (const r of uniforms.uRipples.value) r.w = 0;
+    },
+  });
+  const { renderer, wake } = obj;
   const scene = new THREE.Scene();
   const makeStudios = () => {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = readValue('--id-card-studio');
-    const glaze = studioEnvironment(pmrem, room, MUG_STUDIO);
-    const metal = studioEnvironment(pmrem, readValue('--id-card-studio-metal'), MUG_METAL_STUDIO);
+    const glaze = studioEnvironment(pmrem, room, MUG_STUDIO, STUDIO_SIZE['coffee-mug']);
+    const metal = studioEnvironment(pmrem, readValue('--id-card-studio-metal'), MUG_METAL_STUDIO, STUDIO_SIZE['coffee-mug']);
     pmrem.dispose();
     return { glaze, metal };
   };
@@ -551,33 +566,21 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
 
   // The canvas: a fixed square round the mug, its shadow and the stain. The mug never moves, so the
   // box only changes with the font size or the pixel ratio.
-  const ratioCap = matchMedia('(pointer: coarse)').matches ? MUG_MAX_PIXEL_RATIO_TOUCH : MUG_MAX_PIXEL_RATIO;
-  const pixelRatio = () => Math.min(devicePixelRatio * (view.state().scale || 1), ratioCap);
-  const gl = renderer.getContext();
-  const maxBuffer = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), 4096);
-  let ratio = 0;
-  let box: DOMRect | null = null;
-  const onScreen = () => {
-    // While it slides in, the box is read fresh each frame and not kept, so hovers afterwards
-    // aren't measured against where the canvas was partway through the slide.
-    const b = sliding ? canvas.getBoundingClientRect() : (box ??= canvas.getBoundingClientRect());
-    return b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight;
-  };
   function frameView() {
-    ratio = pixelRatio();
     const side = half * 2 * k;
-    const r = Math.min(ratio, maxBuffer / side, Math.sqrt(MUG_MAX_BUFFER_PIXELS) / side);
+    const r = Math.min(obj.ratio(), obj.maxBuffer / side, Math.sqrt(obj.maxBufferPixels) / side);
     canvas.style.width = canvas.style.height = `${side}px`;
     canvas.style.transform = `translate(${(at.x - half) * k}px, ${(-at.y - half) * k}px)`;
     renderer.setPixelRatio(1);
     renderer.setSize(Math.round(side * r), Math.round(side * r), false);
-    box = null;
+    obj.resetBox();
     camera.aspect = 1;
     const distance = half / Math.tan(rad(MUG_FOV / 2));
     camera.position.set(at.x, at.y, distance);
     camera.near = distance - H * 2;
     camera.far = distance + H;
     camera.updateProjectionMatrix();
+    return true;
   }
 
   // The slosh: the surface's tilt as a damped spring in two directions, pulled towards the tilt
@@ -593,7 +596,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   let spin = 0;
   let spinSpeed = 0;
   const kick = (dx: number, dy: number, strength: number) => {
-    if (reduced) return;
+    if (obj.reduced()) return;
     const l = Math.hypot(dx, dy);
     if (!l) return;
     slopeSpeed.x += (dx / l) * strength;
@@ -601,7 +604,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   };
   const addRipple = (x: number, y: number, strength = 1) => {
     // Ripples move the surface and push the milk about, so they're motion too.
-    if (reduced || Math.hypot(x, y) > coffeeR) return;
+    if (obj.reduced() || Math.hypot(x, y) > coffeeR) return;
     ripples[nextRipple].set(x, y, 0, strength);
     nextRipple = (nextRipple + 1) % ripples.length;
   };
@@ -623,7 +626,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   const stopSliding = (e: TransitionEvent) => {
     if (e.propertyName !== 'translate') return;
     sliding = false;
-    box = null;
+    obj.resetBox();
     lean.set(0, 0);
     wake();
   };
@@ -650,7 +653,13 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     slide = { x, v, t: now };
   }
 
-  function step(dt: number) {
+  function step(dt: number, now: number) {
+    // While it slides in, the canvas's place on screen is read fresh each frame and not kept, so
+    // hovers afterwards aren't measured against where the canvas was partway through the slide.
+    if (sliding) {
+      obj.resetBox();
+      readSlide(now);
+    }
     const h = 1 / MUG_STEP_RATE;
     for (let t = 0; t < dt; t += h) {
       const s = Math.min(h, dt - t);
@@ -666,7 +675,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
       slope.multiplyScalar(MUG_SLOSH.max / l);
       slopeSpeed.multiplyScalar(0.5);
     }
-    if (reduced) {
+    if (obj.reduced()) {
       slope.set(0, 0);
       slopeSpeed.set(0, 0);
     }
@@ -678,7 +687,7 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
       else r.w = 0;
     }
     spinSpeed *= Math.exp(-MUG_STIR.friction * dt);
-    if (reduced || Math.abs(spinSpeed) < MUG_STIR.sleep) spinSpeed = 0;
+    if (obj.reduced() || Math.abs(spinSpeed) < MUG_STIR.sleep) spinSpeed = 0;
     spin += spinSpeed * dt;
     uniforms.uSpin.value = spin;
     uniforms.uTwist.value = spinSpeed * MUG_STIR.twist;
@@ -694,27 +703,9 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     return !still || rippling || sliding;
   }
 
-  let raf = 0;
-  let last = 0;
-  function frame(now: number) {
-    raf = 0;
-    const dt = Math.min(Math.max(0, now - last) / 1000, 0.05);
-    last = now;
-    if (sliding) readSlide(now);
-    const moving = step(dt);
-    if (onScreen()) renderer.render(scene, camera);
-    if (moving) raf = requestAnimationFrame(frame);
-  }
-  function wake() {
-    if (!raf) {
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
-    }
-  }
-
   // The pointer, in the mug's own coordinates: world px from its middle, y up.
   const toMug = (e: { clientX: number; clientY: number }) => {
-    const r = (box ??= canvas.getBoundingClientRect());
+    const r = obj.box();
     return {
       x: ((e.clientX - r.left) / r.width - 0.5) * half * 2,
       y: (0.5 - (e.clientY - r.top) / r.height) * half * 2,
@@ -722,12 +713,13 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   };
   const over = (p: { x: number; y: number }) => Math.hypot(p.x, p.y) <= R;
   let inside = false;
+  // The mug doesn't open or move, so it shows the plain arrow instead of the sheet's grab hand.
+  const setCursor = sheetCursor(view.viewport);
   let lastRipple: { x: number; y: number } | null = null;
   let lastPoint: { x: number; y: number } | null = null;
-  let quietUntil = 0;
 
-  window.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || e.buttons || performance.now() < quietUntil) return;
+  obj.pointer.on('move', (e) => {
+    if (e.pointerType !== 'mouse' || e.buttons || obj.quiet()) return;
     const p = toMug(e);
     const free = view.viewport.contains(e.target as Node) && !(e.target as Element).closest(NOT_OURS);
     const now = free && over(p);
@@ -737,11 +729,12 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
       lastRipple = null;
       lastPoint = null;
     }
+    if (now !== inside) setCursor(now ? 'default' : null);
     inside = now;
     if (!now) return;
     // Moving round the middle stirs: the turn this move makes about the middle, eased near the
     // middle, where a small move would otherwise make a big turn.
-    if (lastPoint && !reduced) {
+    if (lastPoint && !obj.reduced()) {
       const turnBy = (lastPoint.x * p.y - lastPoint.y * p.x) / (p.x * p.x + p.y * p.y + (R * 0.4) ** 2);
       spinSpeed = clamp(spinSpeed + turnBy * MUG_STIR.gain, -MUG_STIR.max, MUG_STIR.max);
     }
@@ -752,16 +745,23 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     }
     wake();
   });
-  view.viewport.addEventListener('pointerleave', () => (inside = false));
+  view.viewport.addEventListener('pointerleave', () => {
+    inside = false;
+    setCursor(null);
+  });
 
   // A tap sloshes it too. The press isn't taken, so a drag that starts on the mug still pans.
   let press: { id: number; x: number; y: number; t: number } | null = null;
-  onSheetPress(view.viewport, SHEET_PRESS_ORDER.coffeeMug, (e) => {
+  obj.press(SHEET_PRESS_ORDER.coffeeMug, (e) => {
     if (e.defaultPrevented || e.button !== 0 || (e.target as Element).closest(NOT_OURS)) return;
     if (!over(toMug(e))) return;
+    // The press may become a pan, and the sheet's grabbing hand should show for it. The arrow
+    // comes back on the next plain move over the mug.
+    inside = false;
+    setCursor(null);
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
   });
-  window.addEventListener('pointerup', (e) => {
+  obj.pointer.on('up', (e) => {
     if (!press || e.pointerId !== press.id) return;
     const tap = Math.hypot(e.clientX - press.x, e.clientY - press.y) < MUG_TAP.distance && performance.now() - press.t < MUG_TAP.time;
     press = null;
@@ -773,40 +773,40 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
     addRipple(p.x, p.y, 1.4);
     wake();
   });
-  window.addEventListener('pointercancel', () => (press = null));
-  window.addEventListener('resize', () => (box = null));
-  window.addEventListener('scroll', () => (box = null), { capture: true, passive: true });
+  obj.pointer.on('cancel', () => (press = null));
 
-  let sharpen = 0;
-  view.onChange(() => {
-    quietUntil = performance.now() + MUG_PAN_QUIET;
-    box = null;
-    if (pixelRatio() !== ratio) {
-      clearTimeout(sharpen);
-      sharpen = window.setTimeout(() => {
-        frameView();
-        if (onScreen()) renderer.render(scene, camera);
-      }, MUG_PAN_QUIET);
+  // A disc, the ID card or a print hitting the side or landing on the rim sloshes the coffee away
+  // from where it hit, and a ripple starts at the coffee's edge on that side.
+  view.sheet.addEventListener('desk-impact', (e) => {
+    const { x, y, strength } = (e as CustomEvent<Impact>).detail;
+    const p = { x: (x - options.place.x) * rem, y: -(y - options.place.y) * rem };
+    const d = Math.hypot(p.x, p.y);
+    if (d < 1e-6) kick(1, 0, strength * MUG_IMPACT.slosh);
+    else {
+      kick(-p.x, -p.y, strength * MUG_IMPACT.slosh);
+      const edge = Math.min(d, coffeeR * MUG_IMPACT.edge) / d;
+      addRipple(p.x * edge, p.y * edge, strength * MUG_IMPACT.ripple);
     }
+    wake();
   });
+
   new ResizeObserver(() => {
     measure();
-    frameView();
-    if (onScreen()) renderer.render(scene, camera);
+    obj.remake();
   }).observe(document.documentElement);
 
-  canvas.addEventListener('webglcontextrestored', () => {
+  // A lost graphics context comes back with the studio reflections blank, so they're drawn again.
+  const restoreStudios = () => {
     studios.glaze.dispose();
     studios.metal.dispose();
     studios = makeStudios();
     scene.environment = studios.glaze.texture;
     goldMaterial.envMap = studios.metal.texture;
     goldMaterial.needsUpdate = true;
-    frameView();
-    renderer.render(scene, camera);
-  });
+  };
 
   frameView();
   await renderer.compileAsync(scene, camera);
   renderer.render(scene, camera);
+  await obj.start();
 }

@@ -31,6 +31,13 @@ export const MUG_GOLD_ARC = 20;
  */
 export const MUG_HANDLE = { top: 0.84, bottom: 0.36, reach: 0.23, width: 0.088, depth: 0.073, samples: 48, sides: 16 };
 
+/**
+ * The handle as other things bump into it, seen from above: it runs out from `handleFrom` to
+ * `handleTo` of the diameter from the mug's middle, and is two circles of `handleRadius` (a little
+ * over half its section, so nothing slips between them). Measured from the curve above.
+ */
+export const MUG_FOOTPRINT = { handleFrom: 0.5, handleTo: 0.735, handleRadius: 0.06 };
+
 /** The coffee's surface sits this share of the diameter below the top of the lip: nearly full, like the reference photo. */
 export const MUG_FILL_DEPTH = 0.025;
 
@@ -105,6 +112,14 @@ export const MUG_DRIFT = 40;
  */
 export const MUG_RIPPLE = { speed: 60, wavelength: 20, width: 14, slope: 0.05, fade: 3.2, spacing: 30, count: 6, life: 1.6, flow: 1.2 };
 
+/**
+ * Something hitting the mug's side or landing on its rim sloshes the coffee away from where it hit.
+ * At `speed` rem a second or faster it gives the tilt speed `slosh` (in slope per second) and a
+ * ripple of `ripple` times a pointer's, starting `edge` of the way out to the coffee's rim on that
+ * side. Below `least` of that it's only resting against the mug, so nothing happens.
+ */
+export const MUG_IMPACT = { speed: 40, slosh: 0.9, ripple: 1.6, edge: 0.9, least: 0.05 };
+
 /** A tap is a press that moves less than this many CSS px and lasts less than this many ms. */
 export const MUG_TAP = { distance: 8, time: 400 };
 
@@ -119,11 +134,13 @@ export const MUG_SHADOW = { steps: 16, handleSteps: 20, ambient: 0.35, ambientBl
 
 /**
  * The faint ring stain, from the mug's wet foot set down once before. It lies `distance` rim radii
- * from the mug's middle towards `bearing` degrees (0 up the page, 90 right), so part of it is
- * under the mug's shadow. `size` is its radius as a share of the foot's. `wobble` is how far its
+ * from the mug's middle towards `bearing` degrees (0 up the page, 90 right), so it overlaps the
+ * mug's foot. It lies up and to the left, because the mug opens on the top-left corner of the
+ * screen, and half a ring cut off by the screen's edge reads as a smudge. This way it's all off
+ * screen until someone pans there. `size` is its radius as a share of the foot's. `wobble` is how far its
  * edge wanders, as a share of its radius, and `gap` how faint its faintest stretch gets.
  */
-export const MUG_STAIN = { distance: 1.2, bearing: 218, size: 1, wobble: 0.012, gap: 0.25, seed: 7 };
+export const MUG_STAIN = { distance: 1.2, bearing: 315, size: 1, wobble: 0.012, gap: 0.25, seed: 7 };
 
 /**
  * The soft boxes the glaze and foam reflect, in the same dark room as the ID card, so the navy

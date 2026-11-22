@@ -24,7 +24,7 @@ import latte from '../../assets/objects/latte-banded.webp?url';
     canvas.style.transition = 'none';
     canvas.style.translate = 'calc(var(--present-card-slide) * -1) 0';
     void canvas.offsetWidth;
-    canvas.style.transition = 'translate var(--duration-open) var(--ease-out)';
+    canvas.style.transition = 'translate var(--duration-present-slide) var(--ease-out)';
     canvas.style.translate = '';
   };
 
@@ -83,13 +83,13 @@ import latte from '../../assets/objects/latte-banded.webp?url';
       font: inherit;
       font-family: var(--font-ui);
       text-decoration: underline;
-      text-decoration-thickness: 1px;
+      text-decoration-thickness: var(--underline-thickness);
       text-underline-offset: var(--underline-offset);
       cursor: pointer;
     }
 
     .replay:hover {
-      text-decoration-thickness: 2px;
+      text-decoration-thickness: var(--underline-thickness-hover);
     }
   }
 </style>

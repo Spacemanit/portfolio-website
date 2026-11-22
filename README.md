@@ -56,7 +56,7 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
     │   ├── shared/                RoleText (the "UI/UX Designer" line), Switcher, WorkHead (the top of an opened work)
     │   └── simple/                Intro, ContactLine, ProjectList, ProjectCard
     ├── config/
-    │   ├── canvas.ts              Canvas behaviour: the 85% scale, the touch zoom limit, momentum, card lift and springs
+    │   ├── canvas.ts              Canvas behaviour: the 80% scale, the touch zoom limit, momentum, card lift and springs
     │   ├── canvas-layout.ts       The rules for where the work sections and prints sit
     │   └── site.ts                The phone threshold, CANVAS_ONLY and the theme colour
     ├── content.config.ts          The projects collection and its fields

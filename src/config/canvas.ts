@@ -1,8 +1,8 @@
 // Canvas behaviour numbers. Lengths such as the edge allowance and the arrow-key steps are rem
 // tokens in src/styles/tokens.css; these are the unitless numbers for how the canvas moves.
 
-/** The sheet opens at this scale, 85% of its natural size. With a mouse or trackpad it stays there. */
-export const CANVAS_SCALE = 0.85;
+/** The sheet opens at this scale, 80% of its natural size. With a mouse or trackpad it stays there. */
+export const CANVAS_SCALE = 0.8;
 
 /**
  * Where the home page keeps the visitor's spot on the sheet in sessionStorage, so coming back
@@ -27,6 +27,21 @@ export const CANVAS_TOUCH_MAX_SCALE = 1.5;
  * softens it again.
  */
 export const PRINT_IMAGE_DENSITY = 2;
+
+/**
+ * The prints' images are sized for the opening scale, so most phones never download files big
+ * enough for a pinch. Once a pinch has held still past `scale` for `delay` ms, the prints on the
+ * screen or within `margin` screens of it ask for files sized for CANVAS_TOUCH_MAX_SCALE, all in
+ * one step, so each print is fetched again at most once.
+ */
+export const PRINT_SHARPEN = { scale: 1, delay: 200, margin: 0.5 };
+
+/**
+ * The row on each side that starts off screen loads after the 3D objects have loaded, so it doesn't
+ * hold them up on a slow connection, or after `cap` ms if they're still loading. Then it waits for
+ * the browser to be idle, `idle` ms at most. Browsers without requestIdleCallback wait `timer` ms.
+ */
+export const PRINT_LATER_DELAY = { cap: 4000, idle: 1000, timer: 200 };
 
 /**
  * How far a finger may move, in CSS px, and still count as holding still. Past this the touch
@@ -57,9 +72,35 @@ export const PRESENT_MAX_WAIT = 4000;
 export const PRESENT_STAGGER = 45;
 export const PRESENT_TILT = 1.5;
 
-/** While dragged, a card tilts with its speed: this many degrees per CSS px per ms, up to the limit. */
-export const CARD_TILT_PER_SPEED = 2;
-export const CARD_TILT_MAX = 4;
+/**
+ * A print let go mid-flick slides on across the paper, a little less far than a disc, since paper
+ * drags on paper.
+ *   PRINT_FRICTION      how fast it slows, per second (an exponential decay).
+ *   PRINT_MAX_SPEED     the fastest it can go, in rem a second.
+ *   PRINT_SLEEP_SPEED   below this, in rem a second, it stops.
+ *   PRINT_EDGE_BOUNCE   the share of its speed it keeps when it meets the sheet's edge.
+ */
+export const PRINT_FRICTION = 8;
+export const PRINT_MAX_SPEED = 80;
+export const PRINT_SLEEP_SPEED = 0.4;
+export const PRINT_EDGE_BOUNCE = 0.4;
+
+/** A print sliding into the coffee mug bounces off with this share of its speed. */
+export const PRINT_MUG_BOUNCE = 0.3;
+
+/**
+ * A print let go over the mug rests on its rim if the picture's middle is at least this many rem
+ * inside the rim. Any less and there isn't enough under it, so it comes off.
+ */
+export const PRINT_RIM_MARGIN = 0.75;
+
+/**
+ * A print let go hanging off the rim tips and slides off outwards, starting at PRINT_TIP_SPEED and
+ * gathering PRINT_TIP_ACCEL, in rem a second and rem a second squared, until none of it is over the
+ * mug. Then it drops to the paper. Nothing drags on it while it tips, so it lands still moving.
+ */
+export const PRINT_TIP_SPEED = 4;
+export const PRINT_TIP_ACCEL = 70;
 
 /**
  * Which 3D object on the sheet gets a press where they overlap, highest first. It follows the

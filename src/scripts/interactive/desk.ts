@@ -176,9 +176,9 @@ export interface Panel {
  * What glossy plastic and metal reflect. Real product shots are lit with a few soft boxes in a
  * dark room, so a glossy surface only shines where a box is reflected and keeps its true colour
  * everywhere else. Built in code, so there's no image to download. `background` is the room's
- * colour, and the panels are added in the order given.
+ * colour, and the panels are added in the order given. `size` is the px per cube face it's drawn at.
  */
-export function studioEnvironment(pmrem: THREE.PMREMGenerator, background: string, panels: Panel[]) {
+export function studioEnvironment(pmrem: THREE.PMREMGenerator, background: string, panels: Panel[], size = 256) {
   const room = new THREE.Scene();
   room.background = new THREE.Color(background);
   const plane = new THREE.PlaneGeometry(1, 1);
@@ -207,7 +207,7 @@ export function studioEnvironment(pmrem: THREE.PMREMGenerator, background: strin
     mesh.rotateZ(rad(spin));
     room.add(mesh);
   }
-  const target = pmrem.fromScene(room, 0.02);
+  const target = pmrem.fromScene(room, 0.02, 0.1, 100, { size });
   plane.dispose();
   glowMap.dispose();
   materials.forEach((m) => m.dispose());
@@ -276,7 +276,20 @@ export function onSheetPress(viewport: HTMLElement, order: number, handle: (e: P
     const list: { order: number; handle: (e: PointerEvent) => void }[] = [];
     queue = list;
     pressQueues.set(viewport, list);
-    viewport.addEventListener('pointerdown', (e) => list.forEach((q) => q.handle(e)), { capture: true });
+    viewport.addEventListener(
+      'pointerdown',
+      (e) => {
+        // One object going wrong mustn't stop the others under it hearing the press.
+        for (const q of list) {
+          try {
+            q.handle(e);
+          } catch (err) {
+            reportError(err);
+          }
+        }
+      },
+      { capture: true },
+    );
   }
   queue.push({ order, handle });
   queue.sort((a, b) => b.order - a.order);
