@@ -36,6 +36,12 @@ export function createViewer(cards: CardLookup) {
   // Set as soon as a close is asked for. The animation only starts once going back has gone
   // through, and a second request in that gap mustn't go back again.
   let closeRequested = false;
+  // Whether the print stands at the lift height and has to be set down once the view closes. A
+  // click lifts it before opening, and closing on screen holds it there. A view opened from its
+  // address or the back button never lifted it, so a fade-only close leaves it on the paper.
+  let raised = false;
+  // A click has lifted a print and is waiting for it to come up. Other clicks wait their turn.
+  let picking = false;
 
   const cardImage = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-card-art] .image');
   const fading = () => [...dialog.querySelectorAll<HTMLElement>('[data-viewer-fade]')];
@@ -52,7 +58,7 @@ export function createViewer(cards: CardLookup) {
 
   const open = (slug: string, { animate = true, push = true, from = null as HTMLElement | null } = {}) => {
     const template = templateFor(slug);
-    if (!template || openSlug) return;
+    if (!template || openSlug) return false;
     // The last close's fades hold their final frame, and the paper and the Close button aren't
     // rebuilt between opens, so they'd stay invisible. Clear them before anything new starts.
     for (const animation of dialog.getAnimations({ subtree: true })) animation.cancel();
@@ -69,14 +75,15 @@ export function createViewer(cards: CardLookup) {
     const image = card && cardImage(card);
     const lead = card && landing(card);
     source = card;
-    if (!card || !image || !lead) return;
+    raised = !!from;
+    if (!card || !image || !lead) return true;
     // A second print (Pizzaloca's logo) lands further down the view, so start the view there.
     if (!lead.matches('[data-viewer-lead]')) lead.scrollIntoView({ block: 'center' });
     const angle = Number(card.dataset.rotate) || 0;
     const start = image.getBoundingClientRect();
     // The print has turned into the view, so it leaves the canvas until the view closes.
     card.style.visibility = 'hidden';
-    if (!animate || reduceMotion.matches) return;
+    if (!animate || reduceMotion.matches) return true;
 
     const easeOut = readEase('--ease-out');
     lead.animate([{ transform: placeOver(start, lead.getBoundingClientRect(), angle) }, { transform: 'none' }], {
@@ -84,7 +91,7 @@ export function createViewer(cards: CardLookup) {
       easing: easeOut,
     });
     // The lifted print's shadow goes as it reaches the page, since nothing is under it there.
-    lead.animate([{ boxShadow: 'var(--shadow-lifted)' }, { boxShadow: '0 0 0 transparent' }], {
+    lead.animate([{ boxShadow: 'var(--shadow-lifted)' }, { boxShadow: 'var(--shadow-none)' }], {
       duration: readTime('--duration-open-paper'),
       easing: easeOut,
     });
@@ -93,6 +100,7 @@ export function createViewer(cards: CardLookup) {
     for (const el of fading()) {
       if (!el.contains(lead)) el.animate([{ opacity: 0 }, { opacity: 1 }], rest);
     }
+    return true;
   };
 
   // Put the card back and close. Showing the card first matters: the dialog hands focus back
@@ -128,19 +136,17 @@ export function createViewer(cards: CardLookup) {
       const angle = Number(card.dataset.rotate) || 0;
       // The print comes back the way it left: it shrinks to its lifted size, then is set down.
       cards.hold(card);
+      raised = true;
       const lifted = placeOver(to.getBoundingClientRect(), now, angle);
       lead
         .animate(
           [
-            { transform: 'none', boxShadow: '0 0 0 transparent' },
+            { transform: 'none', boxShadow: 'var(--shadow-none)' },
             { transform: lifted, boxShadow: 'var(--shadow-lifted)' },
           ],
           { duration: readTime('--duration-open'), easing: readEase('--ease-out'), fill: 'forwards' },
         )
-        .finished.then(() => {
-          finish();
-          cards.setDown(card, 0);
-        }, finish);
+        .finished.then(finish, finish);
     } else {
       // The visitor has scrolled past the image, so there's nothing to shrink back. Just fade.
       lead.animate([{ opacity: 1 }, { opacity: 0 }], rest);
@@ -177,7 +183,10 @@ export function createViewer(cards: CardLookup) {
     const slug = openSlug;
     if (!slug) return;
     if (source) source.style.visibility = '';
+    // Every way out ends here, so a lifted print always comes back down to the paper.
+    if (source && raised) cards.setDown(source, 0);
     source = null;
+    raised = false;
     openSlug = null;
     closing = false;
     body.replaceChildren();
@@ -196,19 +205,38 @@ export function createViewer(cards: CardLookup) {
 
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-opens]')) {
     // The print lifts first, then the view opens from its lifted size.
-    button.addEventListener('click', () => cards.pickUp(button).then(() => open(button.dataset.opens!, { from: button })));
+    button.addEventListener('click', () => {
+      if (picking || leaving || openSlug) return;
+      picking = true;
+      cards.pickUp(button).then(() => {
+        picking = false;
+        // A drag that started while it was coming up has the print now, so don't open under it.
+        if (button.classList.contains('is-held')) return;
+        if (!open(button.dataset.opens!, { from: button })) cards.setDown(button, 0);
+      });
+    });
   }
 
   // Case studies are their own pages. The print that was clicked gets a view-transition name, so
   // the browser grows it into the case study's cover (which has the same name). Coming back is
   // handled by the inline script at the end of index.astro, which has to run before first paint.
   const name = (slug: string) => `work-${slug}`;
-  let leaving = false;
+  // The print a case study is opening from, from the click until the page is left or comes back.
+  let leaving: HTMLAnchorElement | null = null;
+  /** Set the print down and clear its name, as if the click had never happened. */
+  const stay = () => {
+    window.removeEventListener('pointerdown', stay, true);
+    window.removeEventListener('keydown', stay, true);
+    const link = leaving;
+    if (!link) return;
+    leaving = null;
+    const image = cardImage(link);
+    if (image) image.style.viewTransitionName = '';
+    cards.setDown(link, 0);
+  };
   // Coming back from the browser's cache shows the page as it was left, with the print lifted.
   window.addEventListener('pageshow', (e) => {
-    if (!e.persisted) return;
-    leaving = false;
-    for (const link of document.querySelectorAll<HTMLElement>('a[data-card]')) cards.setDown(link, 0);
+    if (e.persisted) stay();
   });
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-card]')) {
     link.addEventListener('click', (e) => {
@@ -216,13 +244,27 @@ export function createViewer(cards: CardLookup) {
       // change and the name would stay behind on the print. Two named prints would spoil the
       // next transition.
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      // Only one print may carry a name, or the browser skips the transition.
+      if (leaving || picking || openSlug) return;
+      leaving = link;
       const image = cardImage(link);
       if (image) image.style.viewTransitionName = name(link.dataset.work!);
       // Lift the print, then go. The transition starts from the lifted print.
-      e.preventDefault();
-      if (leaving) return;
-      leaving = true;
-      cards.pickUp(link).then(() => (location.href = link.href));
+      cards.pickUp(link).then(() => {
+        if (leaving !== link) return;
+        // A drag that started while it was coming up has the print now, so stay on the canvas.
+        if (link.classList.contains('is-held')) {
+          leaving = null;
+          if (image) image.style.viewTransitionName = '';
+          return;
+        }
+        location.href = link.href;
+        // If the visitor stops the load, or it fails, the page stays. Their next press or key
+        // puts the print back and lets the links work again.
+        window.addEventListener('pointerdown', stay, true);
+        window.addEventListener('keydown', stay, true);
+      });
     });
   }
   // A link to #wivme opens Wivme straight away. Other hashes, like the skip link's #main, are left alone.

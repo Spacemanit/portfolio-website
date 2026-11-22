@@ -224,13 +224,14 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
       (obj.arrive === 'slide' ? slideIn : setDownObject)(canvas);
       return;
     }
-    const left = obj.slideEnd - performance.now();
+    const left = Math.round(obj.slideEnd - performance.now());
     if (left > 0) {
       canvas.style[property] = getComputedStyle(still)[property];
       void canvas.offsetWidth;
-      canvas.style.transition = `opacity var(--duration-quick) var(--ease-out), ${property} ${Math.round(left)}ms var(--ease-out)`;
+      canvas.style.transition = `opacity var(--duration-quick) var(--ease-out), ${property} ${left}ms var(--ease-out)`;
       canvas.style[property] = '';
-      clearAfter(canvas, property);
+      // Clear the transition after whichever of the two ends last, or the other is cut short.
+      clearAfter(canvas, left >= readTime('--duration-quick') ? property : 'opacity');
     } else {
       canvas.style.transition = 'opacity var(--duration-quick) var(--ease-out)';
       clearAfter(canvas, 'opacity');

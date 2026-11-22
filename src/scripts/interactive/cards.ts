@@ -292,6 +292,10 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     }
   };
 
+  // The height spring works in rem rather than a scale near 1, so it's settled at a looser
+  // tolerance: a hundredth of a rem is well under a pixel.
+  const heightAt = (c: Card, h: number) => Math.abs(c.height.value - h) < 0.01 && Math.abs(c.height.velocity) < 0.1;
+
   // One animation loop for every card that is still moving. It stops when they've all settled.
   const moving = new Set<Card>();
   let frame = 0;
@@ -329,10 +333,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         c.height.velocity = Math.max(0, c.height.velocity);
       }
       draw(c);
-      // The height spring works in rem rather than a scale near 1, so it's settled at a looser
-      // tolerance: a hundredth of a rem is well under a pixel.
-      const landed = Math.abs(c.height.value - c.height.target) < 0.01 && Math.abs(c.height.velocity) < 0.1;
-      if (c.angle.settled && landed && !held && !c.vx && !c.vy) {
+      if (c.angle.settled && heightAt(c, c.height.target) && !held && !c.vx && !c.vy) {
         c.angle.snap();
         c.height.snap();
         draw(c);
@@ -532,13 +533,14 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       new Promise<void>((resolve) => {
         const c = cards.find((card) => card.el === el);
         if (!c || reduceMotion.matches || el.classList.contains('is-held') || c.height.target >= liftHeight) return resolve();
+        // Like a drag, the print comes up over its neighbours.
+        c.el.style.zIndex = String(++topZ);
         c.height.target = liftHeight;
         animate(c);
         const started = performance.now();
         const limit = readTime('--duration-pick-up');
         const wait = (now: number) => {
-          const landed = Math.abs(c.height.value - liftHeight) < 0.01 && Math.abs(c.height.velocity) < 0.1;
-          if (landed || now - started >= limit) resolve();
+          if (heightAt(c, liftHeight) || now - started >= limit) resolve();
           else requestAnimationFrame(wait);
         };
         requestAnimationFrame(wait);
@@ -547,6 +549,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     hold: (el: HTMLElement) => {
       const c = cards.find((card) => card.el === el);
       if (!c || reduceMotion.matches || el.classList.contains('is-held') || c.ground > liftHeight) return;
+      c.el.style.zIndex = String(++topZ);
       c.height.value = c.height.target = liftHeight;
       c.height.velocity = 0;
       draw(c);

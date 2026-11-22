@@ -754,6 +754,10 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   obj.press(SHEET_PRESS_ORDER.coffeeMug, (e) => {
     if (e.defaultPrevented || e.button !== 0 || (e.target as Element).closest(NOT_OURS)) return;
     if (!over(toMug(e))) return;
+    // The press may become a pan, and the sheet's grabbing hand should show for it. The arrow
+    // comes back on the next plain move over the mug.
+    inside = false;
+    setCursor(null);
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
   });
   obj.pointer.on('up', (e) => {

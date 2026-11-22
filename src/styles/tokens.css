@@ -355,6 +355,8 @@
     --shadow-lifted: calc(var(--sun-x) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)) * -1)
       calc(var(--sun-y) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)))
       calc(var(--shadow-blur) + var(--shadow-soften) * (var(--lift-height) + var(--shadow-rest))) var(--shadow-color);
+    /* No shadow at all, in the same shape as the others so one can animate into it. */
+    --shadow-none: 0 0 0 transparent;
     /* A print lying flat casts the same shadow for no height at all, only --shadow-rest, so it
        doesn't look printed into the paper. */
     --shadow-rest-print: calc(var(--sun-x) * var(--shadow-length) * var(--shadow-rest) * -1)
