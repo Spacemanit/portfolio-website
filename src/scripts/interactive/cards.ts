@@ -27,7 +27,7 @@ import {
   TOUCH_SLOP,
 } from '../../config/canvas';
 import { DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, THROW_WINDOW } from '../../config/handling';
-import { readLength, readNumber } from '../shared/tokens';
+import { readLength, readNumber, readTime } from '../shared/tokens';
 import { impact, mugFootprint, mugSolid, pushBoxOffCircle, type Box, type Circle } from './physics';
 import { Spring } from './spring';
 
@@ -523,6 +523,26 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   return {
     // The full-screen view grows out of the card, so it needs to find it.
     cardFor: (slug: string) => cards.find((c) => c.slug === slug)?.el ?? null,
+    /**
+     * Lift a print before it opens, so a click picks it up the way a drag does. Resolves once the
+     * lift has settled or --duration-pick-up has passed, whichever is first. Reduced motion, a
+     * print already held and one already higher than the lift (on the mug's rim) don't wait.
+     */
+    pickUp: (el: HTMLElement) =>
+      new Promise<void>((resolve) => {
+        const c = cards.find((card) => card.el === el);
+        if (!c || reduceMotion.matches || el.classList.contains('is-held') || c.height.target >= liftHeight) return resolve();
+        c.height.target = liftHeight;
+        animate(c);
+        const started = performance.now();
+        const limit = readTime('--duration-pick-up');
+        const wait = (now: number) => {
+          const landed = Math.abs(c.height.value - liftHeight) < 0.01 && Math.abs(c.height.velocity) < 0.1;
+          if (landed || now - started >= limit) resolve();
+          else requestAnimationFrame(wait);
+        };
+        requestAnimationFrame(wait);
+      }),
     /**
      * Set a card down as if it had just been let go a little above the paper: it starts lifted,
      * leaning `tilt` degrees off its resting angle, and lands on the same spring as a drop.

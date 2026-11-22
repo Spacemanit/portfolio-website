@@ -118,6 +118,11 @@
   inherits: true;
   initial-value: 0s;
 }
+@property --duration-pick-up {
+  syntax: '<time>';
+  inherits: true;
+  initial-value: 0s;
+}
 @property --duration-turn {
   syntax: '<time>';
   inherits: true;
@@ -239,6 +244,9 @@
     --color-stand-in: color-mix(in srgb, var(--color-text) 30%, var(--color-page));
 
     --duration-quick: 150ms;
+    /* How long a click lifts a print before it opens. Shorter than the lift's spring takes to
+       settle on purpose: the print is already rising when it starts to grow. */
+    --duration-pick-up: 140ms;
     --duration-turn: 400ms;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     /* For things leaving: slow to start, then gone. */

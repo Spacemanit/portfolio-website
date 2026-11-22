@@ -10,6 +10,10 @@ import { readEase, readTime } from '../shared/tokens';
 
 interface CardLookup {
   cardFor: (slug: string) => HTMLElement | null;
+  /** Lifts a print and resolves when it's up (or a moment later), so opening starts from the lifted size. */
+  pickUp: (el: HTMLElement) => Promise<void>;
+  /** Lets a lifted print down onto the paper. */
+  setDown: (el: HTMLElement, tilt: number) => void;
 }
 
 export function createViewer(cards: CardLookup) {
@@ -75,6 +79,11 @@ export function createViewer(cards: CardLookup) {
     const easeOut = readEase('--ease-out');
     lead.animate([{ transform: placeOver(start, lead.getBoundingClientRect(), angle) }, { transform: 'none' }], {
       duration: readTime('--duration-open'),
+      easing: easeOut,
+    });
+    // The lifted print's shadow goes as it reaches the page, since nothing is under it there.
+    lead.animate([{ boxShadow: 'var(--shadow-lifted)' }, { boxShadow: '0 0 0 transparent' }], {
+      duration: readTime('--duration-open-paper'),
       easing: easeOut,
     });
     paper.animate([{ opacity: 0 }, { opacity: 1 }], { duration: readTime('--duration-open-paper'), easing: easeOut });
@@ -176,13 +185,21 @@ export function createViewer(cards: CardLookup) {
   });
 
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-opens]')) {
-    button.addEventListener('click', () => open(button.dataset.opens!, { from: button }));
+    // The print lifts first, then the view opens from its lifted size.
+    button.addEventListener('click', () => cards.pickUp(button).then(() => open(button.dataset.opens!, { from: button })));
   }
 
   // Case studies are their own pages. The print that was clicked gets a view-transition name, so
   // the browser grows it into the case study's cover (which has the same name). Coming back is
   // handled by the inline script at the end of index.astro, which has to run before first paint.
   const name = (slug: string) => `work-${slug}`;
+  let leaving = false;
+  // Coming back from the browser's cache shows the page as it was left, with the print lifted.
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    leaving = false;
+    for (const link of document.querySelectorAll<HTMLElement>('a[data-card]')) cards.setDown(link, 0);
+  });
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-card]')) {
     link.addEventListener('click', (e) => {
       // Ctrl, Cmd or Shift opens the case study in a new tab or window, so this page doesn't
@@ -191,6 +208,11 @@ export function createViewer(cards: CardLookup) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const image = cardImage(link);
       if (image) image.style.viewTransitionName = name(link.dataset.work!);
+      // Lift the print, then go. The transition starts from the lifted print.
+      e.preventDefault();
+      if (leaving) return;
+      leaving = true;
+      cards.pickUp(link).then(() => (location.href = link.href));
     });
   }
   // A link to #wivme opens Wivme straight away. Other hashes, like the skip link's #main, are left alone.
