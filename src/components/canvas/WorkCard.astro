@@ -18,6 +18,8 @@ interface Props {
   print: number;
   image?: ImageMetadata;
   x: number;
+  /** Where it sits across on a phone (PHONE_AREAS). */
+  xPhone?: number;
   y: number;
   width: number;
   rotate: number;
@@ -25,7 +27,7 @@ interface Props {
   later?: boolean;
 }
 
-const { project, print, image, x, y, width, rotate, later = false } = Astro.props;
+const { project, print, image, x, xPhone, y, width, rotate, later = false } = Astro.props;
 const d = project.data;
 const isCase = d.caseStudy;
 const isCover = print === 0;
@@ -37,7 +39,7 @@ if (!isCover) Object.assign(attrs, { tabindex: '-1', 'aria-hidden': 'true' });
 // Sized for the opening scale. A pinch raises it on the prints on screen (prints.ts).
 const sizes = printSizes(width, CANVAS_SCALE);
 const key = isCover ? project.id : `${project.id}-${print}`;
-const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: ${STAND_IN_RATIO}`;
+const style = `--x: ${x}; --x-phone: ${xPhone ?? x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: ${STAND_IN_RATIO}`;
 ---
 
 <Tag
@@ -110,6 +112,10 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
       cursor: pointer;
+    }
+
+    :global(.is-phone) .work {
+      left: calc(var(--x-phone) * 1rem);
     }
 
     .work:global(.is-held) {

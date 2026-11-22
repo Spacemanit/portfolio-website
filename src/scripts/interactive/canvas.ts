@@ -9,7 +9,7 @@
 //                               work card pans too; cards.ts takes it over if the finger holds still
 //   two-finger touch            pan, and pinch to zoom between CANVAS_SCALE and CANVAS_TOUCH_MAX_SCALE
 //   arrow keys                  pan (Shift pans further)
-//   0 or Home                   back to the middle at CANVAS_SCALE
+//   0 or Home                   back to the middle at the opening scale
 
 import { CANVAS_MOMENTUM_DECAY, CANVAS_NO_PAN, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, TOUCH_SLOP } from '../../config/canvas';
 import { onTokensChange, readLength } from '../shared/tokens';
@@ -34,6 +34,8 @@ export interface CanvasOptions {
   restoreKey?: string;
   /** The saved spot is only used when this returns true. Anything else opens on the start element. */
   restoreWhen?: () => boolean;
+  /** The scale the sheet opens at, and the smallest a pinch can go. Defaults to CANVAS_SCALE. Phones open smaller. */
+  scale?: number;
 }
 
 export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options: CanvasOptions = {}) {
@@ -51,10 +53,11 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   };
   readTokens();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const openScale = options.scale ?? CANVAS_SCALE;
 
   let x = 0;
   let y = 0;
-  let scale = CANVAS_SCALE;
+  let scale = openScale;
   let vw = 0;
   let vh = 0;
   let sw = 0;
@@ -113,7 +116,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   /** Pinch zoom by a factor, keeping the point (cx, cy) in viewport px still. Touch only. */
   const zoomAt = (factor: number, cx: number, cy: number) => {
-    const ns = Math.min(CANVAS_TOUCH_MAX_SCALE, Math.max(CANVAS_SCALE, scale * factor));
+    const ns = Math.min(CANVAS_TOUCH_MAX_SCALE, Math.max(openScale, scale * factor));
     const k = ns / scale;
     scale = ns;
     set(cx - (cx - x) * k, cy - (cy - y) * k);
@@ -136,7 +139,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     stopMomentum();
     // Measure first, at whatever scale is showing, then go back to the opening scale.
     const p = options.start ? sheetPointOf(options.start) : { x: sw / 2, y: sh / 2 };
-    scale = CANVAS_SCALE;
+    scale = openScale;
     centreOn(p.x, p.y);
   };
 
