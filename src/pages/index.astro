@@ -100,14 +100,15 @@ const still = (name: keyof typeof stills) => {
     -->
     <script is:inline define:vars={{ turned: OPENING_RELOAD_KEY }}>
       (function () {
-        if (location.hash && location.hash !== '#main') return;
         // Turning a phone reloads the page in the other composition. The entrance was seen already.
+        // The mark is cleared first, so a work open at the time can't leave it for a later visit.
         var wasTurned = false;
         try {
           wasTurned = sessionStorage.getItem(turned) === '1';
           sessionStorage.removeItem(turned);
         } catch (e) {}
         if (wasTurned) return;
+        if (location.hash && location.hash !== '#main') return;
         var activation = window.navigation && navigation.activation;
         var from = (activation && activation.from && activation.from.url) || document.referrer;
         var entry = performance.getEntriesByType('navigation')[0];
@@ -306,6 +307,8 @@ const still = (name: keyof typeof stills) => {
   // row that starts off screen loads once the 3D objects have, so it doesn't hold them up.
   const prints = createPrints(viewport, sheet, canvas.state);
   onPan.push(prints.sharpen);
+  // Coming back from a case study can restore a pinch, which happened before this was listening.
+  prints.sharpen();
 
   // The ink runs once into a picture rather than live on the text, which lagged the pan on phones.
   const ink = createInk(start, () => canvas.state().scale);
