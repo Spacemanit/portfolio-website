@@ -41,30 +41,6 @@ export const ID_CARD_MAX_BUFFER_PIXELS = 6_000_000;
 export const ID_CARD_ANTIALIAS_BELOW = 2;
 
 /**
- * Frames that take longer than this many ms on average while the card moves mean the device can't
- * keep up, and the pixel ratio drops by a step, down to the floor. A screen that only refreshes 30
- * times a second (a phone saving battery) isn't slow, so a frame only counts as slow if it also
- * takes this many times the quickest frame seen. It's judged over this many frames at a time.
- * Frames that stay quick for the second count let the ratio climb back a step.
- */
-export const ID_CARD_SLOW_FRAME = 22;
-export const ID_CARD_SLOW_FRAME_RATIO = 1.5;
-export const ID_CARD_SLOW_FRAME_COUNT = 30;
-export const ID_CARD_QUICK_FRAME_COUNT = 240;
-export const ID_CARD_PIXEL_RATIO_STEP = 0.5;
-export const ID_CARD_PIXEL_RATIO_FLOOR = 1;
-
-/**
- * Frame gaps outside these ms say nothing about the device and aren't counted: a longer one is a
- * switched-away tab or a stalled page, and a shorter one is two frames landing almost together.
- */
-export const ID_CARD_FRAME_GAP_MIN = 3;
-export const ID_CARD_FRAME_GAP_MAX = 100;
-
-/** Frames left out of the count after the pixel ratio changes, while the new buffer is made. */
-export const ID_CARD_RATIO_SETTLE_FRAMES = 5;
-
-/**
  * How much of the direct light comes from all round and how much from the sun, as shares of π.
  * Together they add up to π on a surface facing up, which in three.js shows a colour exactly as
  * given. The music player and the mug share this light, which comes from the one sun, --sun-x
