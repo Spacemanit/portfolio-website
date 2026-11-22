@@ -27,6 +27,7 @@ import { Deck, prepare } from '../sound/player';
 import type { Track } from '../../data/music';
 import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
 import { ID_CARD_LIGHT } from '../../config/id-card';
+import { STUDIO_SIZE } from '../../config/desk-objects';
 import {
   DISC_APPROACH_MS,
   DISC_ARC,
@@ -390,8 +391,8 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   // which shows only what it reflects.
   const makeStudios = () => {
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const dark = studioEnvironment(pmrem, readValue('--id-card-studio'), PLAYER_DARK_STUDIO);
-    const lit = studioEnvironment(pmrem, readValue('--player-studio'), PLAYER_STUDIO);
+    const dark = studioEnvironment(pmrem, readValue('--id-card-studio'), PLAYER_DARK_STUDIO, STUDIO_SIZE['music-player']);
+    const lit = studioEnvironment(pmrem, readValue('--player-studio'), PLAYER_STUDIO, STUDIO_SIZE['music-player']);
     pmrem.dispose();
     return { dark, lit };
   };

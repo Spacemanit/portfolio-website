@@ -41,3 +41,15 @@ export const DESK_OBJECT_ADAPTIVE = {
   settleFrames: 5,
   startQuiet: 2000,
 };
+
+/**
+ * How big each object's studio reflection is drawn, in px per cube face. three.js draws 256 by
+ * default. 128 is quicker to make when an object mounts and takes a quarter of the GPU memory.
+ * The mug's glaze and the player's plastic are rough enough that their stills came out the same
+ * at 128, and the card's laminate showed no change either, only a few pixels on the strap's edges.
+ */
+export const STUDIO_SIZE = {
+  'coffee-mug': 128,
+  'music-player': 128,
+  'id-card': 128,
+};

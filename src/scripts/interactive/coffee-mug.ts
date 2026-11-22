@@ -19,6 +19,7 @@ import { blurredFill, loadImage, sheetCursor, sheetReady, studioEnvironment, sun
 import type { Impact } from './physics';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { CANVAS_NO_PAN, SHEET_PRESS_ORDER } from '../../config/canvas';
+import { STUDIO_SIZE } from '../../config/desk-objects';
 import { ID_CARD_LIGHT } from '../../config/id-card';
 import {
   MUG_ANTIALIAS_BELOW,
@@ -210,8 +211,8 @@ export async function mountCoffeeMug(canvas: HTMLCanvasElement, options: Options
   const makeStudios = () => {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = readValue('--id-card-studio');
-    const glaze = studioEnvironment(pmrem, room, MUG_STUDIO);
-    const metal = studioEnvironment(pmrem, readValue('--id-card-studio-metal'), MUG_METAL_STUDIO);
+    const glaze = studioEnvironment(pmrem, room, MUG_STUDIO, STUDIO_SIZE['coffee-mug']);
+    const metal = studioEnvironment(pmrem, readValue('--id-card-studio-metal'), MUG_METAL_STUDIO, STUDIO_SIZE['coffee-mug']);
     pmrem.dispose();
     return { glaze, metal };
   };

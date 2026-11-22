@@ -22,6 +22,7 @@ import { loadImage, roundedRect, sheetCursor, shadowTexture, sheetReady, studioE
 import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
 import { impact, mugFootprint, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from './physics';
 import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
+import { STUDIO_SIZE } from '../../config/desk-objects';
 import {
   ID_CARD_ANTIALIAS_BELOW,
   ID_CARD_ASPECT,
@@ -111,7 +112,7 @@ function cardStudio(pmrem: THREE.PMREMGenerator, forMetal = false) {
     { angle: 80, bearing: 180, w: 120, h: 50, power: 0.15 },
   ];
   if (forMetal) panels.unshift({ angle: 4, bearing: -40, w: 40, h: 40, power: 2.6 });
-  return studioEnvironment(pmrem, readValue(forMetal ? '--id-card-studio-metal' : '--id-card-studio'), panels);
+  return studioEnvironment(pmrem, readValue(forMetal ? '--id-card-studio-metal' : '--id-card-studio'), panels, STUDIO_SIZE['id-card']);
 }
 
 export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
