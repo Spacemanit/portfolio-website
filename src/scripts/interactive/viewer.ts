@@ -6,7 +6,7 @@
 // Each open work gets an address (#wivme), so the back button closes it and a shared link opens
 // it. Escape and the close button go back too.
 
-import { readTime } from '../shared/tokens';
+import { readEase, readTime } from '../shared/tokens';
 
 interface CardLookup {
   cardFor: (slug: string) => HTMLElement | null;
@@ -19,7 +19,6 @@ export function createViewer(cards: CardLookup) {
   const paper = dialog.querySelector<HTMLElement>('[data-viewer-paper]')!;
   const closeButton = dialog.querySelector<HTMLButtonElement>('[data-viewer-close]')!;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const ease = getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out';
   const templateFor = (slug: string) => document.querySelector<HTMLTemplateElement>(`template[data-viewer-for="${CSS.escape(slug)}"]`);
 
   let openSlug: string | null = null;
@@ -67,18 +66,21 @@ export function createViewer(cards: CardLookup) {
     if (!card || !image || !lead) return;
     // A second print (Pizzaloca's logo) lands further down the view, so start the view there.
     if (!lead.matches('[data-viewer-lead]')) lead.scrollIntoView({ block: 'center' });
-    const duration = readTime('--duration-open');
     const angle = Number(card.dataset.rotate) || 0;
     const start = image.getBoundingClientRect();
     // The print has turned into the view, so it leaves the canvas until the view closes.
     card.style.visibility = 'hidden';
     if (!animate || reduceMotion.matches) return;
 
-    lead.animate([{ transform: placeOver(start, lead.getBoundingClientRect(), angle) }, { transform: 'none' }], { duration, easing: ease });
-    paper.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration * 0.7, easing: 'ease-out' });
+    const easeOut = readEase('--ease-out');
+    lead.animate([{ transform: placeOver(start, lead.getBoundingClientRect(), angle) }, { transform: 'none' }], {
+      duration: readTime('--duration-open'),
+      easing: easeOut,
+    });
+    paper.animate([{ opacity: 0 }, { opacity: 1 }], { duration: readTime('--duration-open-paper'), easing: easeOut });
+    const rest = { duration: readTime('--duration-open-rest'), delay: readTime('--delay-open-rest'), easing: easeOut, fill: 'backwards' as const };
     for (const el of fading()) {
-      if (el.contains(lead)) continue;
-      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration * 0.6, delay: duration * 0.5, easing: 'ease-out', fill: 'backwards' });
+      if (!el.contains(lead)) el.animate([{ opacity: 0 }, { opacity: 1 }], rest);
     }
   };
 
@@ -97,20 +99,32 @@ export function createViewer(cards: CardLookup) {
     const lead = card && landing(card);
     if (reduceMotion.matches || !card || !to || !lead) return finish();
 
-    const duration = readTime('--duration-open');
+    const easeIn = readEase('--ease-in');
     const now = lead.getBoundingClientRect();
     const onScreen = now.bottom > 0 && now.top < innerHeight;
+    const rest = { duration: readTime('--duration-close-rest'), easing: easeIn, fill: 'forwards' as const };
     for (const el of fading()) {
-      if (!el.contains(lead)) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.3, easing: 'ease-in', fill: 'forwards' });
+      if (!el.contains(lead)) el.animate([{ opacity: 1 }, { opacity: 0 }], rest);
     }
-    const fadePaper = paper.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.8, delay: duration * 0.2, easing: 'ease-in', fill: 'forwards' });
+    const fadePaper = paper.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: readTime('--duration-close-paper'),
+      delay: readTime('--delay-close-paper'),
+      easing: easeIn,
+      fill: 'forwards',
+    });
 
     if (onScreen) {
       const angle = Number(card.dataset.rotate) || 0;
-      lead.animate([{ transform: 'none' }, { transform: placeOver(to.getBoundingClientRect(), now, angle) }], { duration, easing: ease, fill: 'forwards' }).finished.then(finish, finish);
+      lead
+        .animate([{ transform: 'none' }, { transform: placeOver(to.getBoundingClientRect(), now, angle) }], {
+          duration: readTime('--duration-open'),
+          easing: readEase('--ease-out'),
+          fill: 'forwards',
+        })
+        .finished.then(finish, finish);
     } else {
       // The visitor has scrolled past the image, so there's nothing to shrink back. Just fade.
-      lead.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.3, fill: 'forwards' });
+      lead.animate([{ opacity: 1 }, { opacity: 0 }], rest);
       fadePaper.finished.then(finish, finish);
     }
   };

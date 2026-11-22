@@ -238,6 +238,8 @@
     --duration-quick: 150ms;
     --duration-turn: 400ms;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    /* For things leaving: slow to start, then gone. */
+    --ease-in: cubic-bezier(0.42, 0, 1, 1);
 
     /* 3. Components */
 
@@ -412,12 +414,23 @@
     /* Opening and closing a work, on the canvas and between pages. Every transition that moves
        a print uses this time and --ease-out, so they all feel like the same hand. */
     --duration-open: 520ms;
+    /* The full-screen view's fades around that movement. Opening, the paper fades in as the print
+       grows and the rest of the page follows once it's half way. Closing, the rest goes first and
+       the paper fades out under the shrinking print. Fading in uses --ease-out, fading out --ease-in. */
+    --duration-open-paper: 360ms;
+    --duration-open-rest: 310ms;
+    --delay-open-rest: 260ms;
+    --duration-close-rest: 160ms;
+    --duration-close-paper: 420ms;
+    --delay-close-paper: 100ms;
 
     /* The first visit opens on the name alone, then the prints are set down on the paper
        (src/scripts/interactive/present.ts). Each one fades in over this time as it lands. */
     --duration-present-fade: 180ms;
-    /* The ID card comes in last, sliding this far before it stops, like a light throw. */
+    /* The 3D objects come in last, each sliding this far, over this long, before it stops, like a
+       light throw. */
     --present-card-slide: 0.75rem;
+    --duration-present-slide: 520ms;
     /* If the script never runs, the hidden work shows anyway after this long. */
     --present-fallback: 6s;
 

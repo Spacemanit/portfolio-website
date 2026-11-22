@@ -122,7 +122,7 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     } else {
       el.style.translate = 'calc(var(--present-card-slide) * -1) 0';
       void el.offsetWidth;
-      el.style.transition = 'opacity var(--duration-present-fade) var(--ease-out), translate var(--duration-open) var(--ease-out)';
+      el.style.transition = 'opacity var(--duration-present-fade) var(--ease-out), translate var(--duration-present-slide) var(--ease-out)';
       el.style.translate = '';
       clearAfter(el, 'translate');
     }
@@ -188,7 +188,7 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
       slideIn(obj.canvas);
     } else if (obj.still) {
       slideIn(obj.still);
-      obj.slideEnd = performance.now() + (reduceMotion ? 0 : readTime('--duration-open'));
+      obj.slideEnd = performance.now() + (reduceMotion ? 0 : readTime('--duration-present-slide'));
     }
   };
 

@@ -12,6 +12,9 @@ export const readTime = (name: string) => {
   return v.endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000;
 };
 
+/** An easing token, for the Web Animations API, which can't read var(). */
+export const readEase = (name: string) => root().getPropertyValue(name).trim() || 'ease';
+
 /** A plain number token, such as an ink strength. */
 export const readNumber = (name: string) => Number(root().getPropertyValue(name)) || 0;
 
