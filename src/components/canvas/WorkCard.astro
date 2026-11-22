@@ -115,9 +115,11 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       cursor: grabbing;
     }
 
+    /* The resting shadow is static, so it's painted once and costs nothing while panning. */
     .art {
       position: relative;
       display: block;
+      box-shadow: var(--shadow-rest-print);
     }
 
     /* The one shadow on the site, drawn once for each of the two heights a print can stand at:

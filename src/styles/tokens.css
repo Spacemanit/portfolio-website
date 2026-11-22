@@ -347,6 +347,11 @@
     --shadow-lifted: calc(var(--sun-x) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)) * -1)
       calc(var(--sun-y) * var(--shadow-length) * (var(--lift-height) + var(--shadow-rest)))
       calc(var(--shadow-blur) + var(--shadow-soften) * (var(--lift-height) + var(--shadow-rest))) var(--shadow-color);
+    /* A print lying flat casts the same shadow for no height at all, only --shadow-rest, so it
+       doesn't look printed into the paper. */
+    --shadow-rest-print: calc(var(--sun-x) * var(--shadow-length) * var(--shadow-rest) * -1)
+      calc(var(--sun-y) * var(--shadow-length) * var(--shadow-rest))
+      calc(var(--shadow-blur) + var(--shadow-soften) * var(--shadow-rest)) var(--shadow-color);
     /* A print resting on the mug's rim stands --mug-height off the paper, so it casts the same
        shadow from there: further off and softer. */
     --shadow-on-mug: calc(var(--sun-x) * var(--shadow-length) * (var(--mug-height) + var(--shadow-rest)) * -1)
