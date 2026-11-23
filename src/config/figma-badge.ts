@@ -1,5 +1,5 @@
-// Behaviour numbers for the Figma badge, a die-cut clear acrylic piece with Figma's logo printed on
-// its back face (src/scripts/interactive/figma-badge.ts). Its sizes and colours are in tokens.css.
+// Behaviour numbers for the Figma badge, a die-cast metal magnet in the shape of Figma's logo with
+// the colours in glossy enamel (src/scripts/interactive/figma-badge.ts). Its sizes and colours are in tokens.css.
 // It's on /test/desk only until it moves onto the canvas.
 
 import type { Panel } from '../scripts/interactive/desk';
@@ -11,51 +11,71 @@ export const BADGE_FOV = 10;
 export const BADGE_ANGLE = 9;
 
 /**
- * The outline is the logo grown by --badge-margin, found by drawing the logo into a picture and
- * tracing its edge. `raster` is how many picture pixels go to a sheet px, and `tolerance` is how
- * far in sheet px the traced edge may stray from the picture when it's thinned to fewer points.
+ * The traced outline used for presses and the shadow: the logo grown by --badge-margin, drawn into
+ * a picture and its edge traced. `raster` is how many picture pixels go to a sheet px, and
+ * `tolerance` is how far in sheet px the traced edge may stray when it's thinned to fewer points.
  */
 export const BADGE_OUTLINE = { raster: 4, tolerance: 0.12 };
 
-/**
- * The logo's shapes meet at sharp inside corners, which the rounded-over edge can't follow, so
- * the cut fills them in to a curve with a radius of this share of --badge-height.
- */
+/** The traced outline fills the logo's sharp inside corners to a curve this share of --badge-height. */
 export const BADGE_FILLET = 0.03;
 
-/** How many picture pixels go to a sheet px in the printed logo, enough to stay sharp when lifted on a dense screen. */
-export const BADGE_PRINT_RASTER = 6;
+/** How many straight steps each curve of the logo file is built from. Enough that no facet shows on the rim. */
+export const BADGE_CURVE_STEPS = 32;
 
 /**
- * The rounded-over edge of the cut, as a share of the thickness: how far it reaches in and how
- * many steps it's drawn in. This rim is what catches the soft boxes and reads as the clear edge.
+ * The rounded-over rim, as a share of the thickness, and how many steps it's built from. The rim
+ * is smoothed across, and only turns sharper than `crease` degrees (the square corners) stay sharp.
  */
-export const BADGE_BEVEL = { share: 0.3, segments: 3 };
+export const BADGE_BEVEL = { share: 0.42, segments: 6, crease: 40 };
 
 /**
- * The plastic. Its top face is drawn by adding its reflections over what's under it, so it never
- * dims the print and only shines where a soft box is reflected. The cut edge is a pale, partly
- * opaque band, the way thick acrylic edges look lit. The print is matte ink.
+ * How domed the face looks: the slope its normals reach at --badge-height's half from the middle.
+ * A little goes far, since a reflection turns twice as much as the face.
  */
-export const BADGE_ROUGHNESS = 0.05;
-export const BADGE_EDGE_OPACITY = 0.55;
-export const BADGE_PRINT_ROUGHNESS = 0.6;
+export const BADGE_DOME = 0.12;
 
-/** Light gets through the clear plastic, so its shadow is this share as dark. The printed logo blocks it all. */
-export const BADGE_SHADOW_CLEAR = 0.4;
+/** The black chrome: polished, so its walls show the room's highlights along their tops. */
+export const BADGE_METAL_ROUGHNESS = 0.18;
+
+/**
+ * The enamel: hard and glossy. `shine` strengthens its reflection past what plain enamel gives,
+ * since souvenir enamel is photographed and seen under bright light and the gloss is the point.
+ * `saturate` multiplies the logo colours' saturation, `above` is how far over the metal face it
+ * lies, and `grid` how finely its face is divided so the dome shading is smooth.
+ */
+export const BADGE_ENAMEL = { roughness: 0.07, shine: 2.2, saturate: 1.25, above: 0.04, grid: 16 };
+
+/**
+ * The rounded edge of each enamel pool: how far in from the wall it curves, in sheet px, how high
+ * the pool swells, in sheet px, and how many picture pixels go to a sheet px in its normal map.
+ */
+export const BADGE_POOL = { radius: 3.5, depth: 2.4, raster: 4 };
+
+/** How many picture pixels go to a sheet px in the enamel, enough to stay sharp when lifted on a dense screen. */
+export const BADGE_ENAMEL_RASTER = 8;
+
+/**
+ * Resting on the clutch on its back, it tips onto one edge by these degrees about the sheet's
+ * axes. Positive x lifts the top, negative y lifts the left, towards the sun, so the raised rim
+ * catches the light.
+ */
+export const BADGE_REST_TILT = { x: 2, y: -3 };
 
 /** The room left round the badge's pre-drawn shadow for its blur, in CSS px. */
 export const BADGE_SHADOW_PAD = 80;
 
 /**
- * The soft boxes the plastic reflects, in a mid grey room (--badge-studio). Clear acrylic only
- * shows its reflections, so the boxes are bright and narrow: a long strip up the left and a small
- * square overhead give the glints that tell plastic from a sticker. See `Panel` in desk.ts.
+ * The room the badge reflects (--badge-studio, a dark grey), so the black metal stays black and
+ * the enamel keeps its colour. A bright window up and to the left draws the line of light along
+ * each pool's edge, a small box just off overhead puts a soft sheen on the domed face, and a strip
+ * on the right catches the other side. See `Panel` in desk.ts.
  */
 export const BADGE_STUDIO: Panel[] = [
-  { angle: 24, bearing: -50, w: 12, h: 70, power: 5, spin: 40 },
-  { angle: 10, bearing: 30, w: 10, h: 10, power: 3 },
-  { angle: 50, bearing: 120, w: 16, h: 90, power: 1.4, spin: -30 },
+  { angle: 26, bearing: -45, w: 20, h: 60, power: 10, spin: 40 },
+  { angle: 7, bearing: -40, w: 14, h: 14, power: 4 },
+  { angle: 34, bearing: 125, w: 8, h: 50, power: 2.5, spin: -30 },
+  { angle: 80, bearing: 180, w: 120, h: 50, power: 0.2 },
 ];
 
 /**

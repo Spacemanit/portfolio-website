@@ -1,20 +1,25 @@
-// The Figma badge: a die-cut clear acrylic piece in the shape of Figma's logo, with the logo
-// printed on its back face, so the colours are seen through the plastic. It's a symbol of a tool
-// Eklavya uses, so it opens nothing. It can be picked up, leaned and thrown like a disc.
+// The Figma badge: a die-cast souvenir magnet in the shape of Figma's logo. Thin black metal walls
+// run round the edge and between the colours, and each colour is poured enamel, glossy and a little
+// richer than the logo file's. It's a symbol of a tool Eklavya uses, so it opens nothing. It can be
+// picked up, leaned and thrown like a disc.
 //
-// The plastic is drawn cheaply. Its top face adds its reflections over what's under it and never
-// dims the print, so it only shows where a soft box glints. The rounded-over cut edge is a pale,
-// partly see-through band, which is how thick acrylic edges look under light, and it's what reads
-// as a clear piece and not a sticker. The print lies a plastic's thickness below the top, so it
-// shifts a little against the edge as the badge leans.
+// The look is in the gloss. Each enamel pool swells up between its walls, so its rounded edge
+// catches the bright window in the room (BADGE_STUDIO) as a line of light, and the black metal
+// shows only its highlights. The face is also very slightly domed as a whole, so a lean sweeps the
+// reflections across it.
 //
-// The outline is the logo grown by --badge-margin, the clear border a die cut leaves. The logo
-// file is drawn into a picture with a thick stroke, and the edge of that is traced, so the shape
-// comes straight from Figma's own file. The world is laid out like the other desk objects': one
-// unit is one CSS px of the sheet at the size the page opened at, origin at the sheet's top-left,
-// y up, z towards the viewer, and the paper at z = 0.
+// It rests on the magnet on its back, so it stands a little off the paper and tips onto one edge.
+// Its shadow is drawn for that height.
+//
+// The body is built from the logo file's own curves, each shape grown by --badge-margin and
+// extruded, so the edge is as smooth as the file. The enamel is the file drawn into a picture.
+// The world is laid out like the other desk objects': one unit is one CSS px of the sheet at the
+// size the page opened at, origin at the sheet's top-left, y up, z towards the viewer, and the
+// paper at z = 0.
 
 import * as THREE from 'three';
+import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import logoSource from '../../assets/objects/figma-logo.svg?raw';
 import { Spring } from './spring';
 import { impact, mugFootprint, mugSolid, pushBoxOffCircle } from './physics';
@@ -30,9 +35,12 @@ import {
   BADGE_ANTIALIAS_BELOW,
   BADGE_BEVEL,
   BADGE_BOUNCE,
+  BADGE_CURVE_STEPS,
+  BADGE_DOME,
   BADGE_DRAG_SMOOTHING,
   BADGE_EDGE_BOUNCE,
-  BADGE_EDGE_OPACITY,
+  BADGE_ENAMEL,
+  BADGE_ENAMEL_RASTER,
   BADGE_FILLET,
   BADGE_FOV,
   BADGE_FRICTION,
@@ -40,13 +48,12 @@ import {
   BADGE_MAX_PIXEL_RATIO,
   BADGE_MAX_PIXEL_RATIO_TOUCH,
   BADGE_MAX_SPEED,
+  BADGE_METAL_ROUGHNESS,
   BADGE_MUG_BOUNCE,
   BADGE_OUTLINE,
   BADGE_PAN_QUIET,
-  BADGE_PRINT_RASTER,
-  BADGE_PRINT_ROUGHNESS,
-  BADGE_ROUGHNESS,
-  BADGE_SHADOW_CLEAR,
+  BADGE_POOL,
+  BADGE_REST_TILT,
   BADGE_SHADOW_PAD,
   BADGE_SLEEP_SPEED,
   BADGE_STUDIO,
@@ -221,6 +228,28 @@ function inside(loop: Point[], x: number, y: number) {
   return hit;
 }
 
+/**
+ * Tips the normals of the upward faces outwards, more the further they are from the middle, so a
+ * flat face shades as if it were very slightly domed. A flat polished face reflects one point of
+ * the room all over; a dome sweeps the reflection across it. `radius` is where the tip reaches
+ * BADGE_DOME. Faces turned sideways, like the rim's wall, are left as they are.
+ */
+function dome(geometry: THREE.BufferGeometry, radius: number) {
+  const pos = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    n.fromBufferAttribute(normal, i);
+    if (n.z <= 0) continue;
+    const k = (BADGE_DOME * n.z) / radius;
+    n.x += pos.getX(i) * k;
+    n.y += pos.getY(i) * k;
+    n.normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  normal.needsUpdate = true;
+}
+
 export interface FigmaBadgeOptions {
   view: SheetView;
   /** Where its middle lies on the sheet, in rem from the sheet's top-left. */
@@ -233,15 +262,18 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
   const H = readLength('--badge-height');
   const T = readLength('--badge-thickness');
   const margin = readLength('--badge-margin');
+  const line = readLength('--badge-line');
+  const raise = readLength('--badge-raise');
   const liftScale = readNumber('--card-lift-scale') || 1;
   const liftHeight = readLength('--lift-height');
 
   const logo = readLogo(logoSource);
-  // World units per logo unit, so the logo plus its clear border is --badge-height tall.
+  // World units per logo unit, so the logo plus its metal border is --badge-height tall.
   const s = (H - margin * 2) / logo.height;
   const W = logo.width * s + margin * 2;
+  // The traced outline is only for what doesn't need to be exact: what counts as a press on the
+  // badge, and its soft shadow. The body itself is built from the file's curves below.
   const edge = outline(logo, s, margin, H * BADGE_FILLET);
-  const printEdge = outline(logo, s, 0, 0);
 
   const obj = createDeskObject({
     canvas,
@@ -287,66 +319,145 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
   sunLight.position.set(light.x, light.y, light.z);
   scene.add(sunLight);
 
-  // The plastic body. The bevel is set inwards, so the outline is the badge's widest point.
+  // The body: each of the logo's shapes from the file's own curves, grown by the border and
+  // extruded with a rounded-over rim. The shapes overlap where they meet, and their faces lie at the
+  // same height in the same metal, so together they read as one piece.
   const bevel = T * BADGE_BEVEL.share;
-  const shape = new THREE.Shape(edge.map((p) => new THREE.Vector2(p.x, p.y)));
-  const bodyGeometry = new THREE.ExtrudeGeometry(shape, {
-    depth: T - bevel * 2,
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelOffset: -bevel,
-    bevelSegments: BADGE_BEVEL.segments,
-  });
-  bodyGeometry.translate(0, 0, -(T - bevel * 2) / 2);
-  // ExtrudeGeometry draws its flat faces with the first material and its sides and bevel with the second.
-  const face = new THREE.MeshStandardMaterial({
-    color: 0x000000,
-    roughness: BADGE_ROUGHNESS,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const cut = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(readValue('--badge-acrylic')),
-    roughness: BADGE_ROUGHNESS,
-    transparent: true,
-    opacity: BADGE_EDGE_OPACITY,
-    depthWrite: false,
-  });
-  const body = new THREE.Mesh(bodyGeometry, [face, cut]);
-  body.renderOrder = 4;
-
-  // The print, on the back face, drawn from the logo file.
-  const printCanvas = document.createElement('canvas');
-  const pr = BADGE_PRINT_RASTER;
-  printCanvas.width = Math.ceil(logo.width * s * pr);
-  printCanvas.height = Math.ceil(logo.height * s * pr);
-  {
-    const ctx = printCanvas.getContext('2d')!;
-    ctx.scale(printCanvas.width / logo.width, printCanvas.height / logo.height);
-    for (const p of logo.paths) {
-      ctx.fillStyle = p.fill;
-      ctx.fill(new Path2D(p.d));
-    }
-  }
-  const printMap = new THREE.CanvasTexture(printCanvas);
-  printMap.colorSpace = THREE.SRGBColorSpace;
-  printMap.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const printGeometry = new THREE.PlaneGeometry(logo.width * s, logo.height * s);
-  const print = new THREE.Mesh(
-    printGeometry,
-    new THREE.MeshStandardMaterial({ map: printMap, roughness: BADGE_PRINT_ROUGHNESS, transparent: true, depthWrite: false }),
+  const toWorld = (p: THREE.Vector2) => new THREE.Vector2((p.x - logo.width / 2) * s, (logo.height / 2 - p.y) * s);
+  const parts = new SVGLoader().parse(logoSource).paths.flatMap((path) =>
+    path.toShapes().map((shape) => {
+      const points = shape.getPoints(BADGE_CURVE_STEPS).map(toWorld);
+      if (points.length > 1 && points[0].distanceTo(points[points.length - 1]) < 1e-6) points.pop();
+      const part = new THREE.ExtrudeGeometry(new THREE.Shape(points), {
+        depth: T - bevel * 2,
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        // The rim's outer edge is the shape grown by the border.
+        bevelOffset: margin - bevel,
+        bevelSegments: BADGE_BEVEL.segments,
+        curveSegments: BADGE_CURVE_STEPS,
+      });
+      part.translate(0, 0, -(T - bevel * 2) / 2);
+      return part;
+    }),
   );
-  print.position.z = -T / 2 + bevel * 0.25;
-  print.renderOrder = 3;
+  // Smooth across the rounded rim and the curves, sharp at the square corners.
+  const bodyGeometry = mergeGeometries(parts.map((g) => toCreasedNormals(g, THREE.MathUtils.degToRad(BADGE_BEVEL.crease))));
+  parts.forEach((g) => g.dispose());
+  dome(bodyGeometry, H / 2);
+  const metal = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(readValue('--badge-metal')),
+    metalness: 1,
+    roughness: BADGE_METAL_ROUGHNESS,
+  });
+  const body = new THREE.Mesh(bodyGeometry, metal);
+
+  // The enamel: each shape in its own colour, a little richer than the file's flat colour, the way
+  // glossy enamel looks. Each is drawn shrunk by half a line so the black metal shows between them.
+  const enamelCanvas = document.createElement('canvas');
+  const er = BADGE_ENAMEL_RASTER;
+  enamelCanvas.width = Math.ceil(logo.width * s * er);
+  enamelCanvas.height = Math.ceil(logo.height * s * er);
+  const drawCells = (ctx: CanvasRenderingContext2D, fill: (colour: string) => string) => {
+    ctx.save();
+    ctx.scale(ctx.canvas.width / logo.width, ctx.canvas.height / logo.height);
+    ctx.lineWidth = line / s;
+    ctx.lineJoin = 'round';
+    for (const p of logo.paths) {
+      const path = new Path2D(p.d);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = fill(p.fill);
+      ctx.fill(path);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.stroke(path);
+    }
+    ctx.restore();
+  };
+  const hsl = { h: 0, s: 0, l: 0 };
+  const richer = (colour: string) => {
+    const c = new THREE.Color().setStyle(colour, THREE.SRGBColorSpace);
+    c.getHSL(hsl, THREE.SRGBColorSpace);
+    c.setHSL(hsl.h, Math.min(1, hsl.s * BADGE_ENAMEL.saturate), hsl.l, THREE.SRGBColorSpace);
+    return c.getStyle(THREE.SRGBColorSpace);
+  };
+  drawCells(enamelCanvas.getContext('2d')!, richer);
+  const enamelMap = new THREE.CanvasTexture(enamelCanvas);
+  enamelMap.colorSpace = THREE.SRGBColorSpace;
+  enamelMap.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+
+  // Poured enamel swells into a rounded pool between the metal walls, which is where its gloss
+  // comes from: the reflection runs along the rounded edge of each pool. The pools are a blurred
+  // copy of the cells, read as heights and turned into a normal map.
+  const poolNormals = (() => {
+    const pr = BADGE_POOL.raster;
+    const w = Math.ceil(logo.width * s * pr);
+    const h = Math.ceil(logo.height * s * pr);
+    const mask = document.createElement('canvas');
+    mask.width = w;
+    mask.height = h;
+    drawCells(mask.getContext('2d')!, () => 'white');
+    const blurred = document.createElement('canvas');
+    blurred.width = w;
+    blurred.height = h;
+    const ctx = blurred.getContext('2d', { willReadFrequently: true })!;
+    // Blurred by its shadow, drawn from off the canvas, since Safari ignores ctx.filter.
+    const away = w * 2;
+    ctx.shadowColor = 'white';
+    ctx.shadowBlur = BADGE_POOL.radius * pr;
+    ctx.shadowOffsetX = away;
+    ctx.drawImage(mask, -away, 0);
+    const height = ctx.getImageData(0, 0, w, h).data;
+    const at = (x: number, y: number) => height[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4 + 3] / 255;
+    const out = ctx.createImageData(w, h);
+    // Height in sheet px is the blurred value times the pool's depth. The slope is per sheet px.
+    const k = (BADGE_POOL.depth * pr) / 2;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        // The picture's y runs down and the face's up, so the y slope changes sign.
+        const nx = -(at(x + 1, y) - at(x - 1, y)) * k;
+        const ny = (at(x, y + 1) - at(x, y - 1)) * k;
+        const len = Math.hypot(nx, ny, 1);
+        const i = (y * w + x) * 4;
+        out.data[i] = (nx / len) * 127.5 + 127.5;
+        out.data[i + 1] = (ny / len) * 127.5 + 127.5;
+        out.data[i + 2] = (1 / len) * 127.5 + 127.5;
+        out.data[i + 3] = 255;
+      }
+    }
+    ctx.shadowColor = 'transparent';
+    ctx.putImageData(out, 0, 0);
+    const map = new THREE.CanvasTexture(blurred);
+    map.colorSpace = THREE.NoColorSpace;
+    return map;
+  })();
+
+  const enamelGeometry = new THREE.PlaneGeometry(logo.width * s, logo.height * s, BADGE_ENAMEL.grid, BADGE_ENAMEL.grid);
+  dome(enamelGeometry, H / 2);
+  const enamel = new THREE.Mesh(
+    enamelGeometry,
+    new THREE.MeshStandardMaterial({
+      map: enamelMap,
+      normalMap: poolNormals,
+      roughness: BADGE_ENAMEL.roughness,
+      envMapIntensity: BADGE_ENAMEL.shine,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  enamel.position.z = T / 2 + BADGE_ENAMEL.above;
+  enamel.renderOrder = 3;
 
   const badge = new THREE.Group();
-  badge.add(print, body);
+  badge.add(body, enamel);
   scene.add(badge);
 
-  // Its shadow, drawn once for resting and once for lifted, and cross-faded as it lifts. The clear
-  // plastic lets light through, so only the printed logo casts at full strength.
+  // Resting, it stands on the clutch and tips onto one edge, so its middle is this far off the
+  // paper: the clutch, plus what the tip lifts the far side by.
+  const restTilt = { x: rad(BADGE_REST_TILT.x), y: rad(BADGE_REST_TILT.y) };
+  const tipLift = (Math.abs(Math.sin(restTilt.x)) * H + Math.abs(Math.sin(restTilt.y)) * W) / 2;
+
+  // Its shadow, drawn once for resting and once for lifted, and cross-faded as it lifts.
   const pad = BADGE_SHADOW_PAD;
   const shadowZ = 0.05;
   const shadowGeometry = new THREE.PlaneGeometry(W + pad * 2, H + pad * 2);
@@ -357,12 +468,9 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
     c.height = Math.ceil((H + pad * 2) * scale);
     const ctx = c.getContext('2d')!;
     ctx.scale(scale, scale);
-    // The loops are in world units round the middle, y up.
+    // The loop is in world units round the middle, y up.
     const toCanvas = (loop: Point[]) => loop.map((p) => ({ x: pad + W / 2 + p.x, y: pad + H / 2 - p.y }));
-    ctx.globalAlpha = BADGE_SHADOW_CLEAR;
     blurredFill(ctx, layer.color, layer.blur / 2, scale, () => drawLoop(ctx, toCanvas(edge)));
-    ctx.globalAlpha = 1 - BADGE_SHADOW_CLEAR;
-    blurredFill(ctx, layer.color, layer.blur / 2, scale, () => drawLoop(ctx, toCanvas(printEdge)));
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = THREE.SRGBColorSpace;
     const mesh = new THREE.Mesh(shadowGeometry, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
@@ -370,7 +478,7 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
     scene.add(mesh);
     return { mesh, x: layer.x, y: layer.y };
   };
-  const contact = shadowLayer(sunShadow(T));
+  const contact = shadowLayer(sunShadow(raise + tipLift + T / 2));
   const lifted = shadowLayer(sunShadow(liftHeight));
 
   // Everything is built at the token sizes the page opened with. A later font size change scales
@@ -662,13 +770,16 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
 
   function place() {
     const g = grow.value;
-    // Leaning, it rises by its lowest edge's depth so it never dips into the paper.
-    const clearance = ((Math.abs(Math.sin(leanX.value)) * H + Math.abs(Math.sin(leanY.value)) * W) / 2) * g;
-    badge.position.set(b.x, b.y, shadowZ + 0.3 + (T / 2) * g + lift.value + clearance);
-    // Turned on the paper first, then leaned along the sheet's own axes.
-    badge.rotation.set(leanX.value, leanY.value, angle);
-    badge.scale.setScalar(g);
+    // Picked up, it comes off the clutch and levels out, so the resting tip fades as it lifts.
     const up = clamp(lift.value / liftHeight, 0, 1);
+    const tiltX = leanX.value + restTilt.x * (1 - up);
+    const tiltY = leanY.value + restTilt.y * (1 - up);
+    // Leaning, it rises by its lowest edge's depth so it never dips into the paper.
+    const clearance = ((Math.abs(Math.sin(tiltX)) * H + Math.abs(Math.sin(tiltY)) * W) / 2) * g;
+    badge.position.set(b.x, b.y, shadowZ + raise * (1 - up) + (T / 2) * g + lift.value + clearance);
+    // Turned on the paper first, then leaned along the sheet's own axes.
+    badge.rotation.set(tiltX, tiltY, angle);
+    badge.scale.setScalar(g);
     for (const sh of [contact, lifted]) {
       sh.mesh.position.set(b.x + sh.x * g, b.y - sh.y * g, shadowZ);
       sh.mesh.rotation.z = angle;
