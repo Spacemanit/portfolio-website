@@ -29,3 +29,9 @@ npm-debug.log*
 # Deep-research output, local only
 research_notes/
 reports/
+
+# Drawn from the résumé PDF by scripts/render-resume.mjs before every build
+src/assets/resume/
+
+# KDE folder settings
+.directory

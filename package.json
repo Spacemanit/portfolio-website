@@ -6,7 +6,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "node scripts/check-tokens.mjs && astro check"
+    "check": "node scripts/check-tokens.mjs && astro check",
+    "predev": "node scripts/render-resume.mjs",
+    "prebuild": "node scripts/render-resume.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.6",
@@ -16,7 +18,9 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@csstools/postcss-global-data": "^4.0.0",
+    "@napi-rs/canvas": "^1.2.0",
     "@types/three": "^0.187.0",
+    "pdfjs-dist": "^6.5.438",
     "postcss-custom-media": "^12.0.4",
     "typescript": "^6.0.3",
     "wrangler": "^4.164.0"
