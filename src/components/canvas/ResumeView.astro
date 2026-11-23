@@ -1,0 +1,120 @@
+---
+// The résumé opened for reading: every page of the PDF as a picture at reading width, and a plain
+// link that downloads the PDF itself. The pages are pictures rather than the PDF in a frame,
+// because Android Chrome won't show a PDF inline and iOS Safari shows only its first page.
+//
+// It waits in a <template> until it's opened, so the large pictures don't load with the desk.
+// src/scripts/interactive/resume.ts opens and closes it.
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { site } from '../../data/site';
+
+const pages = Object.entries(import.meta.glob<{ default: ImageMetadata }>('../../assets/resume/page-*.png', { eager: true }))
+  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+  .map(([, m]) => m.default);
+---
+
+<dialog class="resume-view" data-resume-view aria-label="Résumé">
+  <button class="corner-patch" type="button" data-resume-close>Close</button>
+  <div class="body" data-resume-body></div>
+</dialog>
+
+<template data-resume-pages>
+  <a class="download" href={site.resume} download>Download résumé (PDF)</a>
+  {
+    pages.map((page, i) => (
+      <div class="sheet">
+        <Image
+          src={page}
+          alt={i === 0 ? `${site.name}'s résumé` : `${site.name}'s résumé, page ${i + 1}`}
+          widths={[800, 1200, 1600, 2400]}
+          sizes="(min-width: 52rem) 48rem, 100vw"
+          loading={i === 0 ? 'eager' : 'lazy'}
+          decoding="async"
+          class="page"
+        />
+      </div>
+    ))
+  }
+</template>
+
+<style>
+  @layer components {
+    .resume-view {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: var(--color-page);
+      color: var(--color-text);
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      opacity: 0;
+      transition:
+        opacity var(--duration-quick) ease-out,
+        display var(--duration-quick) allow-discrete,
+        overlay var(--duration-quick) allow-discrete;
+    }
+
+    .resume-view[open] {
+      opacity: 1;
+    }
+
+    @starting-style {
+      .resume-view[open] {
+        opacity: 0;
+      }
+    }
+
+    .resume-view::backdrop {
+      background: transparent;
+    }
+
+    .body {
+      width: min(100% - var(--margin-x) * 2, var(--resume-view-width));
+      margin-inline: auto;
+      padding-block: var(--viewer-top) var(--viewer-bottom);
+    }
+
+    .download {
+      display: inline-block;
+      color: var(--color-link);
+      font: var(--step-small) / var(--work-caption-leading) var(--font-ui);
+      text-decoration: underline;
+      text-decoration-thickness: var(--underline-thickness);
+      text-underline-offset: var(--underline-offset);
+    }
+
+    .download:hover {
+      text-decoration-thickness: var(--underline-thickness-hover);
+    }
+
+    /* The pages lie on the view's paper the way the sheet lies on the desk, in its warm white
+       with the flat print's shadow. The PDF's white multiplies into the warm white under it. */
+    .body :global(.sheet) {
+      margin-top: var(--viewer-gap);
+      background: var(--resume-paper);
+      box-shadow: var(--shadow-rest-print);
+      isolation: isolate;
+    }
+
+    .body :global(.page) {
+      display: block;
+      width: 100%;
+      height: auto;
+      mix-blend-mode: multiply;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .resume-view {
+        transition: none;
+      }
+    }
+  }
+</style>

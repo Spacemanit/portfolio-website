@@ -52,4 +52,11 @@ export const STUDIO_SIZE = {
   'coffee-mug': 128,
   'music-player': 128,
   'id-card': 128,
+  'figma-badge': 128,
 };
+
+/**
+ * The résumé's height on the sheet in rem, the same as --resume-height. Only the image size hint
+ * reads it, at build time, where the token can't be read, so a change to one wants the other.
+ */
+export const RESUME_HEIGHT_REM = 20;

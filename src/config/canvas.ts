@@ -115,8 +115,9 @@ export const PRINT_TIP_ACCEL = 70;
  * Which 3D object on the sheet gets a press where they overlap, highest first. It follows the
  * drawing order in index.astro: the ID card's canvas comes after the music player's, so it lies on top.
  * The mug comes last because it never takes a press: a tap only sloshes it, and the sheet still pans.
+ * The Figma badge, on /test/desk for now, lies under the card and over the player.
  */
-export const SHEET_PRESS_ORDER = { idCard: 2, musicPlayer: 1, coffeeMug: 0 };
+export const SHEET_PRESS_ORDER = { idCard: 3, figmaBadge: 2, musicPlayer: 1, coffeeMug: 0 };
 
 /** Presses on these keep their own behaviour (a click, a text selection) instead of panning the sheet. */
 export const CANVAS_NO_PAN = 'a, button, input, select, textarea, label, summary, [data-select], [data-no-pan]';

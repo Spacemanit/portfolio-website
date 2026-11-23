@@ -1,0 +1,729 @@
+// The Figma badge: a die-cut clear acrylic piece in the shape of Figma's logo, with the logo
+// printed on its back face, so the colours are seen through the plastic. It's a symbol of a tool
+// Eklavya uses, so it opens nothing. It can be picked up, leaned and thrown like a disc.
+//
+// The plastic is drawn cheaply. Its top face adds its reflections over what's under it and never
+// dims the print, so it only shows where a soft box glints. The rounded-over cut edge is a pale,
+// partly see-through band, which is how thick acrylic edges look under light, and it's what reads
+// as a clear piece and not a sticker. The print lies a plastic's thickness below the top, so it
+// shifts a little against the edge as the badge leans.
+//
+// The outline is the logo grown by --badge-margin, the clear border a die cut leaves. The logo
+// file is drawn into a picture with a thick stroke, and the edge of that is traced, so the shape
+// comes straight from Figma's own file. The world is laid out like the other desk objects': one
+// unit is one CSS px of the sheet at the size the page opened at, origin at the sheet's top-left,
+// y up, z towards the viewer, and the paper at z = 0.
+
+import * as THREE from 'three';
+import logoSource from '../../assets/objects/figma-logo.svg?raw';
+import { Spring } from './spring';
+import { impact, mugFootprint, mugSolid, pushBoxOffCircle } from './physics';
+import { createDeskObject } from './desk-object';
+import { blurredFill, sheetCursor, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
+import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
+import { DRAG_TILT_FADE, DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, HOVER_LEAN, THROW_WINDOW } from '../../config/handling';
+import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
+import { ID_CARD_LIGHT } from '../../config/id-card';
+import { STUDIO_SIZE } from '../../config/desk-objects';
+import {
+  BADGE_ANGLE,
+  BADGE_ANTIALIAS_BELOW,
+  BADGE_BEVEL,
+  BADGE_BOUNCE,
+  BADGE_DRAG_SMOOTHING,
+  BADGE_EDGE_BOUNCE,
+  BADGE_EDGE_OPACITY,
+  BADGE_FILLET,
+  BADGE_FOV,
+  BADGE_FRICTION,
+  BADGE_MAX_BUFFER_PIXELS,
+  BADGE_MAX_PIXEL_RATIO,
+  BADGE_MAX_PIXEL_RATIO_TOUCH,
+  BADGE_MAX_SPEED,
+  BADGE_MUG_BOUNCE,
+  BADGE_OUTLINE,
+  BADGE_PAN_QUIET,
+  BADGE_PRINT_RASTER,
+  BADGE_PRINT_ROUGHNESS,
+  BADGE_ROUGHNESS,
+  BADGE_SHADOW_CLEAR,
+  BADGE_SHADOW_PAD,
+  BADGE_SLEEP_SPEED,
+  BADGE_STUDIO,
+  BADGE_VIEW_BLOCK,
+  BADGE_VIEW_SPARE,
+} from '../../config/figma-badge';
+
+const NOT_OURS = `${CANVAS_NO_PAN}, [data-card], dialog`;
+const rad = THREE.MathUtils.degToRad;
+const clamp = THREE.MathUtils.clamp;
+
+interface Logo {
+  width: number;
+  height: number;
+  paths: { d: string; fill: string }[];
+}
+
+/** The logo file's size and its coloured shapes, read as written. */
+function readLogo(source: string): Logo {
+  const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+  const box = (svg.getAttribute('viewBox') || '0 0 200 300').split(/[\s,]+/).map(Number);
+  // The official file gives each shape its colour through a class in a <style> block, not a fill.
+  const classFill = new Map<string, string>();
+  for (const [, name, fill] of (svg.querySelector('style')?.textContent ?? '').matchAll(/\.([\w-]+)\s*\{[^}]*fill:\s*([^;}]+)/g)) {
+    classFill.set(name, fill.trim());
+  }
+  const fillOf = (p: Element) => p.getAttribute('fill') || classFill.get(p.getAttribute('class') ?? '') || 'black';
+  const paths = [...svg.querySelectorAll('path')].map((p) => ({ d: p.getAttribute('d') || '', fill: fillOf(p) }));
+  return { width: box[2], height: box[3], paths };
+}
+
+type Point = { x: number; y: number };
+
+/**
+ * The outer edge of a black-on-clear picture, as one closed line in its pixels. Marching squares,
+ * with each crossing placed between pixels by their alpha, so the edge is smooth rather than
+ * stepped. Every crossing is linked to the next with the inside kept on the same side, and the
+ * longest loop is the outline.
+ */
+function traceEdge(ctx: CanvasRenderingContext2D): Point[] {
+  const { width: w, height: h } = ctx.canvas;
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const at = (x: number, y: number) => data[(y * w + x) * 4 + 3] / 255;
+  const crossing = (key: number): Point => {
+    const cell = key >> 1;
+    const x = cell % w;
+    const y = (cell - x) / w;
+    if (key & 1) {
+      const a = at(x, y);
+      return { x, y: y + (0.5 - a) / (at(x, y + 1) - a) };
+    }
+    const a = at(x, y);
+    return { x: x + (0.5 - a) / (at(x + 1, y) - a), y };
+  };
+  // For each corner pattern (top left 8, top right 4, bottom right 2, bottom left 1), the crossings
+  // it links, from one cell edge to the next: 0 top, 1 right, 2 bottom, 3 left.
+  const links: number[][] = [[], [2, 3], [1, 2], [1, 3], [0, 1], [2, 3, 0, 1], [0, 2], [0, 3], [3, 0], [2, 0], [3, 0, 1, 2], [1, 0], [3, 1], [2, 1], [3, 2], []];
+  const next = new Map<number, number>();
+  for (let y = 0; y < h - 1; y++) {
+    for (let x = 0; x < w - 1; x++) {
+      const pattern = (at(x, y) >= 0.5 ? 8 : 0) | (at(x + 1, y) >= 0.5 ? 4 : 0) | (at(x + 1, y + 1) >= 0.5 ? 2 : 0) | (at(x, y + 1) >= 0.5 ? 1 : 0);
+      const l = links[pattern];
+      if (!l.length) continue;
+      const edge = [(y * w + x) * 2, ((y * w + x + 1) * 2) | 1, ((y + 1) * w + x) * 2, ((y * w + x) * 2) | 1];
+      for (let i = 0; i < l.length; i += 2) next.set(edge[l[i]], edge[l[i + 1]]);
+    }
+  }
+  const seen = new Set<number>();
+  let best: Point[] = [];
+  for (const start of next.keys()) {
+    if (seen.has(start)) continue;
+    const loop: Point[] = [];
+    let key: number | undefined = start;
+    while (key !== undefined && !seen.has(key)) {
+      seen.add(key);
+      loop.push(crossing(key));
+      key = next.get(key);
+    }
+    if (loop.length > best.length) best = loop;
+  }
+  return best;
+}
+
+/** Thin a line to fewer points, none further than `tolerance` from it (Ramer-Douglas-Peucker). */
+function thin(points: Point[], tolerance: number): Point[] {
+  if (points.length < 3) return points;
+  const a = points[0];
+  const b = points[points.length - 1];
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  let far = 0;
+  let index = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const p = points[i];
+    const d = Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / len;
+    if (d > far) [far, index] = [d, i];
+  }
+  if (far <= tolerance) return [a, b];
+  return [...thin(points.slice(0, index + 1), tolerance).slice(0, -1), ...thin(points.slice(index), tolerance)];
+}
+
+/** Thin a closed loop: split it at its first point and the point furthest from it, and thin each half. */
+function thinLoop(points: Point[], tolerance: number) {
+  let index = 0;
+  let far = 0;
+  points.forEach((p, i) => {
+    const d = Math.hypot(p.x - points[0].x, p.y - points[0].y);
+    if (d > far) [far, index] = [d, i];
+  });
+  const one = thin(points.slice(0, index + 1), tolerance);
+  const two = thin([...points.slice(index), points[0]], tolerance);
+  return [...one.slice(0, -1), ...two.slice(0, -1)];
+}
+
+const drawLoop = (ctx: CanvasRenderingContext2D, loop: Point[]) => {
+  ctx.moveTo(loop[0].x, loop[0].y);
+  for (const p of loop) ctx.lineTo(p.x, p.y);
+  ctx.closePath();
+};
+
+/**
+ * The logo grown by `margin` sheet px, as a closed line round its middle in world units (y up).
+ * The logo's shapes meet at sharp inside corners, which the rounded-over edge can't follow, so
+ * those are filled in to a curve of radius `fillet`: the logo is grown by margin plus fillet, and
+ * the edge of that is shaved back by the fillet.
+ */
+function outline(logo: Logo, s: number, margin: number, fillet: number) {
+  const r = BADGE_OUTLINE.raster;
+  const grow = margin + fillet;
+  const pad = Math.ceil(grow * r) + 2;
+  const w = logo.width * s;
+  const h = logo.height * s;
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  ctx.canvas.width = Math.ceil(w * r) + pad * 2;
+  ctx.canvas.height = Math.ceil(h * r) + pad * 2;
+  ctx.save();
+  ctx.translate(pad, pad);
+  ctx.scale(s * r, s * r);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = (grow * 2) / s;
+  for (const p of logo.paths) {
+    const path = new Path2D(p.d);
+    ctx.fill(path);
+    if (grow > 0) ctx.stroke(path);
+  }
+  ctx.restore();
+  let edge = traceEdge(ctx);
+  if (fillet > 0) {
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.beginPath();
+    drawLoop(ctx, edge);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = fillet * r * 2;
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    edge = traceEdge(ctx);
+  }
+  // From picture pixels to world units round the logo's middle, y up.
+  const loop = edge.map((p) => ({ x: (p.x - pad) / r - w / 2, y: h / 2 - (p.y - pad) / r }));
+  return thinLoop(loop, BADGE_OUTLINE.tolerance);
+}
+
+/** Whether (x, y) is inside a closed line, by counting crossings. */
+function inside(loop: Point[], x: number, y: number) {
+  let hit = false;
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const a = loop[i];
+    const b = loop[j];
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) hit = !hit;
+  }
+  return hit;
+}
+
+export interface FigmaBadgeOptions {
+  view: SheetView;
+  /** Where its middle lies on the sheet, in rem from the sheet's top-left. */
+  place: { x: number; y: number };
+}
+
+export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaBadgeOptions) {
+  const { view } = options;
+  await sheetReady(view);
+  const H = readLength('--badge-height');
+  const T = readLength('--badge-thickness');
+  const margin = readLength('--badge-margin');
+  const liftScale = readNumber('--card-lift-scale') || 1;
+  const liftHeight = readLength('--lift-height');
+
+  const logo = readLogo(logoSource);
+  // World units per logo unit, so the logo plus its clear border is --badge-height tall.
+  const s = (H - margin * 2) / logo.height;
+  const W = logo.width * s + margin * 2;
+  const edge = outline(logo, s, margin, H * BADGE_FILLET);
+  const printEdge = outline(logo, s, 0, 0);
+
+  const obj = createDeskObject({
+    canvas,
+    view,
+    name: 'figma-badge',
+    place: options.place,
+    antialiasBelow: BADGE_ANTIALIAS_BELOW,
+    maxRatio: BADGE_MAX_PIXEL_RATIO,
+    maxRatioTouch: BADGE_MAX_PIXEL_RATIO_TOUCH,
+    maxBufferPixels: BADGE_MAX_BUFFER_PIXELS,
+    panQuiet: BADGE_PAN_QUIET,
+    fit: (_ratio, { settled, force }) => frameView(settled, force),
+    step: (dt) => step(dt),
+    draw: () => renderer.render(scene, camera),
+    restore: () => restoreStudio(),
+    // A carried badge follows the pointer, which a pan has just moved; a hover lean is dropped.
+    onPan: () => {
+      if (held) {
+        pointer = toPaper(client);
+        wake();
+      } else if (hover) {
+        hover = false;
+        wake();
+      }
+    },
+  });
+  const { renderer, wake } = obj;
+  const scene = new THREE.Scene();
+  const makeStudio = () => {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const target = studioEnvironment(pmrem, readValue('--badge-studio'), BADGE_STUDIO, STUDIO_SIZE['figma-badge']);
+    pmrem.dispose();
+    return target;
+  };
+  let studio = makeStudio();
+  scene.environment = studio.texture;
+  const camera = new THREE.PerspectiveCamera(BADGE_FOV, 1, 1, 10);
+  // The same light as the other objects: it adds up to π on a face looking up, which shows the
+  // printed colours exactly as the logo file has them.
+  scene.add(new THREE.AmbientLight(0xffffff, Math.PI * ID_CARD_LIGHT.ambient));
+  const sunLight = new THREE.DirectionalLight(0xffffff, Math.PI * ID_CARD_LIGHT.sun);
+  const light = sunDirection();
+  sunLight.position.set(light.x, light.y, light.z);
+  scene.add(sunLight);
+
+  // The plastic body. The bevel is set inwards, so the outline is the badge's widest point.
+  const bevel = T * BADGE_BEVEL.share;
+  const shape = new THREE.Shape(edge.map((p) => new THREE.Vector2(p.x, p.y)));
+  const bodyGeometry = new THREE.ExtrudeGeometry(shape, {
+    depth: T - bevel * 2,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelOffset: -bevel,
+    bevelSegments: BADGE_BEVEL.segments,
+  });
+  bodyGeometry.translate(0, 0, -(T - bevel * 2) / 2);
+  // ExtrudeGeometry draws its flat faces with the first material and its sides and bevel with the second.
+  const face = new THREE.MeshStandardMaterial({
+    color: 0x000000,
+    roughness: BADGE_ROUGHNESS,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const cut = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(readValue('--badge-acrylic')),
+    roughness: BADGE_ROUGHNESS,
+    transparent: true,
+    opacity: BADGE_EDGE_OPACITY,
+    depthWrite: false,
+  });
+  const body = new THREE.Mesh(bodyGeometry, [face, cut]);
+  body.renderOrder = 4;
+
+  // The print, on the back face, drawn from the logo file.
+  const printCanvas = document.createElement('canvas');
+  const pr = BADGE_PRINT_RASTER;
+  printCanvas.width = Math.ceil(logo.width * s * pr);
+  printCanvas.height = Math.ceil(logo.height * s * pr);
+  {
+    const ctx = printCanvas.getContext('2d')!;
+    ctx.scale(printCanvas.width / logo.width, printCanvas.height / logo.height);
+    for (const p of logo.paths) {
+      ctx.fillStyle = p.fill;
+      ctx.fill(new Path2D(p.d));
+    }
+  }
+  const printMap = new THREE.CanvasTexture(printCanvas);
+  printMap.colorSpace = THREE.SRGBColorSpace;
+  printMap.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const printGeometry = new THREE.PlaneGeometry(logo.width * s, logo.height * s);
+  const print = new THREE.Mesh(
+    printGeometry,
+    new THREE.MeshStandardMaterial({ map: printMap, roughness: BADGE_PRINT_ROUGHNESS, transparent: true, depthWrite: false }),
+  );
+  print.position.z = -T / 2 + bevel * 0.25;
+  print.renderOrder = 3;
+
+  const badge = new THREE.Group();
+  badge.add(print, body);
+  scene.add(badge);
+
+  // Its shadow, drawn once for resting and once for lifted, and cross-faded as it lifts. The clear
+  // plastic lets light through, so only the printed logo casts at full strength.
+  const pad = BADGE_SHADOW_PAD;
+  const shadowZ = 0.05;
+  const shadowGeometry = new THREE.PlaneGeometry(W + pad * 2, H + pad * 2);
+  const shadowLayer = (layer: Shadow) => {
+    const scale = 2;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil((W + pad * 2) * scale);
+    c.height = Math.ceil((H + pad * 2) * scale);
+    const ctx = c.getContext('2d')!;
+    ctx.scale(scale, scale);
+    // The loops are in world units round the middle, y up.
+    const toCanvas = (loop: Point[]) => loop.map((p) => ({ x: pad + W / 2 + p.x, y: pad + H / 2 - p.y }));
+    ctx.globalAlpha = BADGE_SHADOW_CLEAR;
+    blurredFill(ctx, layer.color, layer.blur / 2, scale, () => drawLoop(ctx, toCanvas(edge)));
+    ctx.globalAlpha = 1 - BADGE_SHADOW_CLEAR;
+    blurredFill(ctx, layer.color, layer.blur / 2, scale, () => drawLoop(ctx, toCanvas(printEdge)));
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(shadowGeometry, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+    mesh.renderOrder = 1;
+    scene.add(mesh);
+    return { mesh, x: layer.x, y: layer.y };
+  };
+  const contact = shadowLayer(sunShadow(T));
+  const lifted = shadowLayer(sunShadow(liftHeight));
+
+  // Everything is built at the token sizes the page opened with. A later font size change scales
+  // the drawing by k, the same as the other objects.
+  let k = 1;
+  let sheetW = view.sheet.offsetWidth;
+  let sheetH = view.sheet.offsetHeight;
+  const measureSheet = () => {
+    k = readLength('--badge-height') / H || 1;
+    sheetW = view.sheet.offsetWidth / k;
+    sheetH = view.sheet.offsetHeight / k;
+  };
+  measureSheet();
+
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const angle = rad(BADGE_ANGLE);
+  const b = { x: options.place.x * rem, y: -options.place.y * rem, vx: 0, vy: 0 };
+  const lift = new Spring(0);
+  const grow = new Spring(1);
+  const leanX = new Spring(0);
+  const leanY = new Spring(0);
+
+  // How far it reaches from its middle along the sheet's axes, at its largest.
+  const reachX = ((Math.abs(Math.cos(angle)) * W + Math.abs(Math.sin(angle)) * H) / 2) * Math.max(1, liftScale);
+  const reachY = ((Math.abs(Math.sin(angle)) * W + Math.abs(Math.cos(angle)) * H) / 2) * Math.max(1, liftScale);
+  const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi));
+  const fitBadge = () => {
+    b.x = within(b.x, reachX, sheetW - reachX);
+    b.y = within(b.y, -sheetH + reachY, -reachY);
+  };
+
+  // The mug, as circles in this canvas's units, worked out once. The badge meets it as a rounded
+  // box: the logo's ends are round, so the corner radius is the logo's own curve plus the border.
+  const mugCircles = mugFootprint().map((c) => ({ x: c.x * rem, y: -c.y * rem, r: c.r * rem }));
+  const cornerR = Math.min(W / 2, (logo.width / 4) * s + margin);
+  function pushOffMug() {
+    if (!mugSolid()) return;
+    for (const c of mugCircles) {
+      const p = pushBoxOffCircle({ x: b.x, y: b.y, hw: W / 2, hh: H / 2, radius: cornerR, angle }, c);
+      if (!p) continue;
+      b.x += p.nx * p.depth;
+      b.y += p.ny * p.depth;
+      const into = b.vx * p.nx + b.vy * p.ny;
+      if (into < 0) {
+        b.vx -= (1 + BADGE_MUG_BOUNCE) * into * p.nx;
+        b.vy -= (1 + BADGE_MUG_BOUNCE) * into * p.ny;
+        // Back in sheet rem, y down, for the mug: the point of its rim the badge moved away from.
+        impact(view.sheet, (c.x + p.nx * c.r) / rem, -(c.y + p.ny * c.r) / rem, -into / rem);
+      }
+    }
+  }
+
+  function slide(dt: number) {
+    if (obj.reduced()) b.vx = b.vy = 0;
+    const speed = Math.hypot(b.vx, b.vy);
+    if (speed > BADGE_MAX_SPEED) {
+      b.vx *= BADGE_MAX_SPEED / speed;
+      b.vy *= BADGE_MAX_SPEED / speed;
+    }
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    const slow = Math.exp(-BADGE_FRICTION * dt);
+    b.vx *= slow;
+    b.vy *= slow;
+    if (b.x < reachX || b.x > sheetW - reachX) {
+      b.x = within(b.x, reachX, sheetW - reachX);
+      b.vx = (b.x < sheetW / 2 ? 1 : -1) * Math.abs(b.vx) * BADGE_EDGE_BOUNCE;
+    }
+    if (b.y < -sheetH + reachY || b.y > -reachY) {
+      b.y = within(b.y, -sheetH + reachY, -reachY);
+      b.vy = (b.y < -sheetH / 2 ? 1 : -1) * Math.abs(b.vy) * BADGE_EDGE_BOUNCE;
+    }
+    pushOffMug();
+    const now = Math.hypot(b.vx, b.vy);
+    if (now < BADGE_SLEEP_SPEED) b.vx = b.vy = 0;
+    return now;
+  }
+
+  // The canvas is a box on the sheet round the badge, like the other objects': a pan moves it with
+  // the paper and draws nothing, and it grows while the badge moves and shrinks back once it rests.
+  const room = (Math.hypot(W, H) / 2) * Math.max(1, liftScale) + pad;
+  let viewX = 0;
+  let viewY = 0;
+  let viewW = 0;
+  let viewH = 0;
+  let drawn = { left: NaN, top: NaN, w: 0, h: 0, ratio: 0 };
+  function frameView(settled = false, force = false) {
+    const ratio = obj.ratio();
+    const scale = view.state().scale;
+    if (!scale) return false;
+    const [x0, x1, y0, y1] = [b.x - room, b.x + room, b.y - room, b.y + room];
+    const fit = (v: number) => Math.ceil((v * k * (1 + BADGE_VIEW_SPARE)) / BADGE_VIEW_BLOCK) * BADGE_VIEW_BLOCK;
+    let w = drawn.w;
+    let h = drawn.h;
+    if (settled || force || !w || (x1 - x0) * k > w || (y1 - y0) * k > h) {
+      w = settled || !w ? fit(x1 - x0) : Math.max(w, fit(x1 - x0));
+      h = settled || !h ? fit(y1 - y0) : Math.max(h, fit(y1 - y0));
+    }
+    const contained = x0 * k >= drawn.left && x1 * k <= drawn.left + w && -y1 * k >= drawn.top && -y0 * k <= drawn.top + h;
+    const sized = w === drawn.w && h === drawn.h && ratio === drawn.ratio;
+    if (contained && sized && !settled && !force) return false;
+    // On whole device pixels, so the browser never resamples the drawing.
+    const px = devicePixelRatio * scale;
+    const snap = (v: number) => Math.round(v * px) / px;
+    const left = snap(((x0 + x1) / 2) * k - w / 2);
+    const top = snap((-(y0 + y1) / 2) * k - h / 2);
+    if (left === drawn.left && top === drawn.top && sized && !force) return false;
+    if (!sized) {
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      const r = Math.min(ratio, obj.maxBuffer / Math.max(w, h), Math.sqrt(obj.maxBufferPixels / (w * h)));
+      renderer.setPixelRatio(1);
+      renderer.setSize(Math.round(w * r), Math.round(h * r), false);
+    }
+    canvas.style.transform = `translate(${left}px, ${top}px)`;
+    drawn = { left, top, w, h, ratio };
+    obj.resetBox();
+    viewW = w / k;
+    viewH = h / k;
+    viewX = left / k + viewW / 2;
+    viewY = -(top / k + viewH / 2);
+    camera.aspect = viewW / viewH;
+    const distance = viewH / 2 / Math.tan(rad(BADGE_FOV / 2));
+    camera.position.set(viewX, viewY, distance);
+    camera.near = distance - 400;
+    camera.far = distance + 400;
+    camera.updateProjectionMatrix();
+    return true;
+  }
+
+  // The pointer, caught on the viewport on the way down like the other objects', so the canvas
+  // takes no clicks itself.
+  let pending: { x: number; y: number; dx: number; dy: number } | null = null;
+  let held: { dx: number; dy: number } | null = null;
+  let hover = false;
+  let pointer = { x: 0, y: 0 };
+  let lastMove = { x: 0, y: 0, t: 0 };
+  let dragSpeed = { x: 0, y: 0 };
+  const trail: { x: number; y: number; t: number }[] = [];
+  let pressed = -1;
+  let client = { clientX: 0, clientY: 0 };
+  const setCursor = sheetCursor(view.viewport);
+  const others = new Set<number>();
+
+  const toPaper = (e: { clientX: number; clientY: number }) => {
+    client = { clientX: e.clientX, clientY: e.clientY };
+    const r = obj.box();
+    return {
+      x: viewX - viewW / 2 + ((e.clientX - r.left) / r.width) * viewW,
+      y: viewY + viewH / 2 - ((e.clientY - r.top) / r.height) * viewH,
+    };
+  };
+
+  /** Whether a point on the paper is on the badge, by its real outline. */
+  const onBadge = (x: number, y: number) => {
+    const c = Math.cos(-angle);
+    const sn = Math.sin(-angle);
+    const dx = (x - b.x) / grow.value;
+    const dy = (y - b.y) / grow.value;
+    return inside(edge, dx * c - dy * sn, dx * sn + dy * c);
+  };
+
+  obj.press(SHEET_PRESS_ORDER.figmaBadge, (e) => {
+    // A press another object on the sheet has already taken is left to it.
+    const free = e.button === 0 && !e.defaultPrevented && pressed < 0 && others.size === 0;
+    const pt = toPaper(e);
+    const hit = free && !(e.target as Element).closest(NOT_OURS) && onBadge(pt.x, pt.y);
+    if (!hit) {
+      if (e.pointerType === 'touch' && e.pointerId !== pressed) others.add(e.pointerId);
+      return;
+    }
+    try {
+      view.viewport.setPointerCapture(e.pointerId);
+    } catch {
+      return;
+    }
+    e.preventDefault();
+    pressed = e.pointerId;
+    pending = { x: e.clientX, y: e.clientY, dx: b.x - pt.x, dy: b.y - pt.y };
+    pointer = pt;
+    lastMove = { x: pt.x, y: pt.y, t: performance.now() };
+    trail.length = 0;
+  });
+
+  obj.pointer.on('move', (e) => {
+    if (pressed >= 0 && e.pointerId !== pressed) return;
+    if (pressed < 0 && !view.viewport.contains(e.target as Node)) return;
+    const pt = toPaper(e);
+    pointer = pt;
+    if (pending && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) >= CARD_DRAG_THRESHOLD) {
+      held = { dx: pending.dx, dy: pending.dy };
+      pending = null;
+      b.vx = b.vy = 0;
+      lift.target = liftHeight;
+      grow.target = liftScale;
+      hover = false;
+      setCursor('grabbing');
+    }
+    if (held) {
+      const now = performance.now();
+      const dt = Math.max(1, now - lastMove.t);
+      dragSpeed.x = dragSpeed.x * BADGE_DRAG_SMOOTHING + ((pt.x - lastMove.x) / dt) * (1 - BADGE_DRAG_SMOOTHING);
+      dragSpeed.y = dragSpeed.y * BADGE_DRAG_SMOOTHING + ((pt.y - lastMove.y) / dt) * (1 - BADGE_DRAG_SMOOTHING);
+      lastMove = { x: pt.x, y: pt.y, t: now };
+      trail.push(lastMove);
+      while (trail.length > 2 && now - trail[0].t > THROW_WINDOW) trail.shift();
+    } else if (!pending) {
+      // Another object, or the sheet, has a button held down: leave it alone.
+      if (obj.quiet() || e.buttons) return;
+      const was = hover;
+      hover = !(e.target as Element).closest(NOT_OURS) && onBadge(pt.x, pt.y);
+      setCursor(hover ? 'grab' : null);
+      if (!was && !hover) return;
+    }
+    wake();
+  });
+
+  const throwSpeed = () => {
+    const now = performance.now();
+    const a = trail[0];
+    const z = trail[trail.length - 1];
+    if (!a || !z || a === z || now - z.t > THROW_WINDOW / 2) return { x: 0, y: 0 };
+    const dt = Math.max(z.t - a.t, 1) / 1000;
+    const v = { x: (z.x - a.x) / dt, y: (z.y - a.y) / dt };
+    return Number.isFinite(v.x) && Number.isFinite(v.y) ? v : { x: 0, y: 0 };
+  };
+
+  const release = (e: PointerEvent) => {
+    others.delete(e.pointerId);
+    if (e.pointerId !== pressed) return;
+    pressed = -1;
+    if (view.viewport.hasPointerCapture(e.pointerId)) view.viewport.releasePointerCapture(e.pointerId);
+    // A press that never became a drag does nothing: the badge opens nothing.
+    if (held) {
+      b.x = pointer.x + held.dx;
+      b.y = pointer.y + held.dy;
+      fitBadge();
+      pushOffMug();
+      lift.target = 0;
+      grow.target = 1;
+      held = null;
+      const v = obj.reduced() || e.type !== 'pointerup' ? { x: 0, y: 0 } : throwSpeed();
+      const speed = Math.hypot(v.x, v.y);
+      const cap = speed > BADGE_MAX_SPEED ? BADGE_MAX_SPEED / speed : 1;
+      b.vx = v.x * cap;
+      b.vy = v.y * cap;
+    }
+    pending = null;
+    dragSpeed = { x: 0, y: 0 };
+    setCursor(null);
+    wake();
+  };
+  obj.pointer.on('up', release);
+  obj.pointer.on('cancel', release);
+  view.viewport.addEventListener('lostpointercapture', release);
+  view.viewport.addEventListener('pointerleave', () => {
+    if (held || !hover) return;
+    hover = false;
+    wake();
+  });
+
+  function stepSprings(dt: number) {
+    let tx = 0;
+    let ty = 0;
+    if (held) {
+      const fade = Math.exp((-dt * 1000) / DRAG_TILT_FADE);
+      dragSpeed.x *= fade;
+      dragSpeed.y *= fade;
+      ty = clamp(dragSpeed.x * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
+      tx = clamp(-dragSpeed.y * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
+    } else if (hover) {
+      tx = -clamp((pointer.y - b.y) / (H / 2), -1, 1) * HOVER_LEAN;
+      ty = clamp((pointer.x - b.x) / (W / 2), -1, 1) * HOVER_LEAN;
+    }
+    leanX.target = rad(tx);
+    leanY.target = rad(ty);
+    const springs = [lift, grow, leanX, leanY];
+    for (const sp of springs) {
+      if (obj.reduced()) sp.snap();
+      else sp.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
+    }
+    // Dropped, the paper stops it and it bounces back a little.
+    if (lift.value < 0) {
+      lift.value = 0;
+      lift.velocity = -lift.velocity * BADGE_BOUNCE;
+    }
+    return springs.some((sp) => !sp.settled);
+  }
+
+  function place() {
+    const g = grow.value;
+    // Leaning, it rises by its lowest edge's depth so it never dips into the paper.
+    const clearance = ((Math.abs(Math.sin(leanX.value)) * H + Math.abs(Math.sin(leanY.value)) * W) / 2) * g;
+    badge.position.set(b.x, b.y, shadowZ + 0.3 + (T / 2) * g + lift.value + clearance);
+    // Turned on the paper first, then leaned along the sheet's own axes.
+    badge.rotation.set(leanX.value, leanY.value, angle);
+    badge.scale.setScalar(g);
+    const up = clamp(lift.value / liftHeight, 0, 1);
+    for (const sh of [contact, lifted]) {
+      sh.mesh.position.set(b.x + sh.x * g, b.y - sh.y * g, shadowZ);
+      sh.mesh.rotation.z = angle;
+      sh.mesh.scale.setScalar(g);
+    }
+    contact.mesh.material.opacity = 1 - up;
+    lifted.mesh.material.opacity = up;
+    contact.mesh.visible = up < 0.999;
+    lifted.mesh.visible = up > 0.001;
+  }
+
+  function step(dt: number) {
+    let moving = !!held;
+    if (held) {
+      b.x = pointer.x + held.dx;
+      b.y = pointer.y + held.dy;
+      fitBadge();
+      // Carried low, it stops against the mug's side.
+      pushOffMug();
+    } else if ((b.vx || b.vy) && slide(dt) > 0) {
+      moving = true;
+    }
+    const springing = stepSprings(dt);
+    place();
+    frameView();
+    if (!moving && !springing) frameView(true);
+    return moving || springing;
+  }
+
+  // A font size change resizes the sheet. A badge past its new edges comes back inside.
+  let sheetSize = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
+  new ResizeObserver(() => {
+    const size = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
+    if (size === sheetSize) return;
+    sheetSize = size;
+    measureSheet();
+    fitBadge();
+    pushOffMug();
+    frameView(true, true);
+    wake();
+  }).observe(view.sheet);
+
+  // A lost graphics context comes back with the studio reflection blank, so it's drawn again.
+  const restoreStudio = () => {
+    studio.dispose();
+    studio = makeStudio();
+    scene.environment = studio.texture;
+  };
+
+  fitBadge();
+  pushOffMug();
+  place();
+  frameView(true, true);
+  await renderer.compileAsync(scene, camera);
+  wake();
+
+  await obj.start();
+}

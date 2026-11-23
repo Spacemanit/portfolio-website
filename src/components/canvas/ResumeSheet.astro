@@ -1,0 +1,225 @@
+---
+// The résumé lying on the desk: the real first page, folded once across the middle to fit a bag
+// and opened out again. It's a print like the others, so src/scripts/interactive/cards.ts lifts,
+// throws and sets it down, and a click opens the reading view (ResumeView.astro).
+//
+// The fold is two halves of the page, each turned about the crease in CSS 3D. The angle follows
+// the --lift that cards.ts already sets, so the crease relaxes while the page is held and springs
+// back when it's dropped, with no script of its own. Each half is shaded from the one sun with
+// the same light as the 3D objects: the lower half leans towards it, up the page, and the upper
+// half away, so it's a shade darker.
+//
+// The pictures of the pages are drawn from the PDF before every build (scripts/render-resume.mjs).
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { printSizes } from '../../scripts/shared/print-sizes';
+import { CANVAS_SCALE } from '../../config/canvas';
+import { RESUME_HEIGHT_REM } from '../../config/desk-objects';
+
+interface Props {
+  /** Where its top-left corner lies on the sheet, in rem. */
+  x: number;
+  y: number;
+  rotate: number;
+}
+
+const { x, y, rotate } = Astro.props;
+const pages = Object.entries(import.meta.glob<{ default: ImageMetadata }>('../../assets/resume/page-*.png', { eager: true }))
+  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+  .map(([, m]) => m.default);
+const first = pages[0];
+// The width follows from the height token and the page's own shape, so a page of another size
+// still lies right.
+// Letter paper's shape stands in if the pictures haven't been drawn.
+const ratio = first ? first.width / first.height : 8.5 / 11;
+const style = `--x: ${x}; --y: ${y}; --r: ${rotate}deg; --page-ratio: ${ratio}`;
+const sizes = printSizes(RESUME_HEIGHT_REM * ratio, CANVAS_SCALE);
+---
+
+<button
+  class="resume"
+  type="button"
+  data-card="resume"
+  data-rotate={rotate}
+  data-resume-open
+  aria-haspopup="dialog"
+  draggable="false"
+  style={style}
+>
+  <span class="visually-hidden">Résumé</span>
+  <span class="art" data-card-art aria-hidden="true">
+    <span class="rest" />
+    <span class="edge edge-top" />
+    <span class="edge edge-bottom" />
+    <span class="fold">
+      {
+        ['top', 'bottom'].map((half) => (
+          <span class={`half half-${half}`}>
+            {first ? (
+              <Image src={first} alt="" widths={[480, 800, 1200, 1600]} sizes={sizes} loading="eager" decoding="async" draggable="false" class="page" />
+            ) : (
+              <span class="page" />
+            )}
+          </span>
+        ))
+      }
+    </span>
+  </span>
+</button>
+
+<style>
+  @layer components {
+    .resume {
+      /* The fold angle now: the rest angle on the paper, easing to the held angle as cards.ts
+         raises --lift. */
+      --fold: calc(var(--resume-fold) + (var(--resume-fold-held) - var(--resume-fold)) * min(1, var(--lift, 0) + var(--lift-high, 0)));
+      --sun-len: sqrt(var(--sun-x) * var(--sun-x) + var(--sun-y) * var(--sun-y) + 1);
+      /* How high the lifted edges stand off the paper. */
+      --edge-height: calc(var(--resume-height) / 2 * sin(var(--fold)));
+
+      position: absolute;
+      left: calc(var(--x) * 1rem);
+      top: calc(var(--y) * 1rem);
+      z-index: 3;
+      display: block;
+      padding: 0;
+      border: 0;
+      background: none;
+      transform: rotate(var(--r));
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      cursor: pointer;
+    }
+
+    .resume:global(.is-held) {
+      cursor: grabbing;
+    }
+
+    .art {
+      position: relative;
+      display: block;
+      height: var(--resume-height);
+      aspect-ratio: var(--page-ratio);
+    }
+
+    /* The shadows are drawn on flat layers under the fold, as the prints' are, so they fall on
+       the paper and only their opacity changes as it lifts. */
+    .rest,
+    .edge,
+    .art::before,
+    .art::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .rest {
+      box-shadow: var(--shadow-rest-print);
+      opacity: calc(1 - var(--lift, 0) - var(--lift-high, 0));
+    }
+
+    /* The lifted top and bottom edges stand off the paper, so they cast the one shadow for their
+       height, further off and softer than the middle along the crease. */
+    .edge {
+      --h: calc(var(--edge-height) + var(--shadow-rest));
+      box-shadow: calc(var(--sun-x) * var(--shadow-length) * var(--h) * -1) calc(var(--sun-y) * var(--shadow-length) * var(--h))
+        calc(var(--shadow-blur) + var(--shadow-soften) * var(--h)) var(--shadow-color);
+      opacity: calc(1 - var(--lift, 0) - var(--lift-high, 0));
+    }
+
+    .edge-top {
+      bottom: 70%;
+    }
+
+    .edge-bottom {
+      top: 70%;
+    }
+
+    .art::after {
+      box-shadow: var(--shadow-lifted);
+      opacity: var(--lift, 0);
+    }
+
+    .art::before {
+      box-shadow: var(--shadow-on-mug);
+      opacity: var(--lift-high, 0);
+    }
+
+    .resume:global(.is-moving) :is(.rest, .edge),
+    .resume:global(.is-moving) .art::before,
+    .resume:global(.is-moving) .art::after {
+      will-change: opacity;
+    }
+
+    .fold {
+      position: absolute;
+      inset: 0;
+      perspective: var(--resume-perspective);
+      transform-style: preserve-3d;
+    }
+
+    .half {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 50%;
+      overflow: hidden;
+      background: var(--resume-paper);
+      backface-visibility: hidden;
+    }
+
+    /* Each half turns about the crease, so its outer edge rises towards the eye. */
+    .half-top {
+      top: 0;
+      transform-origin: bottom;
+      transform: rotateX(calc(-1 * var(--fold)));
+    }
+
+    .half-bottom {
+      top: 50%;
+      transform-origin: top;
+      transform: rotateX(var(--fold));
+    }
+
+    /* Each half shows its half of the same picture. */
+    .page {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 200%;
+      /* The PDF's white page takes on the paper's warm white. */
+      mix-blend-mode: multiply;
+      -webkit-user-drag: none;
+    }
+
+    .half-top .page {
+      top: 0;
+    }
+
+    .half-bottom .page {
+      top: -100%;
+    }
+
+    /* The shade on each half: what the sun and the fill light give a face at its angle, short of
+       what flat paper gets. Its normal leans up the page on the lower half and down it on the
+       upper, by the fold angle. */
+    .half::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--resume-shade);
+      pointer-events: none;
+    }
+
+    .half-top::after {
+      opacity: max(0, 1 - var(--resume-light-ambient) - var(--resume-light-sun) * (cos(var(--fold)) - sin(var(--fold)) * var(--sun-y)) / var(--sun-len));
+    }
+
+    .half-bottom::after {
+      opacity: max(0, 1 - var(--resume-light-ambient) - var(--resume-light-sun) * (cos(var(--fold)) + sin(var(--fold)) * var(--sun-y)) / var(--sun-len));
+    }
+  }
+</style>

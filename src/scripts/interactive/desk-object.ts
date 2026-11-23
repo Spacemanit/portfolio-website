@@ -47,7 +47,7 @@ export interface DeskObjectSpec {
   canvas: HTMLCanvasElement;
   view: SheetView;
   /** Names the object's still picture, and its hook for making it. */
-  name: 'id-card' | 'music-player' | 'coffee-mug';
+  name: 'id-card' | 'music-player' | 'coffee-mug' | 'figma-badge';
   /** Where the object stands on the sheet, in rem, for the still's box. */
   place: { x: number; y: number };
   /** Multisampling costs four times the buffer memory, so it's only used on screens less dense than this. */

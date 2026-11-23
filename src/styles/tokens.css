@@ -108,6 +108,26 @@
   inherits: true;
   initial-value: 0px;
 }
+@property --badge-height {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --badge-thickness {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --badge-margin {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --resume-height {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 @property --mug-carry-clearance {
   syntax: '<length>';
   inherits: true;
@@ -185,6 +205,10 @@
     --glaze-amber: #b5732f;
     --gold-lustre: #d8b36e;
     --coffee-stain: #6e4f38;
+
+    /* Clear cast acrylic, the Figma badge's plastic. Very slightly cool, the way thick acrylic
+       looks at its cut edges. */
+    --acrylic-clear: #f4f8fa;
 
     /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
     /* The name, role and intro steps grow with the window the page opened in. The canvas sets
@@ -434,6 +458,39 @@
     --mug-stain: var(--coffee-stain);
     --mug-stain-edge-opacity: 0.5;
     --mug-stain-fill-opacity: 0.18;
+
+    /* The Figma badge, on /test/desk only for now. A die-cut clear acrylic piece with the official
+       logo printed on its back face, so the colours show through the plastic. It's 0.7 of the ID
+       card's width tall, bigger than a real pin so it reads at the sheet's scale, and taller than a
+       disc (5.63rem) so it isn't taken for a fifth one. The margin is the clear border the die cut
+       leaves round the print. Its edges reflect a lit grey room, like the card's clip. */
+    --badge-height: 7.5rem;
+    --badge-thickness: 0.6rem;
+    --badge-margin: 0.3rem;
+    --badge-acrylic: var(--acrylic-clear);
+    --badge-studio: #6c6c6c;
+
+    /* The résumé, on /test/desk only for now: the real first page, folded once across the middle
+       and opened out, so it lies in a shallow valley with its top and bottom edges lifted. Each
+       half tilts --resume-fold off flat, and relaxes to --resume-fold-held while it's picked up.
+       It's 1.4 times a print's height, since it's the one page a recruiter came for. */
+    /* RESUME_HEIGHT_REM in src/config/desk-objects.ts repeats it for the image size hint. */
+    --resume-height: 20rem;
+    --resume-fold: 7deg;
+    --resume-fold-held: 1deg;
+    --resume-paper: var(--paper-slip);
+    /* What the turned-away half is darkened with: the warm black of the text and the shadows. */
+    --resume-shade: var(--ink-warm-black);
+    /* How far off the eye is for the fold's perspective. Far, so it matches the 3D objects'
+       narrow lens and the page doesn't look wider at its lifted edges. */
+    --resume-perspective: 300rem;
+    /* The halves are shaded from the sun with the same light as the 3D objects (ID_CARD_LIGHT in
+       src/config/id-card.ts): this much fills from all round, and the sun adds this much more on a
+       face turned straight at it. Flat paper comes out at its own colour. */
+    --resume-light-ambient: 0.6;
+    --resume-light-sun: 0.46;
+    /* The opened résumé is narrower than an opened work, about a printed page at arm's length. */
+    --resume-view-width: 48rem;
 
     /* An opened work: the full-screen view on the canvas and the case study pages share these,
        so they read as the same kind of page. */

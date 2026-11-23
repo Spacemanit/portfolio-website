@@ -43,16 +43,18 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
 ├── astro.config.mjs               Astro config, MDX and the fonts API
 ├── postcss.config.mjs             Shares the @custom-media breakpoints in tokens.css
 ├── scripts/check-tokens.mjs       The token check in npm run check
+├── scripts/render-resume.mjs      Draws the résumé PDF's pages as pictures before dev and build
 ├── public/
-│   ├── Eklavya-Nathani-Resume.pdf The résumé download
+│   ├── Eklavya-Nathani-Resume.pdf The résumé download. Replace it and push, and the pictures follow
 │   ├── favicon.svg
 │   └── textures/                  Paper textures the /test page compares
 └── src/
     ├── assets/
     │   ├── projects/              Project images, one folder per project, optimised at build time
+    │   ├── resume/                The résumé's page pictures, generated and git-ignored
     │   └── textures/              The canvas paper tile
     ├── components/
-    │   ├── canvas/                WorkArea, WorkCard, WorkViewer (the full-screen view)
+    │   ├── canvas/                WorkArea, WorkCard, WorkViewer (the full-screen view), ResumeSheet, ResumeView
     │   ├── shared/                RoleText (the "UI/UX Designer" line), Switcher, WorkHead (the top of an opened work)
     │   └── simple/                Intro, ContactLine, ProjectList, ProjectCard
     ├── config/
@@ -72,6 +74,7 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
     │   ├── index.astro            The canvas
     │   ├── simple.astro           Simple view
     │   ├── test.astro             The tuning page for fonts, paper and ink. It ships with the site
+    │   ├── test/desk.astro        The résumé and the Figma badge, before they go on the canvas
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
     │   ├── interactive/           canvas.ts (panning, keys, pinch), cards.ts (drag and drop),
