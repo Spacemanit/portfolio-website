@@ -27,6 +27,7 @@ Eklavya designs this site by hand. If it reads as an AI-generated website, it fa
 - Use `/design-guidelines` and `/frontend-design:frontend-design` when building or reviewing UI.
 - Invoke the unslop skill before writing any copy, docs or commit messages.
 - Build nothing unless asked. Ideas go on the idea board, not into mockups.
+- Whenever you build or change something, end with a localhost link to the page that shows it, such as `http://localhost:4321/test/desk`. Run one dev server only (`npm run dev`, port 4321). Reuse it if it's running, and stop any others first.
 - Don't take Eklavya's words too literally. Understand the feel, then improvise from it.
 - Never add real facts (roles, dates, wins, numbers, project details). Use `[placeholders]` and lorem ipsum until Eklavya provides them. Eklavya writes the case studies.
 - Never hardcode design values in components. Colours, fonts, sizes, spacing, radii, shadows and durations live in `src/styles/tokens.css`. Behaviour numbers such as the canvas scale live in `src/config/`.
