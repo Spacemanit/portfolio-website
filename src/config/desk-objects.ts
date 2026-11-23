@@ -60,3 +60,6 @@ export const STUDIO_SIZE = {
  * reads it, at build time, where the token can't be read, so a change to one wants the other.
  */
 export const RESUME_HEIGHT_REM = 20;
+
+/** How long in ms the résumé's largest picture waits for the browser to be idle before it loads, at most. */
+export const RESUME_SHARPEN_WAIT = 2000;
