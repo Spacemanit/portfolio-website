@@ -1,4 +1,4 @@
-// Behaviour numbers for the 3D objects on the sheet (the ID card, the music player, the mug).
+// Behaviour numbers for the 3D objects on the sheet (the ID card, the music player, the mug, the Figma badge).
 
 /**
  * Coming back from a case study there's no opening, so the objects load once the page has
@@ -52,4 +52,5 @@ export const STUDIO_SIZE = {
   'coffee-mug': 128,
   'music-player': 128,
   'id-card': 128,
+  'figma-badge': 128,
 };

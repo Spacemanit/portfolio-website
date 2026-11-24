@@ -27,11 +27,13 @@ Eklavya designs this site by hand. If it reads as an AI-generated website, it fa
 - Use `/design-guidelines` and `/frontend-design:frontend-design` when building or reviewing UI.
 - Invoke the unslop skill before writing any copy, docs or commit messages.
 - Build nothing unless asked. Ideas go on the idea board, not into mockups.
+- Whenever you build or change something, end with a localhost link to the page that shows it, such as `http://localhost:4321/test/desk`. Run one dev server only (`npm run dev`, port 4321). Reuse it if it's running, and stop any others first.
+- To check how a new component or look turned out, take a screenshot, preferably a headless one. Claude in Chrome uses a lot of context, so use it only when movement or an interaction has to be checked, such as a drag or a throw. For simple interactions such as a hover, and for one-off builds that aren't being iterated on, ask Eklavya to review the page instead. Headless Chromium runs WebGL here only with software rendering: `chromium --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=15000 --screenshot=out.png <url>`.
 - Don't take Eklavya's words too literally. Understand the feel, then improvise from it.
 - Never add real facts (roles, dates, wins, numbers, project details). Use `[placeholders]` and lorem ipsum until Eklavya provides them. Eklavya writes the case studies.
 - Never hardcode design values in components. Colours, fonts, sizes, spacing, radii, shadows and durations live in `src/styles/tokens.css`. Behaviour numbers such as the canvas scale live in `src/config/`.
 - Build everything responsive: `rem` for sizes, `clamp()` for headings and margins, container queries for components, `px` only for hairlines.
-- The 3D objects (ID card, music player, mug) first show as saved still pictures, and the live 3D version fades in over them. The pictures don't update by themselves. Whenever an object's size, colour, position or disc layout changes, remake its picture in the same session, or the opening shows the old look and then jumps to the new one. The tool that remakes them is in the local-only `scratch/` folder.
+- The 3D objects (ID card, music player, mug, Figma badge) first show as saved still pictures, and the live 3D version fades in over them. The pictures don't update by themselves. Whenever an object's size, colour, position or disc layout changes, remake its picture in the same session, or the opening shows the old look and then jumps to the new one. The tool that remakes them is in the local-only `scratch/` folder.
 - `/test` is a permanent tuning page. Never delete it or its data files.
 - Write code comments like a person explaining why, in plain sentences. Skip comments that restate the code.
 - Never credit Claude, Anthropic or any AI tool anywhere: commits, PRs, code or docs. No Co-Authored-By lines.

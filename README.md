@@ -2,7 +2,7 @@
 
 The portfolio of Eklavya Nathani, a UI/UX designer. It has two views, each on its own page:
 
-- **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. The name, the role line and a short text sit in the middle. UI/UX work lies to the left and branding work to the right. Visitors can drag any print around. Case studies open their own page, and the other works open full screen on the canvas. Either way the clicked print grows into the page. The about area, the résumé and the music player come next.
+- **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. The name, the role line and a short text sit in the middle. UI/UX work lies to the left and branding work to the right. Visitors can drag any print around. Case studies open their own page, and the other works open full screen on the canvas. Either way the clicked print grows into the page. The résumé, the music player, the mug and a Figma badge lie on the desk too. The about area comes next.
 - **Simple view** (`/simple`) opens first on phones. It is a plain page in flat paper colour: the name, about, contact, then every project as a card. Projects with a case study link to their own page at `/work/<project>/`.
 
 A small link in the bottom corner switches views, and the site remembers the choice. For now `CANVAS_ONLY` in `src/config/site.ts` keeps every visitor on the canvas, phones included, and hides the canvas link. `/?view=interactive` opens the canvas on any device.
@@ -50,9 +50,10 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
 └── src/
     ├── assets/
     │   ├── projects/              Project images, one folder per project, optimised at build time
+    │   ├── resume/                The résumé's pages as SVGs, made from the PDF
     │   └── textures/              The canvas paper tile
     ├── components/
-    │   ├── canvas/                WorkArea, WorkCard, WorkViewer (the full-screen view)
+    │   ├── canvas/                WorkArea, WorkCard, WorkViewer (the full-screen view), ResumeSheet, ResumeView
     │   ├── shared/                RoleText (the "UI/UX Designer" line), Switcher, WorkHead (the top of an opened work)
     │   └── simple/                Intro, ContactLine, ProjectList, ProjectCard
     ├── config/
@@ -72,6 +73,7 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
     │   ├── index.astro            The canvas
     │   ├── simple.astro           Simple view
     │   ├── test.astro             The tuning page for fonts, paper and ink. It ships with the site
+    │   ├── test/desk.astro        Tuning page for the résumé and the Figma badge
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
     │   ├── interactive/           canvas.ts (panning, keys, pinch), cards.ts (drag and drop),
@@ -112,6 +114,17 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
    ```
 
 3. To put it on the canvas, add it to a row in `src/config/canvas-layout.ts`. Its position and width are worked out from the image. A second print is `{ slug: 'my-project', print: 1 }`.
+
+## Updating the résumé
+
+The page on the desk and in the reading view is an SVG made from the PDF, so it stays sharp at any zoom. After replacing `public/Eklavya-Nathani-Resume.pdf`, remake the SVG (one file per page) and commit it with the PDF:
+
+```sh
+pdftocairo -svg -f 1 -l 1 public/Eklavya-Nathani-Resume.pdf src/assets/resume/page-1.svg
+perl -pi -e 's/(\d+\.\d{2})\d+/$1/g' src/assets/resume/page-1.svg
+```
+
+`pdftocairo` comes with poppler. The second line rounds the coordinates to two decimals, which cuts about a quarter of the file.
 
 ## Writing a case study
 

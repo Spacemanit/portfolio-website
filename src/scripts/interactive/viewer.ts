@@ -58,7 +58,8 @@ export function createViewer(cards: CardLookup) {
 
   const open = (slug: string, { animate = true, push = true, from = null as HTMLElement | null } = {}) => {
     const template = templateFor(slug);
-    if (!template || openSlug) return false;
+    // Another full-screen view, such as the résumé, may have opened while this print was lifting.
+    if (!template || openSlug || document.querySelector('dialog[open]')) return false;
     // The last close's fades hold their final frame, and the paper and the Close button aren't
     // rebuilt between opens, so they'd stay invisible. Clear them before anything new starts.
     for (const animation of dialog.getAnimations({ subtree: true })) animation.cancel();

@@ -62,6 +62,15 @@ export const CARD_HOLD_DELAY = 300;
 export const CARD_SPRING = { stiffness: 420, damping: 24 };
 
 /**
+ * On a cold load the sheet waits under a cover of plain paper until the paper tile has decoded
+ * and the name, role and intro fonts have arrived, so it never shows half painted (index.astro).
+ *   SHEET_COVER_MAX_WAIT   ms to wait at most, counted from when the page opened. On a slow
+ *                          connection the cover lifts anyway, and the texture goes on once the
+ *                          tile has decoded.
+ */
+export const SHEET_COVER_MAX_WAIT = 2000;
+
+/**
  * The opening on a first visit (src/scripts/interactive/present.ts). The name shows on its own
  * while the prints decode and the ID card draws its first frame, then everything is set down.
  *   PRESENT_MAX_WAIT   ms to wait at most. Anything not ready by then lands on its own later.
@@ -106,8 +115,9 @@ export const PRINT_TIP_ACCEL = 70;
  * Which 3D object on the sheet gets a press where they overlap, highest first. It follows the
  * drawing order in index.astro: the ID card's canvas comes after the music player's, so it lies on top.
  * The mug comes last because it never takes a press: a tap only sloshes it, and the sheet still pans.
+ * The Figma badge lies under the card and over the player.
  */
-export const SHEET_PRESS_ORDER = { idCard: 2, musicPlayer: 1, coffeeMug: 0 };
+export const SHEET_PRESS_ORDER = { idCard: 3, figmaBadge: 2, musicPlayer: 1, coffeeMug: 0 };
 
 /** Presses on these keep their own behaviour (a click, a text selection) instead of panning the sheet. */
 export const CANVAS_NO_PAN = 'a, button, input, select, textarea, label, summary, [data-select], [data-no-pan]';

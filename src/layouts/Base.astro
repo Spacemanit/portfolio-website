@@ -31,9 +31,10 @@ const {
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title}</title>
     {noindex && <meta name="robots" content="noindex" />}
-    {/* The name face and the reading face are one family, so these are the two files the first screen needs. */}
+    {/* The name face and the reading face are one family, and the role line is the handwriting, so
+        these three files are everything the first screen's text needs. */}
     <Font cssVariable="--font-eb-garamond" preload={[{ style: 'italic', subset: 'latin' }, { style: 'normal', subset: 'latin' }]} />
-    <Font cssVariable="--font-homemade-apple" />
+    <Font cssVariable="--font-homemade-apple" preload />
     <Font cssVariable="--font-dm-sans" />
     <slot name="head" />
     {

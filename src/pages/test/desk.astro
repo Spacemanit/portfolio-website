@@ -1,0 +1,346 @@
+---
+// Tuning page for the résumé and the Figma badge. They lie on a patch of the real canvas paper
+// round the name and intro, beside the ID card and the music player as size references, at the
+// scale the opening shows them. ?scale= sets
+// that scale: CANVAS_SCALE is the desktop opening, OPENING_FIT.minScale a phone's. Everything
+// sits where it does on the canvas, from the name's middle (canvas-layout.ts).
+//
+// The panel in the corner tunes their sizes. The résumé changes live. The badge is built once
+// from its tokens, so its values are kept in localStorage and the page reloads.
+import Base from '../../layouts/Base.astro';
+import RoleText from '../../components/shared/RoleText.astro';
+import ResumeSheet from '../../components/canvas/ResumeSheet.astro';
+import ResumeView from '../../components/canvas/ResumeView.astro';
+import { site } from '../../data/site';
+import { CANVAS_START, FIGMA_BADGE_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE, RESUME_PLACE } from '../../config/canvas-layout';
+import { CANVAS_SCALE, OPENING_FIT } from '../../config/canvas';
+import cardFront from '../../assets/objects/id-card-front.webp?url';
+import cardStrap from '../../assets/objects/lanyard-print.webp?url';
+
+// The patch of paper, in rem, and where the name block sits on it.
+const SHEET = { w: 160, h: 110 };
+const MID = { x: SHEET.w / 2, y: SHEET.h / 2 };
+// Each place on the canvas, moved from round the canvas's name to round this patch's.
+const near = (p: { x: number; y: number }) => ({ x: MID.x + p.x - CANVAS_START.x, y: MID.y + p.y - CANVAS_START.y });
+const RESUME = near(RESUME_PLACE);
+const places = { card: near(ID_CARD_PLACE), player: near(MUSIC_PLAYER_PLACE), badge: near(FIGMA_BADGE_PLACE) };
+const scales = { desktop: CANVAS_SCALE, phone: OPENING_FIT.minScale };
+---
+
+<Base title="Desk objects test" noindex>
+  <main
+    id="main"
+    class="viewport"
+    data-desk-viewport
+    data-sheet-w={SHEET.w}
+    data-sheet-h={SHEET.h}
+    data-mid-x={MID.x}
+    data-mid-y={MID.y}
+    data-places={JSON.stringify(places)}
+    data-scale={scales.desktop}
+  >
+    <div class="sheet" data-desk-sheet style={`--sheet-w: ${SHEET.w}; --sheet-h: ${SHEET.h}`}>
+      <div class="centre" style={`--mid-x: ${MID.x}; --mid-y: ${MID.y}`}>
+        <h1 class="t t-name">{site.name}</h1>
+        <p class="t t-role"><RoleText /></p>
+        <p class="t t-intro">{site.shortText}</p>
+      </div>
+      <canvas class="scene" data-id-card data-front={cardFront} data-strap={cardStrap} aria-hidden="true"></canvas>
+      <canvas class="scene" data-music-player aria-hidden="true"></canvas>
+      <canvas class="scene" data-figma-badge aria-hidden="true"></canvas>
+      <div class="controls" data-player-controls></div>
+      <ResumeSheet x={RESUME.x} y={RESUME.y} rotate={RESUME_PLACE.rotate} />
+    </div>
+    <p class="visually-hidden" data-player-status aria-live="polite"></p>
+  </main>
+
+  <ResumeView />
+
+  <form class="tuner" data-tuner>
+    <fieldset>
+      <legend>Résumé</legend>
+      <label>Height <input type="range" name="--resume-height" min="14" max="28" step="0.5" data-unit="rem" /><output></output></label>
+      <label>Fold <input type="range" name="--resume-fold" min="0" max="15" step="0.5" data-unit="deg" /><output></output></label>
+      <label>Fold held <input type="range" name="--resume-fold-held" min="0" max="8" step="0.5" data-unit="deg" /><output></output></label>
+    </fieldset>
+    <fieldset>
+      <legend>Badge (reloads)</legend>
+      <label>Height <input type="range" name="--badge-height" min="4" max="12" step="0.25" data-unit="rem" data-reload /><output></output></label>
+      <label>Thickness <input type="range" name="--badge-thickness" min="0.2" max="1.2" step="0.05" data-unit="rem" data-reload /><output></output></label>
+      <label>Margin <input type="range" name="--badge-margin" min="0" max="0.6" step="0.02" data-unit="rem" data-reload /><output></output></label>
+      <label>Line <input type="range" name="--badge-line" min="0" max="0.4" step="0.02" data-unit="rem" data-reload /><output></output></label>
+      <label>Raise <input type="range" name="--badge-raise" min="0" max="0.6" step="0.05" data-unit="rem" data-reload /><output></output></label>
+    </fieldset>
+    <fieldset>
+      <legend>Scale</legend>
+      <label><input type="radio" name="scale" value="1" /> 1</label>
+      <label><input type="radio" name="scale" value={scales.desktop} /> Desktop opening ({scales.desktop})</label>
+      <label><input type="radio" name="scale" value={scales.phone} /> Phone opening ({scales.phone})</label>
+    </fieldset>
+    <div class="buttons">
+      <button type="button" data-copy>Copy values</button>
+      <button type="button" data-reset>Reset</button>
+    </div>
+  </form>
+</Base>
+
+<script>
+  import { createCards } from '../../scripts/interactive/cards';
+  import { createResumeView } from '../../scripts/interactive/resume';
+  import { TRACKS } from '../../data/music';
+
+  const STORE = 'desk-test-values';
+  const root = document.documentElement;
+  const viewport = document.querySelector<HTMLElement>('[data-desk-viewport]')!;
+  const sheet = document.querySelector<HTMLElement>('[data-desk-sheet]')!;
+  const tuner = document.querySelector<HTMLFormElement>('[data-tuner]')!;
+  const sliders = [...tuner.querySelectorAll<HTMLInputElement>('input[type=range]')];
+
+  // Saved values go on the root before anything reads the tokens.
+  const saved: Record<string, string> = JSON.parse(localStorage.getItem(STORE) ?? '{}') ?? {};
+  for (const [name, value] of Object.entries(saved)) root.style.setProperty(name, value);
+
+  // The sheet is centred on the name block at the chosen scale, and doesn't pan.
+  const params = new URLSearchParams(location.search);
+  const scale = Number(params.get('scale')) || Number(viewport.dataset.scale);
+  const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+  const mid = { x: Number(viewport.dataset.midX), y: Number(viewport.dataset.midY) };
+  const pan = { x: 0, y: 0 };
+  const listeners: (() => void)[] = [];
+  const place = () => {
+    pan.x = viewport.clientWidth / 2 - mid.x * rem * scale;
+    pan.y = viewport.clientHeight / 2 - mid.y * rem * scale;
+    sheet.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${scale})`;
+    root.style.setProperty('--canvas-scale', String(scale));
+    listeners.forEach((f) => f());
+  };
+  place();
+  addEventListener('resize', place);
+  const view = { viewport, sheet, state: () => ({ x: pan.x, y: pan.y, scale }), onChange: (f: () => void) => listeners.push(f) };
+
+  const cards = createCards(sheet, { state: () => ({ scale }), dropPointer: () => {} }, 'desk-test-cards');
+  createResumeView(cards);
+
+  // The tuner shows each token's value now, and writes changes to the root.
+  // Registered lengths come back in px, so they're turned back into rem.
+  const unitless = (input: HTMLInputElement) => {
+    const raw = getComputedStyle(root).getPropertyValue(input.name).trim();
+    const n = parseFloat(raw);
+    if (Number.isNaN(n)) return Number(input.min);
+    return raw.endsWith('px') ? Math.round((n / rem) * 100) / 100 : n;
+  };
+  for (const input of sliders) {
+    input.value = String(unitless(input));
+    const out = input.nextElementSibling as HTMLOutputElement;
+    const show = () => (out.value = `${input.value}${input.dataset.unit}`);
+    show();
+    input.addEventListener('input', () => {
+      show();
+      if (input.dataset.reload !== undefined) return;
+      root.style.setProperty(input.name, `${input.value}${input.dataset.unit}`);
+      // cards.ts measures each print on resize, and the résumé just changed size.
+      dispatchEvent(new Event('resize'));
+    });
+    input.addEventListener('change', () => {
+      saved[input.name] = `${input.value}${input.dataset.unit}`;
+      localStorage.setItem(STORE, JSON.stringify(saved));
+      if (input.dataset.reload !== undefined) location.reload();
+    });
+  }
+  for (const radio of tuner.querySelectorAll<HTMLInputElement>('input[name=scale]')) {
+    radio.checked = Number(radio.value) === scale;
+    radio.addEventListener('change', () => {
+      params.set('scale', radio.value);
+      location.search = params.toString();
+    });
+  }
+  tuner.querySelector('[data-copy]')!.addEventListener('click', () => {
+    const lines = sliders.map((i) => `    ${i.name}: ${i.value}${i.dataset.unit};`);
+    navigator.clipboard.writeText(lines.join('\n'));
+  });
+  tuner.querySelector('[data-reset]')!.addEventListener('click', () => {
+    localStorage.removeItem(STORE);
+    sessionStorage.removeItem('desk-test-cards');
+    location.reload();
+  });
+
+  // The 3D objects, where they lie on the canvas. three.js is large, so it loads after the page has painted.
+  const places = JSON.parse(viewport.dataset.places!);
+  const card = document.querySelector<HTMLCanvasElement>('[data-id-card]')!;
+  const player = document.querySelector<HTMLCanvasElement>('[data-music-player]')!;
+  const badge = document.querySelector<HTMLCanvasElement>('[data-figma-badge]')!;
+  const controls = document.querySelector<HTMLElement>('[data-player-controls]')!;
+  const status = document.querySelector<HTMLElement>('[data-player-status]')!;
+  const fronts = { front: card.dataset.front ?? '', strap: card.dataset.strap ?? '' };
+  import('../../scripts/interactive/figma-badge')
+    .then(({ mountFigmaBadge }) => mountFigmaBadge(badge, { view, place: places.badge }))
+    .catch((e) => {
+      console.error(e);
+      badge.hidden = true;
+    });
+  import('../../scripts/interactive/id-card')
+    .then(({ mountIdCard }) => mountIdCard(card, { ...fronts, view, place: places.card }))
+    .catch(() => (card.hidden = true));
+  import('../../scripts/interactive/music-player')
+    .then(({ mountMusicPlayer }) => mountMusicPlayer(player, { view, place: places.player, tracks: TRACKS, controls, status }))
+    .catch(() => (player.hidden = true));
+</script>
+
+<style>
+  @layer components {
+    .viewport {
+      position: relative;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+      background: var(--color-page);
+    }
+
+    .sheet {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: calc(var(--sheet-w) * 1rem);
+      height: calc(var(--sheet-h) * 1rem);
+      transform-origin: 0 0;
+      background:
+        linear-gradient(var(--paper-wash), var(--paper-wash)),
+        var(--paper-tile) var(--color-page);
+      background-blend-mode: normal, multiply;
+    }
+
+    .centre {
+      position: absolute;
+      z-index: 2;
+      left: calc(var(--mid-x) * 1rem);
+      top: calc(var(--mid-y) * 1rem);
+      width: var(--intro-width);
+      transform: translate(-50%, -50%);
+      text-align: var(--text-align);
+      mix-blend-mode: var(--ink-blend);
+    }
+
+    .t {
+      margin: 0;
+      font-synthesis: none;
+    }
+
+    .t-name {
+      font-family: var(--font-display);
+      font-style: var(--name-style);
+      font-weight: var(--name-weight);
+      font-size: var(--name-size);
+      line-height: var(--name-leading);
+      letter-spacing: var(--name-tracking);
+      color: var(--color-name);
+    }
+
+    .t-role {
+      font-family: var(--font-hand);
+      font-style: var(--role-style);
+      font-weight: var(--role-weight);
+      font-size: var(--role-size);
+      line-height: var(--role-leading);
+      letter-spacing: var(--role-tracking);
+      color: var(--color-role);
+    }
+
+    .t-intro {
+      margin-top: var(--intro-gap);
+      font-family: var(--font-text);
+      font-size: var(--intro-size);
+      line-height: var(--intro-leading);
+      color: var(--color-intro);
+      text-wrap: pretty;
+    }
+
+    /* The scripts size and place these round their objects. Presses are caught on the page. */
+    .scene {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: block;
+      pointer-events: none;
+    }
+
+    .controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .controls :global([data-player-control]) {
+      position: absolute;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: transparent;
+      font-size: 0;
+      opacity: 0;
+    }
+
+    .controls :global([data-player-control]:focus-visible) {
+      opacity: 1;
+    }
+
+    .tuner {
+      position: fixed;
+      right: 1rem;
+      bottom: 1rem;
+      z-index: 10;
+      display: grid;
+      gap: 0.75rem;
+      width: 19rem;
+      padding: 1rem;
+      border-radius: var(--radius-patch);
+      background: var(--color-page);
+      color: var(--color-text);
+      font: var(--step-small) / 1.3 var(--font-ui);
+    }
+
+    .tuner fieldset {
+      display: grid;
+      gap: 0.375rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .tuner legend {
+      margin-bottom: 0.25rem;
+      font-weight: 600;
+    }
+
+    .tuner label {
+      display: grid;
+      grid-template-columns: 5.5rem 1fr 3.5rem;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .tuner label:has([type='radio']) {
+      grid-template-columns: auto 1fr;
+    }
+
+    .tuner output {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 1rem;
+    }
+
+    .buttons button {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--color-link);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+  }
+</style>

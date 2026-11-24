@@ -61,6 +61,19 @@ export const MUSIC_PLAYER_PLACE = { x: CANVAS_START.x + 58, y: CANVAS_START.y + 
  */
 export const COFFEE_MUG_PLACE = { x: CANVAS_START.x - 72, y: CANVAS_START.y - 34.5 };
 
+/**
+ * Where the résumé's top-left corner lies, and how far it's turned in degrees: below the intro, a
+ * left of the middle and clear of the view switcher, rising from the bottom edge with its header and the first sections
+ * in view. Its name heading sits under the big name, so the page reads as the CV without a label.
+ */
+export const RESUME_PLACE = { x: CANVAS_START.x - 24, y: CANVAS_START.y + 26, rotate: -2 };
+
+/**
+ * Where the Figma badge's middle lies: up and to the right of the name, in the open paper between
+ * it and the Branding prints, where it reads as a tool of that trade rather than a fifth disc.
+ */
+export const FIGMA_BADGE_PLACE = { x: CANVAS_START.x + 40, y: CANVAS_START.y - 19 };
+
 /** The shape stand-ins take while a work has no image yet. */
 export const STAND_IN_RATIO = 4 / 3;
 
@@ -163,6 +176,9 @@ export interface Composition {
   idCard: { x: Axis; y: Axis };
   coffeeMug: { x: Axis; y: Axis };
   musicPlayer: { x: Axis; y: Axis };
+  figmaBadge: { x: Axis; y: Axis };
+  /** The résumé's top-left corner, from the name's middle, and its turn in degrees. */
+  resume: { x: Axis; y: Axis; rotate: number };
   /** The edge each section's rows line up on (CANVAS_AREAS), from the name's middle. The whole section moves with it. */
   product: Edge;
   brand: Edge;
@@ -181,6 +197,12 @@ export const OPENING_LAYOUT: { wide: Composition; tall: Composition } = {
       x: { side: 1, inset: 14, nearest: 20, far: from(MUSIC_PLAYER_PLACE.x, CANVAS_START.x) },
       y: { side: 1, inset: -1, nearest: 22, far: from(MUSIC_PLAYER_PLACE.y, CANVAS_START.y) },
     },
+    figmaBadge: { x: FIGMA_BADGE_PLACE.x - CANVAS_START.x, y: FIGMA_BADGE_PLACE.y - CANVAS_START.y },
+    resume: {
+      x: RESUME_PLACE.x - CANVAS_START.x,
+      y: { side: 1, inset: 14, nearest: 12, far: from(RESUME_PLACE.y, CANVAS_START.y) },
+      rotate: RESUME_PLACE.rotate,
+    },
     product: { side: -1, inset: 4, nearest: 27, far: from(CANVAS_AREAS[0].edge, CANVAS_START.x) },
     brand: { side: 1, inset: 6, nearest: 27, far: from(CANVAS_AREAS[1].edge, CANVAS_START.x) },
   },
@@ -188,6 +210,10 @@ export const OPENING_LAYOUT: { wide: Composition; tall: Composition } = {
     idCard: { x: -7, y: { side: -1, inset: 14, nearest: 26 } },
     coffeeMug: { x: 13, y: { side: -1, inset: 15, nearest: 26 } },
     musicPlayer: { x: 7, y: { side: 1, inset: 1.5, nearest: 30 } },
+    // The badge sits under the mug, right of the name, and the résumé rises from the bottom left
+    // of the player, cut by the screen's left side.
+    figmaBadge: { x: 12, y: { side: -1, inset: 28, nearest: 13 } },
+    resume: { x: { side: -1, inset: -3, nearest: 16 }, y: { side: 1, inset: 22, nearest: 12 }, rotate: -3 },
     // The nearest row on each side peeks in 3rem. The other row starts 3rem past the screen's side.
     product: { side: -1, inset: 3, nearest: 14.5 },
     brand: { side: 1, inset: 3, nearest: 14.5 },
