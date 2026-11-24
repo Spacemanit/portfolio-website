@@ -465,7 +465,7 @@
     --mug-stain-edge-opacity: 0.5;
     --mug-stain-fill-opacity: 0.18;
 
-    /* The Figma badge, on /test/desk only for now. A die-cast souvenir magnet in the logo's shape:
+    /* The Figma badge. A die-cast souvenir magnet in the logo's shape:
        thin black metal walls round the edge (--badge-margin) and between the colours (--badge-line),
        with the official colours as glossy enamel. It's taller than a disc (5.63rem) so it isn't
        taken for a fifth one. The enamel lies sunk between the walls, which cast
@@ -483,7 +483,7 @@
     --badge-metal: #575757;
     --badge-studio: #3a3a3a;
 
-    /* The résumé, on /test/desk only for now: the real first page, folded once across the middle
+    /* The résumé: the real first page, folded once across the middle
        and opened out, so it lies in a shallow valley with its top and bottom edges lifted. Each
        half tilts --resume-fold off flat, and relaxes to --resume-fold-held while it's picked up.
        It's 1.4 times a print's height, since it's the one page a recruiter came for. */
@@ -496,6 +496,9 @@
     /* How far off the eye is for the fold's perspective. Far, so it matches the 3D objects'
        narrow lens and the page doesn't look wider at its lifted edges. */
     --resume-perspective: 300rem;
+    /* How much of the page at its top and its bottom stands off the paper enough to cast the
+       longer shadow of the lifted edges. */
+    --resume-lifted-edge: 30%;
     /* The halves are shaded from the sun with the same light as the 3D objects (ID_CARD_LIGHT in
        src/config/id-card.ts): this much fills from all round, and the sun adds this much more on a
        face turned straight at it. Flat paper comes out at its own colour. */
@@ -546,5 +549,51 @@
     --switcher-size: 1.0625rem;
     --switcher-inset: 1rem;
     --switcher-padding: 1rem;
+  }
+}
+
+/* Trial looks for /test/field, /test/board and /test/lamp. index.astro puts the look on the html
+   element as data-look. None of these apply on the home page. If a look is picked, its values
+   replace the ones above and this block goes. */
+@layer tokens {
+  :root {
+    /* How the paper tile is laid into the paper colour. */
+    --paper-blend: multiply;
+  }
+
+  /* Dark mount board, the stiff card work is mounted on for a crit. A blue-black, so it stays a
+     stationery colour, with the board's fibres lifted a little through soft light rather than
+     multiplied, which would lose them in the dark. The name block is light ink. */
+  :root[data-look~='board'] {
+    --paper: #141a24;
+    --paper-blend: soft-light;
+    --paper-grain: 0.55;
+    --board-ink: #e3e6e9;
+    --board-ink-soft: #c9ced4;
+    --board-muted: #a3acb7;
+    --color-text: var(--board-ink);
+    --color-heading: var(--board-ink);
+    --color-name: var(--board-ink);
+    --color-role: var(--board-ink-soft);
+    --color-intro: var(--board-ink-soft);
+    --color-link: var(--board-ink);
+    --color-muted: var(--board-muted);
+    --ink-blend: normal;
+    /* The ink's pools are dark, so on light ink full strength looked like silver foil. */
+    --name-ink-strength: 0.35;
+    --role-ink-strength: 0.45;
+    --intro-ink-strength: 0.12;
+    --shadow-color: rgb(0 0 0 / 0.55);
+  }
+
+  /* A dark room with one lamp over the desk. Outside the pool of light the sheet sinks to
+     --lamp-dark. The pool is fully lit out to --lamp-radius and fades to the dark by
+     --lamp-falloff times that. A soft-light glow, --lamp-glow at the middle, brightens the paper
+     right under the lamp, so it reads as a lamp and not a vignette. */
+  :root[data-look~='lamp'] {
+    --lamp-dark: rgb(6 8 14 / 0.9);
+    --lamp-radius: clamp(10rem, 22vmin, 20rem);
+    --lamp-falloff: 2.1;
+    --lamp-glow: rgb(255 255 255 / 0.55);
   }
 }

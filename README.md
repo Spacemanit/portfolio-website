@@ -2,7 +2,7 @@
 
 The portfolio of Eklavya Nathani, a UI/UX designer. It has two views, each on its own page:
 
-- **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. The name, the role line and a short text sit in the middle. UI/UX work lies to the left and branding work to the right. Visitors can drag any print around. Case studies open their own page, and the other works open full screen on the canvas. Either way the clicked print grows into the page. The about area, the résumé and the music player come next.
+- **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. The name, the role line and a short text sit in the middle. UI/UX work lies to the left and branding work to the right. Visitors can drag any print around. Case studies open their own page, and the other works open full screen on the canvas. Either way the clicked print grows into the page. The résumé, the music player, the mug and a Figma badge lie on the desk too. The about area comes next.
 - **Simple view** (`/simple`) opens first on phones. It is a plain page in flat paper colour: the name, about, contact, then every project as a card. Projects with a case study link to their own page at `/work/<project>/`.
 
 A small link in the bottom corner switches views, and the site remembers the choice. For now `CANVAS_ONLY` in `src/config/site.ts` keeps every visitor on the canvas, phones included, and hides the canvas link. `/?view=interactive` opens the canvas on any device.
@@ -73,7 +73,7 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
     │   ├── index.astro            The canvas
     │   ├── simple.astro           Simple view
     │   ├── test.astro             The tuning page for fonts, paper and ink. It ships with the site
-    │   ├── test/desk.astro        The résumé and the Figma badge, before they go on the canvas
+    │   ├── test/desk.astro        Tuning page for the résumé and the Figma badge
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
     │   ├── interactive/           canvas.ts (panning, keys, pinch), cards.ts (drag and drop),

@@ -7,11 +7,22 @@ import Switcher from '../components/shared/Switcher.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 import { CANVAS_ONLY } from '../config/site';
-import { CANVAS_AREAS, CANVAS_START, COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE, OPENING_LAYOUT } from '../config/canvas-layout';
+import {
+  CANVAS_AREAS,
+  CANVAS_START,
+  COFFEE_MUG_PLACE,
+  FIGMA_BADGE_PLACE,
+  ID_CARD_PLACE,
+  MUSIC_PLAYER_PLACE,
+  OPENING_LAYOUT,
+  RESUME_PLACE,
+} from '../config/canvas-layout';
 import { CANVAS_RESTORE_KEY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, OPENING_FIT, OPENING_RELOAD_KEY, SHEET_COVER_MAX_WAIT } from '../config/canvas';
 import WorkArea from '../components/canvas/WorkArea.astro';
 import SoundToggle from '../components/canvas/SoundToggle.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
+import ResumeSheet from '../components/canvas/ResumeSheet.astro';
+import ResumeView from '../components/canvas/ResumeView.astro';
 import cardFront from '../assets/objects/id-card-front.webp?url';
 import cardStrap from '../assets/objects/lanyard-print.webp?url';
 import latte from '../assets/objects/latte-banded.webp?url';
@@ -22,6 +33,19 @@ import { STILL_REM_PX } from '../config/desk-objects';
 import mugStill from '../assets/objects/stills/coffee-mug.png';
 import playerStill from '../assets/objects/stills/music-player.png';
 import cardStill from '../assets/objects/stills/id-card.png';
+import badgeStill from '../assets/objects/stills/figma-badge.png';
+
+interface Props {
+  /**
+   * A trial look, for the /test pages that compare directions on the real canvas. It goes on the
+   * html element as data-look, and tokens.css carries each look's values. Off on the home page.
+   */
+  look?: 'field' | 'board' | 'lamp';
+  /** Leaves the music player and its discs off the sheet. */
+  player?: boolean;
+}
+const { look, player = true } = Astro.props;
+const trial = look !== undefined;
 
 // One ink filter per text, so each can bleed by its own amount.
 const inks = ['name', 'role', 'intro'] as const;
@@ -34,6 +58,7 @@ const stills = {
   'coffee-mug': { src: mugStill, place: COFFEE_MUG_PLACE },
   'music-player': { src: playerStill, place: MUSIC_PLAYER_PLACE },
   'id-card': { src: cardStill, place: ID_CARD_PLACE },
+  'figma-badge': { src: badgeStill, place: FIGMA_BADGE_PLACE },
 };
 const still = (name: keyof typeof stills) => {
   const { src, place } = stills[name];
@@ -47,7 +72,17 @@ const still = (name: keyof typeof stills) => {
 };
 ---
 
-<Base title={`${site.name}, ${site.role}`} chooseView>
+<Base title={`${site.name}, ${site.role}`} chooseView={!trial} noindex={trial}>
+  {
+    look && (
+      <script slot="head" is:inline define:vars={{ look }}>
+        // ?board lays the field trial on the dark mount board too, so the two can be judged together.
+        var looks = [look];
+        if (look === 'field' && new URLSearchParams(location.search).has('board')) looks.push('board');
+        document.documentElement.dataset.look = looks.join(' ');
+      </script>
+    )
+  }
   <!--
     The paper tile is a url() inside the stylesheet, so the browser would only find it once the CSS
     had been read. Asking for it here starts it alongside the CSS and the fonts.
@@ -144,6 +179,9 @@ const still = (name: keyof typeof stills) => {
         put('id-card', c.idCard);
         put('coffee-mug', c.coffeeMug);
         put('music-player', c.musicPlayer);
+        put('figma-badge', c.figmaBadge);
+        put('resume', c.resume);
+        set('resume-rotate', c.resume.rotate);
         areas.forEach(function (a) { set(a.id + '-dx', start.x + along(c[a.id], halfX) - a.edge); });
         set('opening-scale', scale);
         root.style.setProperty('--view-width', w + 'px');
@@ -226,13 +264,22 @@ const still = (name: keyof typeof stills) => {
           Promise.all(fonts.concat(window.sheetTile)).then(lift, lift);
         })();
       </script>
-      {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
+      <slot name="work">{CANVAS_AREAS.map((area) => <WorkArea area={area} />)}</slot>
       <!-- The mug comes first and the player before the ID card, so the card lies on top where they meet. -->
       <Image class="desk-still" {...still('coffee-mug')} densities={[1, 2]} alt="" loading="eager" data-still="coffee-mug" data-present />
       <canvas class="desk-object" data-coffee-mug data-present data-latte={latte} aria-hidden="true"></canvas>
-      <Image class="desk-still" {...still('music-player')} densities={[1, 2]} alt="" loading="eager" data-still="music-player" data-present />
-      <canvas class="desk-object" data-music-player data-present aria-hidden="true"></canvas>
-      <div class="player-controls" data-player-controls></div>
+      {
+        player && (
+          <>
+            <Image class="desk-still" {...still('music-player')} densities={[1, 2]} alt="" loading="eager" data-still="music-player" data-present />
+            <canvas class="desk-object" data-music-player data-present aria-hidden="true" />
+            <div class="player-controls" data-player-controls />
+          </>
+        )
+      }
+      <!-- The badge lies above the discs and under the ID card. -->
+      <Image class="desk-still" {...still('figma-badge')} densities={[1, 2]} alt="" loading="eager" data-still="figma-badge" data-present />
+      <canvas class="desk-object" data-figma-badge data-present aria-hidden="true"></canvas>
       <Image class="desk-still" {...still('id-card')} densities={[1, 2]} alt="" loading="eager" data-still="id-card" data-present />
       <canvas
         class="desk-object"
@@ -243,10 +290,17 @@ const still = (name: keyof typeof stills) => {
         role="img"
         aria-label="Eklavya's CodeChef VIT club ID card on its orange lanyard"
       ></canvas>
+      <ResumeSheet
+        x={`var(--resume-x, ${RESUME_PLACE.x})`}
+        y={`var(--resume-y, ${RESUME_PLACE.y})`}
+        rotate={`var(--resume-rotate, ${RESUME_PLACE.rotate})`}
+        present
+      />
       <div class="edge" aria-hidden="true"></div>
     </div>
     <p class="visually-hidden" data-player-status aria-live="polite"></p>
   </main>
+  <slot name="over" />
   <!--
     Coming back from a case study, the sheet goes back to where the visitor was. This runs inline,
     as the page is read, so the first frame already shows that spot. The canvas script runs later
@@ -299,6 +353,7 @@ const still = (name: keyof typeof stills) => {
   </script>
   <SoundToggle />
   <WorkViewer />
+  <ResumeView />
   {!CANVAS_ONLY && <Switcher to="simple" />}
 
 </Base>
@@ -307,12 +362,13 @@ const still = (name: keyof typeof stills) => {
   import { createCanvas } from '../scripts/interactive/canvas';
   import { createCards } from '../scripts/interactive/cards';
   import { createViewer } from '../scripts/interactive/viewer';
+  import { createResumeView } from '../scripts/interactive/resume';
   import { createInk } from '../scripts/interactive/ink';
   import { createPresentation } from '../scripts/interactive/present';
   import { createPrints } from '../scripts/interactive/prints';
   import { readNumber } from '../scripts/shared/tokens';
   import { CANVAS_RESTORE_KEY, CANVAS_SCALE, OPENING_RELOAD_KEY } from '../config/canvas';
-  import { COFFEE_MUG_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE } from '../config/canvas-layout';
+  import { COFFEE_MUG_PLACE, FIGMA_BADGE_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE, RESUME_PLACE } from '../config/canvas-layout';
   import { setMugPlace } from '../scripts/interactive/physics';
   import { TRACKS } from '../data/music';
 
@@ -334,6 +390,7 @@ const still = (name: keyof typeof stills) => {
     idCard: placeOf('id-card', ID_CARD_PLACE),
     musicPlayer: placeOf('music-player', MUSIC_PLAYER_PLACE),
     coffeeMug: placeOf('coffee-mug', COFFEE_MUG_PLACE),
+    figmaBadge: placeOf('figma-badge', FIGMA_BADGE_PLACE),
   };
   setMugPlace(places.coffeeMug);
 
@@ -379,8 +436,16 @@ const still = (name: keyof typeof stills) => {
     restoreWhen: () => 'restore' in sheet.dataset,
     onChange: () => onPan.forEach((f) => f()),
   });
+  // The résumé's turn depends on the composition, and cards.ts reads a print's resting turn from
+  // data-rotate.
+  const resume = document.querySelector<HTMLElement>('[data-resume-open]');
+  if (resume) {
+    const turn = cssNumber('--resume-rotate');
+    resume.dataset.rotate = String(Number.isFinite(turn) ? turn : RESUME_PLACE.rotate);
+  }
   const cards = createCards(sheet, canvas);
   createViewer(cards);
+  createResumeView(cards);
   const presentation = createPresentation({ viewport, sheet, start, setDown: cards.setDown });
   // The prints' images are sized for the opening scale and get bigger files after a pinch. The
   // row that starts off screen loads once the 3D objects have, so it doesn't hold them up.
@@ -405,8 +470,8 @@ const still = (name: keyof typeof stills) => {
 
   // The ID card starts first, since it's in the opening view. It can be moved anywhere on the
   // sheet, and presses that miss the card and strap still pan the sheet. The player's discs have
-  // buttons for the keyboard, and a live region says what's playing. The mug is only decoration,
-  // so a reader skips it. It starts last.
+  // buttons for the keyboard, and a live region says what's playing. The badge and the mug are only
+  // decoration, so a reader skips them. The mug starts last.
   const playerControls = document.querySelector<HTMLElement>('[data-player-controls]');
   const playerStatus = document.querySelector<HTMLElement>('[data-player-status]');
   const objects = [
@@ -429,6 +494,14 @@ const still = (name: keyof typeof stills) => {
           mountMusicPlayer(canvas, { view, place: places.musicPlayer, tracks: TRACKS, controls: playerControls!, status: playerStatus! }),
         ),
       also: [playerControls],
+    },
+    {
+      name: 'figma-badge',
+      arrive: 'set-down' as const,
+      canvas: document.querySelector<HTMLCanvasElement>('[data-figma-badge]'),
+      load: (canvas: HTMLCanvasElement) =>
+        import('../scripts/interactive/figma-badge').then(({ mountFigmaBadge }) => mountFigmaBadge(canvas, { view, place: places.figmaBadge })),
+      also: [],
     },
     {
       name: 'coffee-mug',
@@ -484,7 +557,7 @@ const still = (name: keyof typeof stills) => {
       background:
         linear-gradient(var(--paper-wash), var(--paper-wash)),
         var(--paper-tile) var(--color-page);
-      background-blend-mode: normal, multiply;
+      background-blend-mode: normal, var(--paper-blend);
       will-change: transform;
       /* Open on the name from the very first frame. The canvas script takes over with the same
          numbers once it loads, so nothing moves. Without this the sheet painted at its corner,

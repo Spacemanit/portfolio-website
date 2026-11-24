@@ -14,26 +14,32 @@
 import { resumePages } from '../../scripts/shared/resume-pages';
 
 interface Props {
-  /** Where its top-left corner lies on the sheet, in rem. */
-  x: number;
-  y: number;
-  rotate: number;
+  /**
+   * Where its top-left corner lies on the sheet, in rem, and its turn in degrees. Each may be a CSS
+   * expression, such as the place index.astro works out for the screen with a fallback.
+   */
+  x: number | string;
+  y: number | string;
+  rotate: number | string;
+  /** Sets it down with the prints when the page opens (present.ts). */
+  present?: boolean;
 }
 
-const { x, y, rotate } = Astro.props;
+const { x, y, rotate, present = false } = Astro.props;
 const first = resumePages[0];
 // The width follows from the height token and the page's own shape, so a page of another size
 // still lies right.
 const ratio = first.width / first.height;
-const style = `--x: ${x}; --y: ${y}; --r: ${rotate}deg; --page-ratio: ${ratio}`;
+const style = `--x: ${x}; --y: ${y}; --r: calc(${rotate} * 1deg); --page-ratio: ${ratio}`;
 ---
 
 <button
   class="resume"
   type="button"
   data-card="resume"
-  data-rotate={rotate}
+  data-rotate={typeof rotate === 'number' ? rotate : undefined}
   data-resume-open
+  data-present={present ? '' : undefined}
   aria-haspopup="dialog"
   draggable="false"
   style={style}
@@ -119,11 +125,11 @@ const style = `--x: ${x}; --y: ${y}; --r: ${rotate}deg; --page-ratio: ${ratio}`;
     }
 
     .edge-top {
-      bottom: 70%;
+      bottom: calc(100% - var(--resume-lifted-edge));
     }
 
     .edge-bottom {
-      top: 70%;
+      top: calc(100% - var(--resume-lifted-edge));
     }
 
     .art::after {

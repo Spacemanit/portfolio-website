@@ -1,8 +1,9 @@
 ---
-// Test page for the desk objects that aren't on the canvas yet: the résumé and the Figma badge.
-// They lie on a patch of the real canvas paper round the name and intro, beside the ID card and
-// the music player as size references, at the scale the opening would show them. ?scale= sets
-// that scale: 0.8 is the desktop opening, 0.56 a phone's.
+// Tuning page for the résumé and the Figma badge. They lie on a patch of the real canvas paper
+// round the name and intro, beside the ID card and the music player as size references, at the
+// scale the opening shows them. ?scale= sets
+// that scale: CANVAS_SCALE is the desktop opening, OPENING_FIT.minScale a phone's. Everything
+// sits where it does on the canvas, from the name's middle (canvas-layout.ts).
 //
 // The panel in the corner tunes their sizes. The résumé changes live. The badge is built once
 // from its tokens, so its values are kept in localStorage and the page reloads.
@@ -11,16 +12,19 @@ import RoleText from '../../components/shared/RoleText.astro';
 import ResumeSheet from '../../components/canvas/ResumeSheet.astro';
 import ResumeView from '../../components/canvas/ResumeView.astro';
 import { site } from '../../data/site';
+import { CANVAS_START, FIGMA_BADGE_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE, RESUME_PLACE } from '../../config/canvas-layout';
+import { CANVAS_SCALE, OPENING_FIT } from '../../config/canvas';
 import cardFront from '../../assets/objects/id-card-front.webp?url';
 import cardStrap from '../../assets/objects/lanyard-print.webp?url';
 
 // The patch of paper, in rem, and where the name block sits on it.
 const SHEET = { w: 160, h: 110 };
 const MID = { x: SHEET.w / 2, y: SHEET.h / 2 };
-// The proposed spots, from the middle of the name block. The résumé rises from under the intro,
-// a little left of centre, with only its header in the opening. The badge sits up and to the
-// right, where the Branding prints are on the canvas.
-const RESUME = { x: MID.x - 16, y: MID.y + 17, rotate: -2 };
+// Each place on the canvas, moved from round the canvas's name to round this patch's.
+const near = (p: { x: number; y: number }) => ({ x: MID.x + p.x - CANVAS_START.x, y: MID.y + p.y - CANVAS_START.y });
+const RESUME = near(RESUME_PLACE);
+const places = { card: near(ID_CARD_PLACE), player: near(MUSIC_PLAYER_PLACE), badge: near(FIGMA_BADGE_PLACE) };
+const scales = { desktop: CANVAS_SCALE, phone: OPENING_FIT.minScale };
 ---
 
 <Base title="Desk objects test" noindex>
@@ -32,6 +36,8 @@ const RESUME = { x: MID.x - 16, y: MID.y + 17, rotate: -2 };
     data-sheet-h={SHEET.h}
     data-mid-x={MID.x}
     data-mid-y={MID.y}
+    data-places={JSON.stringify(places)}
+    data-scale={scales.desktop}
   >
     <div class="sheet" data-desk-sheet style={`--sheet-w: ${SHEET.w}; --sheet-h: ${SHEET.h}`}>
       <div class="centre" style={`--mid-x: ${MID.x}; --mid-y: ${MID.y}`}>
@@ -43,7 +49,7 @@ const RESUME = { x: MID.x - 16, y: MID.y + 17, rotate: -2 };
       <canvas class="scene" data-music-player aria-hidden="true"></canvas>
       <canvas class="scene" data-figma-badge aria-hidden="true"></canvas>
       <div class="controls" data-player-controls></div>
-      <ResumeSheet x={RESUME.x} y={RESUME.y} rotate={RESUME.rotate} />
+      <ResumeSheet x={RESUME.x} y={RESUME.y} rotate={RESUME_PLACE.rotate} />
     </div>
     <p class="visually-hidden" data-player-status aria-live="polite"></p>
   </main>
@@ -68,8 +74,8 @@ const RESUME = { x: MID.x - 16, y: MID.y + 17, rotate: -2 };
     <fieldset>
       <legend>Scale</legend>
       <label><input type="radio" name="scale" value="1" /> 1</label>
-      <label><input type="radio" name="scale" value="0.8" /> Desktop opening (0.8)</label>
-      <label><input type="radio" name="scale" value="0.56" /> Phone opening (0.56)</label>
+      <label><input type="radio" name="scale" value={scales.desktop} /> Desktop opening ({scales.desktop})</label>
+      <label><input type="radio" name="scale" value={scales.phone} /> Phone opening ({scales.phone})</label>
     </fieldset>
     <div class="buttons">
       <button type="button" data-copy>Copy values</button>
@@ -96,7 +102,7 @@ const RESUME = { x: MID.x - 16, y: MID.y + 17, rotate: -2 };
 
   // The sheet is centred on the name block at the chosen scale, and doesn't pan.
   const params = new URLSearchParams(location.search);
-  const scale = Number(params.get('scale')) || 0.8;
+  const scale = Number(params.get('scale')) || Number(viewport.dataset.scale);
   const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
   const mid = { x: Number(viewport.dataset.midX), y: Number(viewport.dataset.midY) };
   const pan = { x: 0, y: 0 };
@@ -158,8 +164,8 @@ const RESUME = { x: MID.x - 16, y: MID.y + 17, rotate: -2 };
     location.reload();
   });
 
-  // The 3D objects, placed round the name block in rem. three.js is large, so it loads after the page has painted.
-  const at = (dx: number, dy: number) => ({ x: mid.x + dx, y: mid.y + dy });
+  // The 3D objects, where they lie on the canvas. three.js is large, so it loads after the page has painted.
+  const places = JSON.parse(viewport.dataset.places!);
   const card = document.querySelector<HTMLCanvasElement>('[data-id-card]')!;
   const player = document.querySelector<HTMLCanvasElement>('[data-music-player]')!;
   const badge = document.querySelector<HTMLCanvasElement>('[data-figma-badge]')!;
@@ -167,16 +173,16 @@ const RESUME = { x: MID.x - 16, y: MID.y + 17, rotate: -2 };
   const status = document.querySelector<HTMLElement>('[data-player-status]')!;
   const fronts = { front: card.dataset.front ?? '', strap: card.dataset.strap ?? '' };
   import('../../scripts/interactive/figma-badge')
-    .then(({ mountFigmaBadge }) => mountFigmaBadge(badge, { view, place: at(34, -14) }))
+    .then(({ mountFigmaBadge }) => mountFigmaBadge(badge, { view, place: places.badge }))
     .catch((e) => {
       console.error(e);
       badge.hidden = true;
     });
   import('../../scripts/interactive/id-card')
-    .then(({ mountIdCard }) => mountIdCard(card, { ...fronts, view, place: at(-40, -4) }))
+    .then(({ mountIdCard }) => mountIdCard(card, { ...fronts, view, place: places.card }))
     .catch(() => (card.hidden = true));
   import('../../scripts/interactive/music-player')
-    .then(({ mountMusicPlayer }) => mountMusicPlayer(player, { view, place: at(36, 14), tracks: TRACKS, controls, status }))
+    .then(({ mountMusicPlayer }) => mountMusicPlayer(player, { view, place: places.player, tracks: TRACKS, controls, status }))
     .catch(() => (player.hidden = true));
 </script>
 
