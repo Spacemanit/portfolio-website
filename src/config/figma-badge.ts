@@ -52,7 +52,7 @@ export const BADGE_METAL_ROUGHNESS = 0.1;
  * `saturate` multiplies the logo colours' saturation, `above` is how far over the pool's metal
  * floor it lies, and `grid` how finely its face is divided so the dome shading is smooth.
  */
-export const BADGE_ENAMEL = { roughness: 0.04, shine: 2.2, saturate: 1.25, above: 0.04, grid: 16 };
+export const BADGE_ENAMEL = { roughness: 0.09, shine: 2.2, saturate: 1.25, above: 0.04, grid: 16 };
 
 /**
  * Each enamel pool's meniscus, where it climbs the wall: how far in from the wall it curves, in
@@ -76,33 +76,13 @@ export const BADGE_SHADOW_PAD = 80;
 /**
  * The room the badge reflects (--badge-studio, a dark grey), so the black metal stays black and
  * the enamel keeps its colour. A bright window up and to the left draws the white line along each
- * wall's lit side and round each pool's edge, and a strip on the right catches the other side.
- * See `Panel` in desk.ts.
+ * wall's lit side and round each pool's edge, and a strip on the right catches the other side. A
+ * wide, dim box just off overhead lays a soft sheen across the enamel, brightest towards the top
+ * left, which slides as the badge leans. See `Panel` in desk.ts.
  */
-/**
- * Small lamps close overhead, which a glossy face shows as sharp white specks: in the sunk enamel,
- * along the walls' tops, and drifting across as the badge leans. They're real lights rather than
- * lamps in the room, because the room is blurred and a small lamp in it smears away. The domed
- * face turns each part of the badge to a different bit of the ceiling, so each lamp is placed
- * where one colour sees it: `angle` is how far it lies from straight up and `bearing` which way
- * (0 is up the page). Each is worked out for the badge resting at BADGE_REST_TILT and BADGE_ANGLE,
- * so a change to either moves the specks. `power` is kept low, so the lamps
- * add to the gloss and barely to the colour.
- */
-export const BADGE_GLINTS = {
-  power: 0.012,
-  lamps: [
-    { angle: 13.8, bearing: -68 },
-    { angle: 7.9, bearing: -30 },
-    { angle: 12.6, bearing: -109 },
-    { angle: 3.2, bearing: -132 },
-    { angle: 16.6, bearing: -143 },
-  ],
-};
-
 export const BADGE_STUDIO: Panel[] = [
   { angle: 26, bearing: -45, w: 20, h: 60, power: 10, spin: 40 },
-  { angle: 7, bearing: -40, w: 14, h: 14, power: 1.2 },
+  { angle: 15, bearing: -75, w: 30, h: 22, power: 3, spin: 30 },
   { angle: 34, bearing: 125, w: 8, h: 50, power: 2.5, spin: -30 },
   { angle: 80, bearing: 180, w: 120, h: 50, power: 0.2 },
 ];

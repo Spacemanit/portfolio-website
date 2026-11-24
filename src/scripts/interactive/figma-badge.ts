@@ -43,7 +43,6 @@ import {
   BADGE_ENAMEL_RASTER,
   BADGE_FILLET,
   BADGE_FOV,
-  BADGE_GLINTS,
   BADGE_FRICTION,
   BADGE_MAX_BUFFER_PIXELS,
   BADGE_MAX_PIXEL_RATIO,
@@ -321,13 +320,6 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
   const light = sunDirection();
   sunLight.position.set(light.x, light.y, light.z);
   scene.add(sunLight);
-  for (const { angle, bearing } of BADGE_GLINTS.lamps) {
-    const lamp = new THREE.DirectionalLight(0xffffff, Math.PI * BADGE_GLINTS.power);
-    const a = rad(angle);
-    const b = rad(bearing);
-    lamp.position.set(Math.sin(a) * Math.sin(b), Math.sin(a) * Math.cos(b), Math.cos(a));
-    scene.add(lamp);
-  }
 
   // The body, from the logo file's own curves. Each shape is a pool: a flat metal floor sunk below
   // the top, with a wall standing round it. Where two shapes meet, each wall reaches half a line
