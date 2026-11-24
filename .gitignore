@@ -30,8 +30,5 @@ npm-debug.log*
 research_notes/
 reports/
 
-# Drawn from the résumé PDF by scripts/render-resume.mjs before every build
-src/assets/resume/
-
 # KDE folder settings
 .directory

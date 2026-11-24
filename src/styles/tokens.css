@@ -482,7 +482,6 @@
        and opened out, so it lies in a shallow valley with its top and bottom edges lifted. Each
        half tilts --resume-fold off flat, and relaxes to --resume-fold-held while it's picked up.
        It's 1.4 times a print's height, since it's the one page a recruiter came for. */
-    /* RESUME_HEIGHT_REM in src/config/desk-objects.ts repeats it for the image size hint. */
     --resume-height: 20rem;
     --resume-fold: 7deg;
     --resume-fold-held: 1deg;

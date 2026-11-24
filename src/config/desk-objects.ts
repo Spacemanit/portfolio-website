@@ -54,12 +54,3 @@ export const STUDIO_SIZE = {
   'id-card': 128,
   'figma-badge': 128,
 };
-
-/**
- * The résumé's height on the sheet in rem, the same as --resume-height. Only the image size hint
- * reads it, at build time, where the token can't be read, so a change to one wants the other.
- */
-export const RESUME_HEIGHT_REM = 20;
-
-/** How long in ms the résumé's largest picture waits for the browser to be idle before it loads, at most. */
-export const RESUME_SHARPEN_WAIT = 2000;

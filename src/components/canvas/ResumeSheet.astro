@@ -9,12 +9,9 @@
 // the same light as the 3D objects: the lower half leans towards it, up the page, and the upper
 // half away, so it's a shade darker.
 //
-// The pictures of the pages are drawn from the PDF before every build (scripts/render-resume.mjs).
-import { Image } from 'astro:assets';
-import type { ImageMetadata } from 'astro';
-import { printSizes } from '../../scripts/shared/print-sizes';
-import { CANVAS_SCALE } from '../../config/canvas';
-import { RESUME_HEIGHT_REM } from '../../config/desk-objects';
+// The page is the PDF turned into an SVG (src/assets/resume/, see the README), so it stays sharp
+// at any zoom and weighs less than a picture would.
+import { resumePages } from '../../scripts/shared/resume-pages';
 
 interface Props {
   /** Where its top-left corner lies on the sheet, in rem. */
@@ -24,16 +21,11 @@ interface Props {
 }
 
 const { x, y, rotate } = Astro.props;
-const pages = Object.entries(import.meta.glob<{ default: ImageMetadata }>('../../assets/resume/page-*.png', { eager: true }))
-  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
-  .map(([, m]) => m.default);
-const first = pages[0];
+const first = resumePages[0];
 // The width follows from the height token and the page's own shape, so a page of another size
 // still lies right.
-// Letter paper's shape stands in if the pictures haven't been drawn.
-const ratio = first ? first.width / first.height : 8.5 / 11;
+const ratio = first.width / first.height;
 const style = `--x: ${x}; --y: ${y}; --r: ${rotate}deg; --page-ratio: ${ratio}`;
-const sizes = printSizes(RESUME_HEIGHT_REM * ratio, CANVAS_SCALE);
 ---
 
 <button
@@ -55,11 +47,7 @@ const sizes = printSizes(RESUME_HEIGHT_REM * ratio, CANVAS_SCALE);
       {
         ['top', 'bottom'].map((half) => (
           <span class={`half half-${half}`}>
-            {first ? (
-              <Image src={first} alt="" widths={[480, 800, 1200, 1600]} sizes={sizes} loading="eager" decoding="async" draggable="false" class="page" />
-            ) : (
-              <span class="page" />
-            )}
+            <img src={first.src} width={first.width} height={first.height} alt="" decoding="async" draggable="false" class="page" />
           </span>
         ))
       }

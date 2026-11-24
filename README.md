@@ -43,15 +43,14 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
 ├── astro.config.mjs               Astro config, MDX and the fonts API
 ├── postcss.config.mjs             Shares the @custom-media breakpoints in tokens.css
 ├── scripts/check-tokens.mjs       The token check in npm run check
-├── scripts/render-resume.mjs      Draws the résumé PDF's pages as pictures before dev and build
 ├── public/
-│   ├── Eklavya-Nathani-Resume.pdf The résumé download. Replace it and push, and the pictures follow
+│   ├── Eklavya-Nathani-Resume.pdf The résumé download
 │   ├── favicon.svg
 │   └── textures/                  Paper textures the /test page compares
 └── src/
     ├── assets/
     │   ├── projects/              Project images, one folder per project, optimised at build time
-    │   ├── resume/                The résumé's page pictures, generated and git-ignored
+    │   ├── resume/                The résumé's pages as SVGs, made from the PDF
     │   └── textures/              The canvas paper tile
     ├── components/
     │   ├── canvas/                WorkArea, WorkCard, WorkViewer (the full-screen view), ResumeSheet, ResumeView
@@ -115,6 +114,17 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
    ```
 
 3. To put it on the canvas, add it to a row in `src/config/canvas-layout.ts`. Its position and width are worked out from the image. A second print is `{ slug: 'my-project', print: 1 }`.
+
+## Updating the résumé
+
+The page on the desk and in the reading view is an SVG made from the PDF, so it stays sharp at any zoom. After replacing `public/Eklavya-Nathani-Resume.pdf`, remake the SVG (one file per page) and commit it with the PDF:
+
+```sh
+pdftocairo -svg -f 1 -l 1 public/Eklavya-Nathani-Resume.pdf src/assets/resume/page-1.svg
+perl -pi -e 's/(\d+\.\d{2})\d+/$1/g' src/assets/resume/page-1.svg
+```
+
+`pdftocairo` comes with poppler. The second line rounds the coordinates to two decimals, which cuts about a quarter of the file.
 
 ## Writing a case study
 

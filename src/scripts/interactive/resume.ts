@@ -4,8 +4,6 @@
 //
 // The view has an address (#resume), so the back button closes it and a shared link opens it.
 
-import { RESUME_SHARPEN_WAIT } from '../../config/desk-objects';
-
 interface CardLookup {
   pickUp: (el: HTMLElement) => Promise<void>;
   setDown: (el: HTMLElement, tilt: number) => void;
@@ -70,19 +68,4 @@ export function createResumeView(cards: CardLookup) {
   });
 
   if (location.hash === HASH) open({ push: false });
-
-  // The sheet's picture is sized for the opening scale, so zooming in, with the browser or a pinch,
-  // magnified a small file. It's the one page a visitor came to read, so once the page has loaded
-  // the largest file is fetched in the background. The browser keeps showing the small one until
-  // the large one has arrived. Both halves show the same file, so it downloads once.
-  const sharpen = () => {
-    for (const img of sheet.querySelectorAll('img')) {
-      const widths = img.srcset.split(',').map((c) => parseFloat(c.trim().split(/\s+/)[1]) || 0);
-      const widest = Math.max(...widths);
-      if (widest > 0) img.sizes = `${widest}px`;
-    }
-  };
-  const later = () => ('requestIdleCallback' in window ? requestIdleCallback(sharpen, { timeout: RESUME_SHARPEN_WAIT }) : setTimeout(sharpen, RESUME_SHARPEN_WAIT));
-  if (document.readyState === 'complete') later();
-  else addEventListener('load', later, { once: true });
 }
