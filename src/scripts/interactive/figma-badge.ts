@@ -453,7 +453,8 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
   };
   const enamelCtx = enamelCanvas.getContext('2d')!;
   drawCells(enamelCtx, richer);
-  // Each wall shades the pool on its far side from the sun, as far as its height throws a shadow.
+  // Each wall shades the pool on its far side from the sun, as far as its height throws a shadow,
+  // and the pool's edge against the wall facing the sun is tinted white.
   // The walls are everything that isn't a cell, padded past the picture so the outer rim casts too.
   // Their shadow is drawn from off the canvas so only the shadow lands, then laid over the enamel.
   {
@@ -469,21 +470,29 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
     wctx.translate(pad, pad);
     wctx.scale(w / logo.width, h / logo.height);
     for (const path of cellPaths) wctx.fill(path);
-    const shade = document.createElement('canvas');
-    shade.width = w;
-    shade.height = h;
-    const sctx = shade.getContext('2d')!;
-    const away = walls.width * 2;
-    sctx.shadowColor = readValue('--badge-wall-shadow');
-    sctx.shadowBlur = BADGE_WALL_SHADOW.blur * er;
+    // Casts the walls onto the enamel in `colour`, shifted by (dx, dy) picture px and blurred.
+    const cast = (colour: string, dx: number, dy: number, blur: number) => {
+      const shade = document.createElement('canvas');
+      shade.width = w;
+      shade.height = h;
+      const sctx = shade.getContext('2d')!;
+      const away = walls.width * 2;
+      sctx.shadowColor = colour;
+      sctx.shadowBlur = blur * er;
+      sctx.shadowOffsetX = away + dx;
+      sctx.shadowOffsetY = dy;
+      sctx.drawImage(walls, -away - pad, -pad);
+      enamelCtx.save();
+      enamelCtx.globalCompositeOperation = 'source-atop';
+      enamelCtx.drawImage(shade, 0, 0);
+      enamelCtx.restore();
+    };
     // A wall `rise` tall throws its shadow rise times the sun's lean, away from the sun.
-    sctx.shadowOffsetX = away - light.x * rise * er;
-    sctx.shadowOffsetY = light.y * rise * er;
-    sctx.drawImage(walls, -away - pad, -pad);
-    enamelCtx.save();
-    enamelCtx.globalCompositeOperation = 'source-atop';
-    enamelCtx.drawImage(shade, 0, 0);
-    enamelCtx.restore();
+    cast(readValue('--badge-wall-shadow'), -light.x * rise * er, light.y * rise * er, BADGE_WALL_SHADOW.blur);
+    // On the walls' other side the enamel climbs to meet them and faces the sun, so it carries a
+    // white tint along that edge.
+    const g = BADGE_WALL_SHADOW.glint;
+    cast(readValue('--badge-wall-glint'), light.x * rise * g.reach * er, -light.y * rise * g.reach * er, g.blur);
   }
   const enamelMap = new THREE.CanvasTexture(enamelCanvas);
   enamelMap.colorSpace = THREE.SRGBColorSpace;

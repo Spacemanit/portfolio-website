@@ -33,9 +33,11 @@ export const BADGE_WALL = { rise: 0.75, arc: 36, steps: 6, miter: 3 };
 
 /**
  * How soft the shadow each wall casts into the pool on its far side from the sun is, in sheet px.
- * How far it reaches follows from the wall's height and the sun.
+ * How far it reaches follows from the wall's height and the sun. `glint` is the white tint along
+ * the pool's edge on the other side: how far in it reaches, as a share of the shadow's length,
+ * and how soft it is, in sheet px.
  */
-export const BADGE_WALL_SHADOW = { blur: 1.2 };
+export const BADGE_WALL_SHADOW = { blur: 2.2, glint: { reach: 0.45, blur: 1 } };
 
 /**
  * How domed the face looks: the slope its normals reach at --badge-height's half from the middle.
