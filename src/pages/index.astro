@@ -35,18 +35,6 @@ import playerStill from '../assets/objects/stills/music-player.png';
 import cardStill from '../assets/objects/stills/id-card.png';
 import badgeStill from '../assets/objects/stills/figma-badge.png';
 
-interface Props {
-  /**
-   * A trial look, for the /test pages that compare directions on the real canvas. It goes on the
-   * html element as data-look, and tokens.css carries each look's values. Off on the home page.
-   */
-  look?: 'field' | 'board' | 'lamp';
-  /** Leaves the music player and its discs off the sheet. */
-  player?: boolean;
-}
-const { look, player = true } = Astro.props;
-const trial = look !== undefined;
-
 // One ink filter per text, so each can bleed by its own amount.
 const inks = ['name', 'role', 'intro'] as const;
 
@@ -72,17 +60,7 @@ const still = (name: keyof typeof stills) => {
 };
 ---
 
-<Base title={`${site.name}, ${site.role}`} chooseView={!trial} noindex={trial}>
-  {
-    look && (
-      <script slot="head" is:inline define:vars={{ look }}>
-        // ?board lays the field trial on the dark mount board too, so the two can be judged together.
-        var looks = [look];
-        if (look === 'field' && new URLSearchParams(location.search).has('board')) looks.push('board');
-        document.documentElement.dataset.look = looks.join(' ');
-      </script>
-    )
-  }
+<Base title={`${site.name}, ${site.role}`} chooseView>
   <!--
     The paper tile is a url() inside the stylesheet, so the browser would only find it once the CSS
     had been read. Asking for it here starts it alongside the CSS and the fonts.
@@ -264,19 +242,13 @@ const still = (name: keyof typeof stills) => {
           Promise.all(fonts.concat(window.sheetTile)).then(lift, lift);
         })();
       </script>
-      <slot name="work">{CANVAS_AREAS.map((area) => <WorkArea area={area} />)}</slot>
+      {CANVAS_AREAS.map((area) => <WorkArea area={area} />)}
       <!-- The mug comes first and the player before the ID card, so the card lies on top where they meet. -->
       <Image class="desk-still" {...still('coffee-mug')} densities={[1, 2]} alt="" loading="eager" data-still="coffee-mug" data-present />
       <canvas class="desk-object" data-coffee-mug data-present data-latte={latte} aria-hidden="true"></canvas>
-      {
-        player && (
-          <>
-            <Image class="desk-still" {...still('music-player')} densities={[1, 2]} alt="" loading="eager" data-still="music-player" data-present />
-            <canvas class="desk-object" data-music-player data-present aria-hidden="true" />
-            <div class="player-controls" data-player-controls />
-          </>
-        )
-      }
+      <Image class="desk-still" {...still('music-player')} densities={[1, 2]} alt="" loading="eager" data-still="music-player" data-present />
+      <canvas class="desk-object" data-music-player data-present aria-hidden="true"></canvas>
+      <div class="player-controls" data-player-controls></div>
       <!-- The badge lies above the discs and under the ID card. -->
       <Image class="desk-still" {...still('figma-badge')} densities={[1, 2]} alt="" loading="eager" data-still="figma-badge" data-present />
       <canvas class="desk-object" data-figma-badge data-present aria-hidden="true"></canvas>
@@ -300,7 +272,6 @@ const still = (name: keyof typeof stills) => {
     </div>
     <p class="visually-hidden" data-player-status aria-live="polite"></p>
   </main>
-  <slot name="over" />
   <!--
     Coming back from a case study, the sheet goes back to where the visitor was. This runs inline,
     as the page is read, so the first frame already shows that spot. The canvas script runs later
@@ -557,7 +528,7 @@ const still = (name: keyof typeof stills) => {
       background:
         linear-gradient(var(--paper-wash), var(--paper-wash)),
         var(--paper-tile) var(--color-page);
-      background-blend-mode: normal, var(--paper-blend);
+      background-blend-mode: normal, multiply;
       will-change: transform;
       /* Open on the name from the very first frame. The canvas script takes over with the same
          numbers once it loads, so nothing moves. Without this the sheet painted at its corner,
