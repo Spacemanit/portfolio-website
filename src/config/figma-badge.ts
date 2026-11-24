@@ -29,13 +29,13 @@ export const BADGE_CURVE_STEPS = 32;
  * side, built from `steps` pieces, so the side facing the light catches the window as a white line
  * and the far side falls dark. A corner tighter than `miter` times the wall width is cut short.
  */
-export const BADGE_WALL = { rise: 0.4, arc: 62, steps: 6, miter: 3 };
+export const BADGE_WALL = { rise: 0.75, arc: 36, steps: 6, miter: 3 };
 
 /**
- * The shadow each wall casts into the pool on its far side from the sun: how far it reaches and
- * how soft it is, in sheet px.
+ * How soft the shadow each wall casts into the pool on its far side from the sun is, in sheet px.
+ * How far it reaches follows from the wall's height and the sun.
  */
-export const BADGE_WALL_SHADOW = { reach: 0.9, blur: 1.4 };
+export const BADGE_WALL_SHADOW = { blur: 1.2 };
 
 /**
  * How domed the face looks: the slope its normals reach at --badge-height's half from the middle.
@@ -76,14 +76,16 @@ export const BADGE_SHADOW_PAD = 80;
 /**
  * The room the badge reflects (--badge-studio, a dark grey), so the black metal stays black and
  * the enamel keeps its colour. A bright window up and to the left draws the white line along each
- * wall's lit side and round each pool's edge, and a strip on the right catches the other side. A
+ * wall's lit side and round each pool's edge, with a broad box below it so the whole lit half of
+ * each wall's top catches it. A faint strip on the right keeps the far side dark but not dead. A
  * wide, dim box just off overhead lays a soft sheen across the enamel, brightest towards the top
  * left, which slides as the badge leans. See `Panel` in desk.ts.
  */
 export const BADGE_STUDIO: Panel[] = [
   { angle: 26, bearing: -45, w: 20, h: 60, power: 10, spin: 40 },
+  { angle: 42, bearing: -45, w: 60, h: 34, power: 7 },
   { angle: 15, bearing: -75, w: 30, h: 22, power: 3, spin: 30 },
-  { angle: 34, bearing: 125, w: 8, h: 50, power: 2.5, spin: -30 },
+  { angle: 34, bearing: 125, w: 8, h: 50, power: 0.6, spin: -30 },
   { angle: 80, bearing: 180, w: 120, h: 50, power: 0.2 },
 ];
 

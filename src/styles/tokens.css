@@ -474,10 +474,10 @@
        only its highlights show. */
     --badge-height: 8.5rem;
     --badge-thickness: 0.4rem;
-    --badge-margin: 0.14rem;
-    --badge-line: 0.12rem;
+    --badge-margin: 0.12rem;
+    --badge-line: 0.1rem;
     --badge-raise: 0.15rem;
-    --badge-wall-shadow: rgb(0 0 0 / 0.42);
+    --badge-wall-shadow: rgb(0 0 0 / 0.55);
     --badge-metal: #575757;
     --badge-studio: #3a3a3a;
 
