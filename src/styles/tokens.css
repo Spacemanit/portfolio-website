@@ -468,13 +468,16 @@
     /* The Figma badge, on /test/desk only for now. A die-cast souvenir magnet in the logo's shape:
        thin black metal walls round the edge (--badge-margin) and between the colours (--badge-line),
        with the official colours as glossy enamel. It's taller than a disc (5.63rem) so it isn't
-       taken for a fifth one. It rests on the magnet on its back, --badge-raise off the paper. The
-       room it reflects is dark, so the metal stays black and only its highlights show. */
+       taken for a fifth one. The enamel lies sunk between the walls, which cast
+       --badge-wall-shadow into it on the side away from the sun. It rests on the magnet on its
+       back, --badge-raise off the paper. The room it reflects is dark, so the metal stays black and
+       only its highlights show. */
     --badge-height: 8.5rem;
     --badge-thickness: 0.4rem;
-    --badge-margin: 0.12rem;
-    --badge-line: 0.08rem;
+    --badge-margin: 0.14rem;
+    --badge-line: 0.12rem;
     --badge-raise: 0.15rem;
+    --badge-wall-shadow: rgb(0 0 0 / 0.42);
     --badge-metal: #575757;
     --badge-studio: #3a3a3a;
 

@@ -24,10 +24,18 @@ export const BADGE_FILLET = 0.03;
 export const BADGE_CURVE_STEPS = 32;
 
 /**
- * The rounded-over rim, as a share of the thickness, and how many steps it's built from. The rim
- * is smoothed across, and only turns sharper than `crease` degrees (the square corners) stay sharp.
+ * The metal walls round each enamel pool. `rise` is how far they stand above the enamel, as a
+ * share of the thickness. Their tops are rounded over as an arc reaching `arc` degrees at each
+ * side, built from `steps` pieces, so the side facing the light catches the window as a white line
+ * and the far side falls dark. A corner tighter than `miter` times the wall width is cut short.
  */
-export const BADGE_BEVEL = { share: 0.42, segments: 6, crease: 40 };
+export const BADGE_WALL = { rise: 0.4, arc: 62, steps: 6, miter: 3 };
+
+/**
+ * The shadow each wall casts into the pool on its far side from the sun: how far it reaches and
+ * how soft it is, in sheet px.
+ */
+export const BADGE_WALL_SHADOW = { reach: 0.9, blur: 1.4 };
 
 /**
  * How domed the face looks: the slope its normals reach at --badge-height's half from the middle.
@@ -36,21 +44,21 @@ export const BADGE_BEVEL = { share: 0.42, segments: 6, crease: 40 };
 export const BADGE_DOME = 0.12;
 
 /** The black chrome: polished, so its walls show the room's highlights along their tops. */
-export const BADGE_METAL_ROUGHNESS = 0.18;
+export const BADGE_METAL_ROUGHNESS = 0.1;
 
 /**
  * The enamel: hard and glossy. `shine` strengthens its reflection past what plain enamel gives,
  * since souvenir enamel is photographed and seen under bright light and the gloss is the point.
- * `saturate` multiplies the logo colours' saturation, `above` is how far over the metal face it
- * lies, and `grid` how finely its face is divided so the dome shading is smooth.
+ * `saturate` multiplies the logo colours' saturation, `above` is how far over the pool's metal
+ * floor it lies, and `grid` how finely its face is divided so the dome shading is smooth.
  */
-export const BADGE_ENAMEL = { roughness: 0.07, shine: 2.2, saturate: 1.25, above: 0.04, grid: 16 };
+export const BADGE_ENAMEL = { roughness: 0.04, shine: 2.2, saturate: 1.25, above: 0.04, grid: 16 };
 
 /**
- * The rounded edge of each enamel pool: how far in from the wall it curves, in sheet px, how high
- * the pool swells, in sheet px, and how many picture pixels go to a sheet px in its normal map.
+ * Each enamel pool's meniscus, where it climbs the wall: how far in from the wall it curves, in
+ * sheet px, how high it climbs, in sheet px, and how many picture pixels go to a sheet px in its normal map.
  */
-export const BADGE_POOL = { radius: 3.5, depth: 2.4, raster: 4 };
+export const BADGE_POOL = { radius: 2.5, depth: 2, raster: 4 };
 
 /** How many picture pixels go to a sheet px in the enamel, enough to stay sharp when lifted on a dense screen. */
 export const BADGE_ENAMEL_RASTER = 8;
@@ -67,13 +75,34 @@ export const BADGE_SHADOW_PAD = 80;
 
 /**
  * The room the badge reflects (--badge-studio, a dark grey), so the black metal stays black and
- * the enamel keeps its colour. A bright window up and to the left draws the line of light along
- * each pool's edge, a small box just off overhead puts a soft sheen on the domed face, and a strip
- * on the right catches the other side. See `Panel` in desk.ts.
+ * the enamel keeps its colour. A bright window up and to the left draws the white line along each
+ * wall's lit side and round each pool's edge, and a strip on the right catches the other side.
+ * See `Panel` in desk.ts.
  */
+/**
+ * Small lamps close overhead, which a glossy face shows as sharp white specks: in the sunk enamel,
+ * along the walls' tops, and drifting across as the badge leans. They're real lights rather than
+ * lamps in the room, because the room is blurred and a small lamp in it smears away. The domed
+ * face turns each part of the badge to a different bit of the ceiling, so each lamp is placed
+ * where one colour sees it: `angle` is how far it lies from straight up and `bearing` which way
+ * (0 is up the page). Each is worked out for the badge resting at BADGE_REST_TILT and BADGE_ANGLE,
+ * so a change to either moves the specks. `power` is kept low, so the lamps
+ * add to the gloss and barely to the colour.
+ */
+export const BADGE_GLINTS = {
+  power: 0.012,
+  lamps: [
+    { angle: 13.8, bearing: -68 },
+    { angle: 7.9, bearing: -30 },
+    { angle: 12.6, bearing: -109 },
+    { angle: 3.2, bearing: -132 },
+    { angle: 16.6, bearing: -143 },
+  ],
+};
+
 export const BADGE_STUDIO: Panel[] = [
   { angle: 26, bearing: -45, w: 20, h: 60, power: 10, spin: 40 },
-  { angle: 7, bearing: -40, w: 14, h: 14, power: 4 },
+  { angle: 7, bearing: -40, w: 14, h: 14, power: 1.2 },
   { angle: 34, bearing: 125, w: 8, h: 50, power: 2.5, spin: -30 },
   { angle: 80, bearing: 180, w: 120, h: 50, power: 0.2 },
 ];

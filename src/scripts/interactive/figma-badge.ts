@@ -3,23 +3,24 @@
 // richer than the logo file's. It's a symbol of a tool Eklavya uses, so it opens nothing. It can be
 // picked up, leaned and thrown like a disc.
 //
-// The look is in the gloss. Each enamel pool swells up between its walls, so its rounded edge
-// catches the bright window in the room (BADGE_STUDIO) as a line of light, and the black metal
-// shows only its highlights. The face is also very slightly domed as a whole, so a lean sweeps the
-// reflections across it.
+// The look is in the walls and the gloss. The enamel lies sunk between metal walls that stand
+// sharp above it. Their tops are rounded over, so the side facing the light catches the bright
+// window in the room (BADGE_STUDIO) as a white line and the far side falls dark, and each wall
+// shades the pool beside it on the side away from the sun. The enamel climbs the walls a little
+// at its edge, where its gloss runs. The face is also very slightly domed as a whole, so a lean
+// sweeps the reflections across it.
 //
 // It rests on the magnet on its back, so it stands a little off the paper and tips onto one edge.
 // Its shadow is drawn for that height.
 //
-// The body is built from the logo file's own curves, each shape grown by --badge-margin and
-// extruded, so the edge is as smooth as the file. The enamel is the file drawn into a picture.
+// The body is built from the logo file's own curves, so the edge is as smooth as the file. The enamel is the file drawn into a picture.
 // The world is laid out like the other desk objects': one unit is one CSS px of the sheet at the
 // size the page opened at, origin at the sheet's top-left, y up, z towards the viewer, and the
 // paper at z = 0.
 
 import * as THREE from 'three';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
-import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import logoSource from '../../assets/objects/figma-logo.svg?raw';
 import { Spring } from './spring';
 import { impact, mugFootprint, mugSolid, pushBoxOffCircle } from './physics';
@@ -33,7 +34,6 @@ import { STUDIO_SIZE } from '../../config/desk-objects';
 import {
   BADGE_ANGLE,
   BADGE_ANTIALIAS_BELOW,
-  BADGE_BEVEL,
   BADGE_BOUNCE,
   BADGE_CURVE_STEPS,
   BADGE_DOME,
@@ -43,6 +43,7 @@ import {
   BADGE_ENAMEL_RASTER,
   BADGE_FILLET,
   BADGE_FOV,
+  BADGE_GLINTS,
   BADGE_FRICTION,
   BADGE_MAX_BUFFER_PIXELS,
   BADGE_MAX_PIXEL_RATIO,
@@ -59,6 +60,8 @@ import {
   BADGE_STUDIO,
   BADGE_VIEW_BLOCK,
   BADGE_VIEW_SPARE,
+  BADGE_WALL,
+  BADGE_WALL_SHADOW,
 } from '../../config/figma-badge';
 
 const NOT_OURS = `${CANVAS_NO_PAN}, [data-card], dialog`;
@@ -318,33 +321,108 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
   const light = sunDirection();
   sunLight.position.set(light.x, light.y, light.z);
   scene.add(sunLight);
+  for (const { angle, bearing } of BADGE_GLINTS.lamps) {
+    const lamp = new THREE.DirectionalLight(0xffffff, Math.PI * BADGE_GLINTS.power);
+    const a = rad(angle);
+    const b = rad(bearing);
+    lamp.position.set(Math.sin(a) * Math.sin(b), Math.sin(a) * Math.cos(b), Math.cos(a));
+    scene.add(lamp);
+  }
 
-  // The body: each of the logo's shapes from the file's own curves, grown by the border and
-  // extruded with a rounded-over rim. The shapes overlap where they meet, and their faces lie at the
-  // same height in the same metal, so together they read as one piece.
-  const bevel = T * BADGE_BEVEL.share;
+  // The body, from the logo file's own curves. Each shape is a pool: a flat metal floor sunk below
+  // the top, with a wall standing round it. Where two shapes meet, each wall reaches half a line
+  // into its neighbour, so between colours there's one wall a line wide. Round the outside the
+  // wall reaches out by the border instead, and its outer side runs down to the back.
+  const rise = T * BADGE_WALL.rise;
+  const floor = T / 2 - rise;
   const toWorld = (p: THREE.Vector2) => new THREE.Vector2((p.x - logo.width / 2) * s, (logo.height / 2 - p.y) * s);
-  const parts = new SVGLoader().parse(logoSource).paths.flatMap((path) =>
-    path.toShapes().map((shape) => {
-      const points = shape.getPoints(BADGE_CURVE_STEPS).map(toWorld);
-      if (points.length > 1 && points[0].distanceTo(points[points.length - 1]) < 1e-6) points.pop();
-      const part = new THREE.ExtrudeGeometry(new THREE.Shape(points), {
-        depth: T - bevel * 2,
-        bevelEnabled: true,
-        bevelThickness: bevel,
-        bevelSize: bevel,
-        // The rim's outer edge is the shape grown by the border.
-        bevelOffset: margin - bevel,
-        bevelSegments: BADGE_BEVEL.segments,
-        curveSegments: BADGE_CURVE_STEPS,
-      });
-      part.translate(0, 0, -(T - bevel * 2) / 2);
-      return part;
-    }),
-  );
-  // Smooth across the rounded rim and the curves, sharp at the square corners.
-  const bodyGeometry = mergeGeometries(parts.map((g) => toCreasedNormals(g, THREE.MathUtils.degToRad(BADGE_BEVEL.crease))));
-  parts.forEach((g) => g.dispose());
+  const shapes = new SVGLoader().parse(logoSource).paths.map((path) => path.toShapes()[0]);
+  const cellPaths = logo.paths.map((p) => new Path2D(p.d));
+  const probe = document.createElement('canvas').getContext('2d')!;
+  const inAnotherCell = (own: number, p: THREE.Vector2) =>
+    cellPaths.some((path, i) => i !== own && probe.isPointInPath(path, p.x / s + logo.width / 2, logo.height / 2 - p.y / s));
+  const floors: THREE.BufferGeometry[] = [];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  shapes.forEach((shape, own) => {
+    const ring = shape.getPoints(BADGE_CURVE_STEPS).map(toWorld);
+    if (ring.length > 1 && ring[0].distanceTo(ring[ring.length - 1]) < 1e-6) ring.pop();
+    const points = ring.filter((p, i) => p.distanceTo(ring[(i + 1) % ring.length]) > 1e-4);
+
+    const floorPart = new THREE.ExtrudeGeometry(new THREE.Shape(points), { depth: floor + T / 2, bevelEnabled: false, curveSegments: BADGE_CURVE_STEPS });
+    floorPart.translate(0, 0, -T / 2);
+    floorPart.deleteAttribute('uv');
+    floors.push(floorPart);
+
+    // Outward is to the right of the line's direction when it runs anticlockwise.
+    const n = points.length;
+    const turn = THREE.ShapeUtils.isClockWise(points) ? -1 : 1;
+    const outward = points.map((p, i) => {
+      const a = points[(i - 1 + n) % n];
+      const b = points[(i + 1) % n];
+      const n1 = new THREE.Vector2(p.y - a.y, a.x - p.x).normalize().multiplyScalar(turn);
+      const n2 = new THREE.Vector2(b.y - p.y, p.x - b.x).normalize().multiplyScalar(turn);
+      const mid = n1.clone().add(n2).normalize();
+      // A corner's offset is longer than the wall is wide, so both its sides stay the same width.
+      const stretch = Math.min(BADGE_WALL.miter, 1 / Math.max(1e-3, mid.dot(n1)));
+      return { dir: mid, stretch };
+    });
+    const shared = points.map((p, i) => inAnotherCell(own, p.clone().addScaledVector(outward[i].dir, line)));
+    // How far out the wall reaches at each point, eased along the line so it doesn't step where
+    // the outside meets a neighbour.
+    let reach = shared.map((inside) => (inside ? line / 2 : margin));
+    for (let pass = 0; pass < 2; pass++) reach = reach.map((r, i) => (reach[(i - 1 + n) % n] + r * 2 + reach[(i + 1) % n]) / 4);
+
+    // The wall's cross-section, from the pool's side to the outside, as offsets from the line and
+    // heights, each with its normal: straight up from the floor, over a rounded top, and down.
+    const arc = rad(BADGE_WALL.arc);
+    const section = (r: number) => {
+      const half = (r + line / 2) / 2;
+      const centre = r - half;
+      const radius = half / Math.sin(arc);
+      const drop = radius * (1 - Math.cos(arc));
+      const out: { d: number; z: number; nd: number; nz: number }[] = [];
+      const shoulder = T / 2 - drop;
+      out.push({ d: -line / 2, z: floor, nd: -1, nz: 0 }, { d: -line / 2, z: shoulder, nd: -1, nz: 0 });
+      for (let k = 0; k <= BADGE_WALL.steps; k++) {
+        const a = -arc + (2 * arc * k) / BADGE_WALL.steps;
+        out.push({ d: centre + radius * Math.sin(a), z: T / 2 - radius * (1 - Math.cos(a)), nd: Math.sin(a), nz: Math.cos(a) });
+      }
+      out.push({ d: r, z: shoulder, nd: 1, nz: 0 }, { d: r, z: -T / 2, nd: 1, nz: 0 });
+      return out;
+    };
+    const vertex = (i: number, v: { d: number; z: number; nd: number; nz: number }) => {
+      const { dir, stretch } = outward[i];
+      const p = points[i];
+      positions.push(p.x + dir.x * v.d * stretch, p.y + dir.y * v.d * stretch, v.z);
+      normals.push(dir.x * v.nd, dir.y * v.nd, v.nz);
+    };
+    const sections = reach.map(section);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const a = sections[i];
+      const b = sections[j];
+      for (let k = 0; k < a.length - 1; k++) {
+        // Skip the zero-width step where a side meets the rounded top: the two share a point.
+        if (a[k].d === a[k + 1].d && a[k].z === a[k + 1].z) continue;
+        // Wound so the faces look out of the wall whichever way the line runs.
+        const [p0, p1] = turn > 0 ? [j, i] : [i, j];
+        const [s0, s1] = turn > 0 ? [b, a] : [a, b];
+        vertex(p0, s0[k]);
+        vertex(p1, s1[k]);
+        vertex(p1, s1[k + 1]);
+        vertex(p0, s0[k]);
+        vertex(p1, s1[k + 1]);
+        vertex(p0, s0[k + 1]);
+      }
+    }
+  });
+  const walls = new THREE.BufferGeometry();
+  walls.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  walls.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  const bodyGeometry = mergeGeometries([...floors, walls]);
+  floors.forEach((g) => g.dispose());
+  walls.dispose();
   dome(bodyGeometry, H / 2);
   const metal = new THREE.MeshStandardMaterial({
     color: new THREE.Color(readValue('--badge-metal')),
@@ -381,13 +459,38 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
     c.setHSL(hsl.h, Math.min(1, hsl.s * BADGE_ENAMEL.saturate), hsl.l, THREE.SRGBColorSpace);
     return c.getStyle(THREE.SRGBColorSpace);
   };
-  drawCells(enamelCanvas.getContext('2d')!, richer);
+  const enamelCtx = enamelCanvas.getContext('2d')!;
+  drawCells(enamelCtx, richer);
+  // Each wall shades the pool on its far side from the sun. Everything outside a cell is filled with
+  // the cell cut out, clipped to the cell, so only its shadow, thrown away from the sun, lands in it.
+  // A shadow's offset and blur are in the picture's pixels, whatever the drawing's scale.
+  {
+    const sunAway = new THREE.Vector2(-light.x, light.y).normalize().multiplyScalar(BADGE_WALL_SHADOW.reach * er);
+    const ctx = enamelCtx;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.scale(enamelCanvas.width / logo.width, enamelCanvas.height / logo.height);
+    ctx.shadowColor = readValue('--badge-wall-shadow');
+    ctx.shadowBlur = BADGE_WALL_SHADOW.blur * er;
+    ctx.shadowOffsetX = sunAway.x;
+    ctx.shadowOffsetY = sunAway.y;
+    for (const path of cellPaths) {
+      ctx.save();
+      ctx.clip(path);
+      const around = new Path2D();
+      around.rect(-logo.width, -logo.height, logo.width * 3, logo.height * 3);
+      around.addPath(path);
+      ctx.fill(around, 'evenodd');
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   const enamelMap = new THREE.CanvasTexture(enamelCanvas);
   enamelMap.colorSpace = THREE.SRGBColorSpace;
   enamelMap.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
-  // Poured enamel swells into a rounded pool between the metal walls, which is where its gloss
-  // comes from: the reflection runs along the rounded edge of each pool. The pools are a blurred
+  // Poured enamel settles below the walls and climbs them a little at its edge, which is where its
+  // gloss comes from: the reflection runs along the curved rim of each pool. The pools are a blurred
   // copy of the cells, read as heights and turned into a normal map.
   const poolNormals = (() => {
     const pr = BADGE_POOL.raster;
@@ -414,9 +517,10 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
     const k = (BADGE_POOL.depth * pr) / 2;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        // The picture's y runs down and the face's up, so the y slope changes sign.
-        const nx = -(at(x + 1, y) - at(x - 1, y)) * k;
-        const ny = (at(x, y + 1) - at(x, y - 1)) * k;
+        // The pool is lowest in the middle and climbs where the blur fades, at the walls, so its
+        // height is one less the blurred value. The picture's y runs down and the face's up.
+        const nx = (at(x + 1, y) - at(x - 1, y)) * k;
+        const ny = -(at(x, y + 1) - at(x, y - 1)) * k;
         const len = Math.hypot(nx, ny, 1);
         const i = (y * w + x) * 4;
         out.data[i] = (nx / len) * 127.5 + 127.5;
@@ -445,7 +549,7 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
       depthWrite: false,
     }),
   );
-  enamel.position.z = T / 2 + BADGE_ENAMEL.above;
+  enamel.position.z = floor + BADGE_ENAMEL.above;
   enamel.renderOrder = 3;
 
   const badge = new THREE.Group();
