@@ -22,20 +22,27 @@ export function createResumeView(cards: CardLookup) {
   let pushed = false;
   let raised = false;
   let opening = false;
+  let closeRequested = false;
 
   const open = ({ push = true } = {}) => {
-    if (dialog.open) return;
+    // A work's view may have opened while the sheet was lifting. Two views mustn't stack.
+    if (document.querySelector('dialog[open]')) return false;
     // The pages are only put in the first time, so their pictures load when they're asked for.
     if (!body.childElementCount) body.append(template.content.cloneNode(true));
     dialog.showModal();
     dialog.scrollTop = 0;
     if (push) history.pushState({ resume: true }, '', HASH);
     pushed = push;
+    closeRequested = false;
+    return true;
   };
 
   // Going back closes it through popstate when opening added an entry, so the address and the
   // view always agree.
   const requestClose = () => {
+    // Already on its way out. Going back a second time would leave the site.
+    if (!dialog.open || closeRequested) return;
+    closeRequested = true;
     if (pushed) history.back();
     else dialog.close();
   };
@@ -46,7 +53,10 @@ export function createResumeView(cards: CardLookup) {
     requestClose();
   });
   dialog.addEventListener('close', () => {
-    if (location.hash === HASH) history.replaceState(history.state, '', location.pathname + location.search);
+    // If the view closed some other way while its entry is still on top, such as an Escape the
+    // browser wouldn't let be cancelled, go back over that entry rather than leave it behind.
+    if (pushed && !closeRequested) history.back();
+    else if (location.hash === HASH && !pushed) history.replaceState(history.state, '', location.pathname + location.search);
     pushed = false;
     if (raised) cards.setDown(sheet, 0);
     raised = false;
@@ -54,7 +64,11 @@ export function createResumeView(cards: CardLookup) {
   });
   window.addEventListener('popstate', () => {
     if (location.hash === HASH) open({ push: false });
-    else if (dialog.open) dialog.close();
+    else if (dialog.open) {
+      // The entry is gone already, so closing mustn't go back again.
+      pushed = false;
+      dialog.close();
+    }
   });
 
   sheet.addEventListener('click', () => {
@@ -63,7 +77,15 @@ export function createResumeView(cards: CardLookup) {
     raised = true;
     cards.pickUp(sheet).then(() => {
       opening = false;
-      open();
+      // A drag that started while it was coming up has the sheet now, so don't open under it.
+      if (sheet.classList.contains('is-held')) {
+        raised = false;
+        return;
+      }
+      if (!open()) {
+        raised = false;
+        cards.setDown(sheet, 0);
+      }
     });
   });
 
