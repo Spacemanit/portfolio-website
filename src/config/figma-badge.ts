@@ -1,6 +1,5 @@
 // Behaviour numbers for the Figma badge, a die-cast metal magnet in the shape of Figma's logo with
 // the colours in glossy enamel (src/scripts/interactive/figma-badge.ts). Its sizes and colours are in tokens.css.
-// It's on /test/desk only until it moves onto the canvas.
 
 import type { Panel } from '../scripts/interactive/desk';
 
@@ -65,6 +64,9 @@ export const BADGE_POOL = { radius: 2.5, depth: 2, raster: 4 };
 /** How many picture pixels go to a sheet px in the enamel, enough to stay sharp when lifted on a dense screen. */
 export const BADGE_ENAMEL_RASTER = 8;
 
+/** The most texture samples the enamel takes when the badge leans, so its colours stay crisp at a slant. */
+export const BADGE_ENAMEL_ANISOTROPY = 4;
+
 /**
  * Resting on the clutch on its back, it tips onto one edge by these degrees about the sheet's
  * axes. Positive x lifts the top, negative y lifts the left, towards the sun, so the raised rim
@@ -74,6 +76,15 @@ export const BADGE_REST_TILT = { x: 2, y: -3 };
 
 /** The room left round the badge's pre-drawn shadow for its blur, in CSS px. */
 export const BADGE_SHADOW_PAD = 80;
+
+/**
+ * The pre-drawn shadow: how far above the paper it lies, in sheet px, just enough not to flicker
+ * against it, and how many picture pixels go to a sheet px. A soft shadow needs few.
+ */
+export const BADGE_SHADOW = { z: 0.05, raster: 2 };
+
+/** How far in front of and behind the badge the camera sees, in sheet px, room for it lifted and leaning. */
+export const BADGE_CAMERA_DEPTH = 400;
 
 /**
  * The room the badge reflects (--badge-studio, a dark grey), so the black metal stays black and

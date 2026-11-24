@@ -34,12 +34,14 @@ import { STUDIO_SIZE } from '../../config/desk-objects';
 import {
   BADGE_ANGLE,
   BADGE_ANTIALIAS_BELOW,
+  BADGE_CAMERA_DEPTH,
   BADGE_BOUNCE,
   BADGE_CURVE_STEPS,
   BADGE_DOME,
   BADGE_DRAG_SMOOTHING,
   BADGE_EDGE_BOUNCE,
   BADGE_ENAMEL,
+  BADGE_ENAMEL_ANISOTROPY,
   BADGE_ENAMEL_RASTER,
   BADGE_FILLET,
   BADGE_FOV,
@@ -54,6 +56,7 @@ import {
   BADGE_PAN_QUIET,
   BADGE_POOL,
   BADGE_REST_TILT,
+  BADGE_SHADOW,
   BADGE_SHADOW_PAD,
   BADGE_SLEEP_SPEED,
   BADGE_STUDIO,
@@ -496,7 +499,7 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
   }
   const enamelMap = new THREE.CanvasTexture(enamelCanvas);
   enamelMap.colorSpace = THREE.SRGBColorSpace;
-  enamelMap.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  enamelMap.anisotropy = Math.min(BADGE_ENAMEL_ANISOTROPY, renderer.capabilities.getMaxAnisotropy());
 
   // Poured enamel settles below the walls and climbs them a little at its edge, which is where its
   // gloss comes from: the reflection runs along the curved rim of each pool. The pools are a blurred
@@ -572,10 +575,10 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
 
   // Its shadow, drawn once for resting and once for lifted, and cross-faded as it lifts.
   const pad = BADGE_SHADOW_PAD;
-  const shadowZ = 0.05;
+  const shadowZ = BADGE_SHADOW.z;
   const shadowGeometry = new THREE.PlaneGeometry(W + pad * 2, H + pad * 2);
   const shadowLayer = (layer: Shadow) => {
-    const scale = 2;
+    const scale = BADGE_SHADOW.raster;
     const c = document.createElement('canvas');
     c.width = Math.ceil((W + pad * 2) * scale);
     c.height = Math.ceil((H + pad * 2) * scale);
@@ -716,8 +719,8 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
     camera.aspect = viewW / viewH;
     const distance = viewH / 2 / Math.tan(rad(BADGE_FOV / 2));
     camera.position.set(viewX, viewY, distance);
-    camera.near = distance - 400;
-    camera.far = distance + 400;
+    camera.near = distance - BADGE_CAMERA_DEPTH;
+    camera.far = distance + BADGE_CAMERA_DEPTH;
     camera.updateProjectionMatrix();
     return true;
   }
