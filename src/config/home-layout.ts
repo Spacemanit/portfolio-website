@@ -1,5 +1,6 @@
-// The layout being tried on /test/overhaul. It replaces the rules in canvas-layout.ts with a few
-// fixed compositions, one for each type of screen, each placed by hand.
+// Where things sit on the home page's canvas: a few fixed compositions, one for each type of
+// screen, each placed by hand. canvas-layout.ts still holds the work sections and the print sizes
+// /test/desk is tuned at.
 //
 // A screen gets the composition for its shape (its width over its height). Each composition
 // has a frame, the patch of sheet in rem it was drawn for, and the sheet opens at the scale that
@@ -16,29 +17,29 @@
  * Where the opening's middle starts on the sheet. The page then cuts the sheet to what's on it and
  * moves this to match, so it only holds when the page's scripts don't run.
  */
-export const OVERHAUL_START = { x: 144, y: 75 };
+export const HOME_START = { x: 144, y: 75 };
 
 /**
  * The bare paper past the outermost thing, in rem, on every side and every screen. It's a little
  * over a print's height: enough that the edge of the sheet frames the work rather than crowding it,
  * and little enough that a pan past the last print soon meets the deckle.
  */
-export const OVERHAUL_MARGIN = 16;
+export const HOME_MARGIN = 16;
 
 /**
- * The prints at 0.85 of the home page's size on the sheet. The sheet opens about an eighth bigger
- * than the home page's on a laptop, so on screen they come out a little under the home page's.
+ * The prints at 0.85 of PRINT_HEIGHT in canvas-layout.ts. The sheet opens at about 0.9 on a laptop
+ * rather than 0.8, so on screen they come out a little under that size.
  */
-export const OVERHAUL_METRICS = { printHeight: 11.9, gap: 3.4, rowPitch: 20.4, headingToRow: 8.5 };
+export const HOME_METRICS = { printHeight: 11.9, gap: 3.4, rowPitch: 20.4, headingToRow: 8.5 };
 
 /**
  * How far the ID card is turned, anticlockwise, in degrees. It's the same on every screen because
  * the card's still picture is drawn turned, and there's one picture.
  */
-export const OVERHAUL_CARD_ANGLE = 28;
+export const HOME_CARD_ANGLE = 28;
 
 /** The scale is held between these, so a huge monitor doesn't blow the sheet up and a phone stays readable. */
-export const OVERHAUL_SCALE = { min: 0.5, max: 1 };
+export const HOME_SCALE = { min: 0.5, max: 1 };
 
 /**
  * A place on one axis. A plain number is that far from the middle of the screen. `{ side, inset }`
@@ -48,7 +49,7 @@ export const OVERHAUL_SCALE = { min: 0.5, max: 1 };
  */
 export type Axis = number | { side: -1 | 1; inset: number };
 
-export interface OverhaulComposition {
+export interface HomeComposition {
   /** Picked for screens whose width over height is at least this. The list is checked in order. */
   minAspect: number;
   /** The patch of sheet, in rem, the composition was drawn for. The opening scale fits it on the screen. */
@@ -72,8 +73,7 @@ export interface OverhaulComposition {
 
 // The compositions, widest first.
 //
-// Each frame is about 68rem tall on landscape screens, so a laptop opens at about 0.9, a little
-// closer than the home page, and there's less bare paper round everything.
+// Each frame is about 68rem tall on landscape screens, so a laptop opens at about 0.9.
 //
 // Nothing mirrors anything. The mug stands at the upper left, between the corner and the name. The
 // ID card hangs at the upper right, its strap looping up off the top. The résumé lies low and far
@@ -81,7 +81,7 @@ export interface OverhaulComposition {
 // objects are placed from the middle, so the group keeps its shape on every screen of a type. Only
 // the prints are placed from the sides, so half of the nearest one always shows. A section's two
 // rows sit a row apart, and the UI/UX rows sit a little higher than the Branding ones.
-export const OVERHAUL_LAYOUT: OverhaulComposition[] = [
+export const HOME_LAYOUT: HomeComposition[] = [
   {
     // Laptops, desktop monitors and ultrawides.
     minAspect: 1.6,
