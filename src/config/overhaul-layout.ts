@@ -12,8 +12,18 @@
 // takes the visitor back to. The name block sits a little above it (`nameY`), where the eye puts
 // the middle of a page.
 
-/** The middle of the screen at the opening, on the sheet. The sheet is --sheet-width by --sheet-height. */
+/**
+ * Where the opening's middle starts on the sheet. The page then cuts the sheet to what's on it and
+ * moves this to match, so it only holds when the page's scripts don't run.
+ */
 export const OVERHAUL_START = { x: 144, y: 75 };
+
+/**
+ * The bare paper past the outermost thing, in rem, on every side and every screen. It's a little
+ * over a print's height: enough that the edge of the sheet frames the work rather than crowding it,
+ * and little enough that a pan past the last print soon meets the deckle.
+ */
+export const OVERHAUL_MARGIN = 16;
 
 /**
  * The prints at 0.85 of the home page's size on the sheet. The sheet opens about an eighth bigger

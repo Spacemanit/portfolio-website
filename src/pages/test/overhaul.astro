@@ -8,7 +8,7 @@ import Base from '../../layouts/Base.astro';
 import RoleText from '../../components/shared/RoleText.astro';
 import { site } from '../../data/site';
 import { CANVAS_AREAS, type AreaPlace } from '../../config/canvas-layout';
-import { OVERHAUL_LAYOUT, OVERHAUL_METRICS, OVERHAUL_SCALE, OVERHAUL_START, type Axis } from '../../config/overhaul-layout';
+import { OVERHAUL_LAYOUT, OVERHAUL_MARGIN, OVERHAUL_METRICS, OVERHAUL_SCALE, OVERHAUL_START, type Axis } from '../../config/overhaul-layout';
 import { CANVAS_RESTORE_KEY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, OPENING_RELOAD_KEY, SHEET_COVER_MAX_WAIT } from '../../config/canvas';
 import WorkArea from '../../components/canvas/WorkArea.astro';
 import SoundToggle from '../../components/canvas/SoundToggle.astro';
@@ -170,20 +170,28 @@ const still = (name: keyof typeof stills) => {
         var round = function (v) { return Math.round(v * 100) / 100; };
         var along = function (a, half) { return typeof a === 'number' ? a : a.side * (half - a.inset); };
         var set = function (name, v) { root.style.setProperty('--' + name, round(v)); };
-        var put = function (name, place) {
-          set(name + '-x', start.x + along(place.x, halfX));
-          set(name + '-y', start.y + along(place.y, halfY));
+        // Everything is placed from the opening's middle, which sits at `start` on the sheet. The
+        // script at the end of the sheet calls this again once it knows how big the sheet must be.
+        var place = function (start) {
+          var put = function (name, p) {
+            set(name + '-x', start.x + along(p.x, halfX));
+            set(name + '-y', start.y + along(p.y, halfY));
+          };
+          put('id-card', c.idCard);
+          put('coffee-mug', c.coffeeMug);
+          put('figma-badge', c.figmaBadge);
+          put('resume', c.resume);
+          set('resume-rotate', c.resume.rotate);
+          set('name-y', start.y + c.nameY);
+          areas.forEach(function (a) {
+            set(a.id + '-dx', start.x + along(c[a.id].edge, halfX) - a.edge);
+            for (var r = 0; r < a.rows; r++) set(a.id + '-row-' + r, start.y + c[a.id].rows[r]);
+          });
+          set('opening-start-x', start.x);
+          set('opening-start-y', start.y);
         };
-        put('id-card', c.idCard);
-        put('coffee-mug', c.coffeeMug);
-        put('figma-badge', c.figmaBadge);
-        put('resume', c.resume);
-        set('resume-rotate', c.resume.rotate);
-        set('name-y', start.y + c.nameY);
-        areas.forEach(function (a) {
-          set(a.id + '-dx', start.x + along(c[a.id].edge, halfX) - a.edge);
-          for (var r = 0; r < a.rows; r++) set(a.id + '-row-' + r, start.y + c[a.id].rows[r]);
-        });
+        place(start);
+        window.overhaulOpening = { place: place, start: start, halfX: halfX, halfY: halfY, rem: rem };
         set('opening-scale', scale);
         root.style.setProperty('--view-width', w + 'px');
         root.style.setProperty('--view-height', h + 'px');
@@ -219,7 +227,7 @@ const still = (name: keyof typeof stills) => {
         document.documentElement.classList.add('is-presenting');
       })();
     </script>
-    <div class="sheet" data-sheet style={`--start-x: ${start.x}; --start-y: ${start.y}; --name-fallback-y: ${start.y + first.nameY}; --canvas-scale: var(--opening-scale, ${CANVAS_SCALE})`}>
+    <div class="sheet" data-sheet style={`--start-x: var(--opening-start-x, ${start.x}); --start-y: var(--opening-start-y, ${start.y}); --name-fallback-y: ${start.y + first.nameY}; --canvas-scale: var(--opening-scale, ${CANVAS_SCALE})`}>
       <!-- The middle of the opening view. The canvas opens on it and Home comes back to it. -->
       <div class="anchor" data-start aria-hidden="true"></div>
       <div class="centre" data-name-block>
@@ -268,7 +276,7 @@ const still = (name: keyof typeof stills) => {
           Promise.all(fonts.concat(window.sheetTile)).then(lift, lift);
         })();
       </script>
-      {areas.map((area) => <WorkArea area={area} metrics={OVERHAUL_METRICS} rowVars more={false} mirrorCaptions />)}
+      {areas.map((area) => <WorkArea area={area} metrics={OVERHAUL_METRICS} rowVars more={false} />)}
       <!-- The mug comes first, so the card lies on top where they meet. -->
       <Image class="desk-still" {...still('coffee-mug')} densities={[1, 2]} alt="" loading="eager" data-still="coffee-mug" data-present />
       <canvas class="desk-object" data-coffee-mug data-present data-latte={latte} aria-hidden="true"></canvas>
@@ -292,6 +300,40 @@ const still = (name: keyof typeof stills) => {
         present
       />
       <div class="edge" aria-hidden="true"></div>
+      <!--
+        Cuts the sheet to what's on it. Everything has been laid out by now but nothing painted, so
+        this measures the outline of the name, the prints, the objects' stills and the résumé, and
+        makes the sheet that outline plus OVERHAUL_MARGIN on every side, on every screen. The
+        opening's middle moves to match and everything is placed again from it. A sheet smaller
+        than the screen would be centred and miss the name, so on a screen wider or taller than the
+        work it reaches just past the screen's edge instead.
+      -->
+      <script is:inline define:vars={{ margin: OVERHAUL_MARGIN }}>
+        (function () {
+          var o = window.overhaulOpening;
+          var sheet = document.currentScript.parentElement;
+          if (!o) return;
+          var s = sheet.getBoundingClientRect();
+          var k = s.width / sheet.offsetWidth || 1;
+          var b = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+          sheet.querySelectorAll('.centre, .area .head, [data-card], .desk-still, [data-resume-open]').forEach(function (el) {
+            var r = el.getBoundingClientRect();
+            if (!r.width) return;
+            b.left = Math.min(b.left, (r.left - s.left) / k / o.rem - o.start.x);
+            b.top = Math.min(b.top, (r.top - s.top) / k / o.rem - o.start.y);
+            b.right = Math.max(b.right, (r.right - s.left) / k / o.rem - o.start.x);
+            b.bottom = Math.max(b.bottom, (r.bottom - s.top) / k / o.rem - o.start.y);
+          });
+          if (!isFinite(b.left)) return;
+          var reach = function (out, half) { return Math.max(out + margin, half + 2); };
+          var start = { x: reach(-b.left, o.halfX), y: reach(-b.top, o.halfY) };
+          var root = document.documentElement.style;
+          root.setProperty('--sheet-width', Math.ceil(start.x + reach(b.right, o.halfX)) + 'rem');
+          root.setProperty('--sheet-height', Math.ceil(start.y + reach(b.bottom, o.halfY)) + 'rem');
+          o.place(start);
+          o.start = start;
+        })();
+      </script>
     </div>
   </main>
   <!--
@@ -375,7 +417,7 @@ const still = (name: keyof typeof stills) => {
   const placeOf = (name: string) => {
     const x = cssNumber(`--${name}-x`);
     const y = cssNumber(`--${name}-y`);
-    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : OVERHAUL_START;
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: cssNumber('--opening-start-x') || OVERHAUL_START.x, y: cssNumber('--opening-start-y') || OVERHAUL_START.y };
   };
   const openScale = cssNumber('--opening-scale') || CANVAS_SCALE;
   const places = {
