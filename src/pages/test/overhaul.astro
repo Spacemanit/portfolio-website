@@ -427,11 +427,16 @@ const still = (name: keyof typeof stills) => {
   };
   setMugPlace(places.coffeeMug);
 
-  // Turning a touch screen can call for another composition. The 3D objects keep their places deep
-  // in their physics, so the page reloads instead, and skips the entrance. A mouse device keeps
-  // its composition, so resizing a window or docking dev tools never reloads it.
+  // Turning a touch screen, or unfolding one, can call for another composition. The 3D objects keep
+  // their places deep in their physics, so the page reloads instead, and skips the entrance. A mouse
+  // device keeps its composition, so resizing a window or docking dev tools never reloads it.
   if (matchMedia('(pointer: coarse)').matches) {
-    matchMedia('(orientation: portrait)').addEventListener('change', () => {
+    let settle = 0;
+    addEventListener('resize', () => {
+      clearTimeout(settle);
+      settle = window.setTimeout(recompose, 250);
+    });
+    const recompose = () => {
       const aspect = viewport.clientWidth / viewport.clientHeight;
       const next = OVERHAUL_LAYOUT.findIndex((c) => aspect >= c.minAspect);
       if (String(next) === document.documentElement.dataset.composition) return;
@@ -441,7 +446,7 @@ const still = (name: keyof typeof stills) => {
         // Without storage the entrance just plays again.
       }
       location.reload();
-    });
+    };
   }
 
   // SVG filter attributes can't read CSS variables, so the ink numbers are copied over from the

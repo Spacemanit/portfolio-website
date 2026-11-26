@@ -334,6 +334,21 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   });
 
   measure();
+  // When the window or a foldable's screen changes size, the spot that was in the middle stays in
+  // the middle. Without this the sheet kept its old offset from the top-left corner, so a narrower
+  // screen lost the name off its right side.
+  // It keeps its own record of the last size, since other listeners measure the new one first.
+  let lastW = vw;
+  let lastH = vh;
+  new ResizeObserver(() => {
+    const mx = (lastW / 2 - x) / scale;
+    const my = (lastH / 2 - y) / scale;
+    measure();
+    if (vw === lastW && vh === lastH) return;
+    lastW = vw;
+    lastH = vh;
+    centreOn(mx, my);
+  }).observe(viewport);
   sheet.style.transformOrigin = '0 0';
   // Apply the scale before the first centring, so the start element is measured at the size it will show.
   render();
