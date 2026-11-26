@@ -551,7 +551,7 @@
     --duration-sheet-cover: 420ms;
     --sheet-cover-fallback: 3s;
 
-    /* The buttons fixed in the screen's corners, such as Close and Mute. Their height is the
+    /* The buttons fixed in the screen's corners, such as Close. Their height is the
        minimum touch target. */
     --switcher-height: var(--target-min);
     --switcher-size: 1.0625rem;

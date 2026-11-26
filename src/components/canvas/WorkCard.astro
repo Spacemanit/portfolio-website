@@ -10,7 +10,7 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import type { CollectionEntry } from 'astro:content';
 import { STAND_IN_RATIO } from '../../config/canvas-layout';
-import { CANVAS_SCALE } from '../../config/canvas';
+import { HOME_SCALE } from '../../config/home-layout';
 import { printSizes } from '../../scripts/shared/print-sizes';
 
 interface Props {
@@ -42,8 +42,9 @@ const attrs: Record<string, string> = isCase
   ? { href: `/work/${project.id}/` }
   : { type: 'button', 'aria-haspopup': 'dialog', 'data-opens': project.id };
 if (!isCover) Object.assign(attrs, { tabindex: '-1', 'aria-hidden': 'true' });
-// Sized for the opening scale. A pinch raises it on the prints on screen (prints.ts).
-const sizes = printSizes(width, CANVAS_SCALE);
+// Sized for the largest opening scale, the one a big monitor gets, so prints are sharp there
+// from the start. A pinch raises it on the prints on screen (prints.ts).
+const sizes = printSizes(width, HOME_SCALE.max);
 const key = isCover ? project.id : `${project.id}-${print}`;
 const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: ${STAND_IN_RATIO}`;
 ---

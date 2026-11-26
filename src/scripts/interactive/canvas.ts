@@ -356,19 +356,28 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   if (options.restoreKey) {
     const key = options.restoreKey;
+    // The spot is kept from the opening's middle, which the home page sets per screen as it cuts the
+    // sheet, so coming back on a screen cut differently still lands on the same work.
+    const origin = () => {
+      const css = getComputedStyle(document.documentElement);
+      const rem = parseFloat(css.fontSize) || 16;
+      return { x: (Number(css.getPropertyValue('--opening-start-x')) || 0) * rem, y: (Number(css.getPropertyValue('--opening-start-y')) || 0) * rem };
+    };
     try {
       const saved = options.restoreWhen && !options.restoreWhen() ? null : JSON.parse(sessionStorage.getItem(key) ?? 'null');
       if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
         // The inline restore script in index.astro clamps the pinch the same way, so nothing moves when this takes over.
         if (Number.isFinite(saved.scale)) scale = Math.min(CANVAS_TOUCH_MAX_SCALE, Math.max(openScale, saved.scale));
-        centreOn(saved.x, saved.y);
+        const o = origin();
+        centreOn(saved.x + o.x, saved.y + o.y);
       }
     } catch {
       // A missing or broken saved spot just means the opening view.
     }
     window.addEventListener('pagehide', () => {
       try {
-        sessionStorage.setItem(key, JSON.stringify({ x: (vw / 2 - x) / scale, y: (vh / 2 - y) / scale, scale }));
+        const o = origin();
+        sessionStorage.setItem(key, JSON.stringify({ x: (vw / 2 - x) / scale - o.x, y: (vh / 2 - y) / scale - o.y, scale }));
       } catch {
         // Storage can be blocked. The visitor just lands in the middle next time.
       }

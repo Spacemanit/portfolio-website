@@ -7,10 +7,9 @@ import Base from '../layouts/Base.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
 import { CANVAS_AREAS, type AreaPlace } from '../config/canvas-layout';
-import { HOME_LAYOUT, HOME_MARGIN, HOME_METRICS, HOME_SCALE, HOME_START, type Axis } from '../config/home-layout';
+import { HOME_LAYOUT, HOME_MARGIN, HOME_METRICS, HOME_OVERREACH, HOME_SCALE, HOME_START, type Axis } from '../config/home-layout';
 import { CANVAS_RESTORE_KEY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, OPENING_RELOAD_KEY, SHEET_COVER_MAX_WAIT } from '../config/canvas';
 import WorkArea from '../components/canvas/WorkArea.astro';
-import SoundToggle from '../components/canvas/SoundToggle.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
 import ResumeSheet from '../components/canvas/ResumeSheet.astro';
 import ResumeView from '../components/canvas/ResumeView.astro';
@@ -188,7 +187,7 @@ const still = (name: keyof typeof stills) => {
           set('opening-start-y', start.y);
         };
         place(start);
-        window.homeOpening = { place: place, start: start, halfX: halfX, halfY: halfY, rem: rem };
+        window.homeOpening = { place: place, start: start, halfX: halfX, halfY: halfY, rem: rem, scale: scale };
         set('opening-scale', scale);
         root.style.setProperty('--view-width', w + 'px');
         root.style.setProperty('--view-height', h + 'px');
@@ -305,7 +304,7 @@ const still = (name: keyof typeof stills) => {
         than the screen would be centred and miss the name, so on a screen wider or taller than the
         work it reaches just past the screen's edge instead.
       -->
-      <script is:inline define:vars={{ margin: HOME_MARGIN }}>
+      <script is:inline define:vars={{ margin: HOME_MARGIN, overreach: HOME_OVERREACH }}>
         (function () {
           var o = window.homeOpening;
           var sheet = document.currentScript.parentElement;
@@ -322,11 +321,16 @@ const still = (name: keyof typeof stills) => {
             b.bottom = Math.max(b.bottom, (r.bottom - s.top) / k / o.rem - o.start.y);
           });
           if (!isFinite(b.left)) return;
-          var reach = function (out, half) { return Math.max(out + margin, half + 2); };
-          var start = { x: reach(-b.left, o.halfX), y: reach(-b.top, o.halfY) };
+          // The reach is measured against the whole screen as well as the window, so a window made
+          // bigger later still finds paper past its edge rather than the black behind the sheet.
+          var seen = function (half, px) { return Math.max(half, px / (2 * o.rem * o.scale)); };
+          var halfX = seen(o.halfX, screen.width);
+          var halfY = seen(o.halfY, screen.height);
+          var reach = function (out, half) { return Math.max(out + margin, half + overreach); };
+          var start = { x: reach(-b.left, halfX), y: reach(-b.top, halfY) };
           var root = document.documentElement.style;
-          root.setProperty('--sheet-width', Math.ceil(start.x + reach(b.right, o.halfX)) + 'rem');
-          root.setProperty('--sheet-height', Math.ceil(start.y + reach(b.bottom, o.halfY)) + 'rem');
+          root.setProperty('--sheet-width', Math.ceil(start.x + reach(b.right, halfX)) + 'rem');
+          root.setProperty('--sheet-height', Math.ceil(start.y + reach(b.bottom, halfY)) + 'rem');
           o.place(start);
           o.start = start;
         })();
@@ -359,6 +363,12 @@ const still = (name: keyof typeof stills) => {
       var at = isFinite(saved.scale) ? Math.min(maxScale, Math.max(open, saved.scale)) : open;
       var main = document.querySelector('[data-viewport]');
       var sheet = document.querySelector('[data-sheet]');
+      // The spot is kept from the opening's middle, because the sheet is cut differently on each
+      // screen and the middle moves with it.
+      var css = getComputedStyle(document.documentElement);
+      var rem = parseFloat(css.fontSize) || 16;
+      saved.x += (Number(css.getPropertyValue('--opening-start-x')) || 0) * rem;
+      saved.y += (Number(css.getPropertyValue('--opening-start-y')) || 0) * rem;
       sheet.dataset.restore = '';
       sheet.style.transform =
         'translate3d(' + (main.clientWidth / 2 - saved.x * at) + 'px, ' + (main.clientHeight / 2 - saved.y * at) + 'px, 0) scale(' + at + ')';
@@ -383,7 +393,6 @@ const still = (name: keyof typeof stills) => {
       e.viewTransition.finished.finally(() => named.forEach((i) => (i.style.viewTransitionName = '')));
     });
   </script>
-  <SoundToggle />
   <WorkViewer />
   <ResumeView />
 
@@ -399,7 +408,7 @@ const still = (name: keyof typeof stills) => {
   import { createPrints } from '../scripts/interactive/prints';
   import { readNumber } from '../scripts/shared/tokens';
   import { CANVAS_RESTORE_KEY, CANVAS_SCALE, OPENING_RELOAD_KEY } from '../config/canvas';
-  import { HOME_CARD_ANGLE, HOME_LAYOUT, HOME_START } from '../config/home-layout';
+  import { HOME_CARD_ANGLE, HOME_LAYOUT, HOME_RECOMPOSE, HOME_START } from '../config/home-layout';
   import { setMugPlace } from '../scripts/interactive/physics';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
@@ -431,12 +440,15 @@ const still = (name: keyof typeof stills) => {
     let settle = 0;
     addEventListener('resize', () => {
       clearTimeout(settle);
-      settle = window.setTimeout(recompose, 250);
+      settle = window.setTimeout(recompose, HOME_RECOMPOSE.settle);
     });
+    const pick = (aspect: number) => HOME_LAYOUT.findIndex((c) => aspect >= c.minAspect);
     const recompose = () => {
       const aspect = viewport.clientWidth / viewport.clientHeight;
-      const next = HOME_LAYOUT.findIndex((c) => aspect >= c.minAspect);
-      if (String(next) === document.documentElement.dataset.composition) return;
+      const current = Number(document.documentElement.dataset.composition);
+      const next = pick(aspect);
+      // The shape has to clear the line by the margin, checked in the direction it moved.
+      if (next === current || pick(next < current ? aspect - HOME_RECOMPOSE.margin : aspect + HOME_RECOMPOSE.margin) !== next) return;
       try {
         sessionStorage.setItem(OPENING_RELOAD_KEY, '1');
       } catch {

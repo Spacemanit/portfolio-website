@@ -38,6 +38,19 @@ export const HOME_METRICS = { printHeight: 11.9, gap: 3.4, rowPitch: 20.4, headi
  */
 export const HOME_CARD_ANGLE = 28;
 
+/**
+ * How far past the screen's edge the sheet reaches, in rem, when the work is narrower than the
+ * screen. Just enough that the deckle never shows as a line along the edge.
+ */
+export const HOME_OVERREACH = 2;
+
+/**
+ * Turning a touch screen reloads it in another composition. `settle` is how long the size must hold
+ * still first, in ms. `margin` is how far the shape must pass a composition's minAspect before it
+ * switches, so a toolbar sliding in near the line doesn't flip it back and forth.
+ */
+export const HOME_RECOMPOSE = { settle: 250, margin: 0.05 };
+
 /** The scale is held between these, so a huge monitor doesn't blow the sheet up and a phone stays readable. */
 export const HOME_SCALE = { min: 0.5, max: 1 };
 
