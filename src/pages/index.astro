@@ -433,22 +433,26 @@ const still = (name: keyof typeof stills) => {
   };
   setMugPlace(places.coffeeMug);
 
-  // Turning a touch screen, or unfolding one, can call for another composition. The 3D objects keep
-  // their places deep in their physics, so the page reloads instead, and skips the entrance. A mouse
-  // device keeps its composition, so resizing a window or docking dev tools never reloads it.
-  if (matchMedia('(pointer: coarse)').matches) {
-    let settle = 0;
-    addEventListener('resize', () => {
-      clearTimeout(settle);
-      settle = window.setTimeout(recompose, HOME_RECOMPOSE.settle);
-    });
+  // The opening is laid out for the size the page loaded at: the composition, the scale, and the
+  // prints measured from the screen's edges. Kept after a resize, a narrower window leaves the work
+  // where the wide one put it, far off past the edges, so the layout falls apart. The 3D objects
+  // keep their places deep in their physics and can't simply be moved, so once the size settles
+  // the page reloads laid out for the new size, skipping the entrance. An open work or the résumé
+  // reopens from the address.
+  {
+    const laidOut = { w: viewport.clientWidth, h: viewport.clientHeight };
+    const current = Number(document.documentElement.dataset.composition);
     const pick = (aspect: number) => HOME_LAYOUT.findIndex((c) => aspect >= c.minAspect);
     const recompose = () => {
-      const aspect = viewport.clientWidth / viewport.clientHeight;
-      const current = Number(document.documentElement.dataset.composition);
+      const w = viewport.clientWidth;
+      const h = viewport.clientHeight;
+      if (!w || !h) return;
+      const aspect = w / h;
       const next = pick(aspect);
-      // The shape has to clear the line by the margin, checked in the direction it moved.
-      if (next === current || pick(next < current ? aspect - HOME_RECOMPOSE.margin : aspect + HOME_RECOMPOSE.margin) !== next) return;
+      // A new composition has to clear the line by the margin, checked in the direction it moved.
+      const switches = next !== current && pick(next < current ? aspect - HOME_RECOMPOSE.margin : aspect + HOME_RECOMPOSE.margin) === next;
+      const resized = Math.abs(w - laidOut.w) >= HOME_RECOMPOSE.width || Math.abs(h - laidOut.h) >= HOME_RECOMPOSE.height;
+      if (!switches && !resized) return;
       try {
         sessionStorage.setItem(OPENING_RELOAD_KEY, '1');
       } catch {
@@ -456,6 +460,11 @@ const still = (name: keyof typeof stills) => {
       }
       location.reload();
     };
+    let settle = 0;
+    addEventListener('resize', () => {
+      clearTimeout(settle);
+      settle = window.setTimeout(recompose, HOME_RECOMPOSE.settle);
+    });
   }
 
   // SVG filter attributes can't read CSS variables, so the ink numbers are copied over from the

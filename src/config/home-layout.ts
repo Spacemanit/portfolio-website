@@ -45,11 +45,15 @@ export const HOME_CARD_ANGLE = 28;
 export const HOME_OVERREACH = 2;
 
 /**
- * Turning a touch screen reloads it in another composition. `settle` is how long the size must hold
- * still first, in ms. `margin` is how far the shape must pass a composition's minAspect before it
- * switches, so a toolbar sliding in near the line doesn't flip it back and forth.
+ * The opening is laid out once for the screen's size, so a real change of size reloads the page laid
+ * out afresh, on every device. `settle` is how long the size must hold still first, in ms, so
+ * dragging a window edge reloads once at the end. `margin` is how far the shape must pass a
+ * composition's minAspect before it switches, so a size near the line doesn't flip back and forth.
+ * Within one composition, the page reloads when the width moves by `width` px or the height by
+ * `height` px. The height allowance is larger than a phone's sliding toolbar, so that alone never
+ * reloads it.
  */
-export const HOME_RECOMPOSE = { settle: 250, margin: 0.05 };
+export const HOME_RECOMPOSE = { settle: 250, margin: 0.05, width: 32, height: 160 };
 
 /** The scale is held between these, so a huge monitor doesn't blow the sheet up and a phone stays readable. */
 export const HOME_SCALE = { min: 0.5, max: 1 };
