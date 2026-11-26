@@ -550,4 +550,48 @@
     --switcher-inset: 1rem;
     --switcher-padding: 1rem;
   }
+
+  /* The layout being tried on /test/overhaul (2026-11-24). The page puts data-layout="overhaul" on
+     the html element, so none of this reaches the home page until the trial is settled. */
+  :root[data-layout='overhaul'] {
+    /* A sheet 12rem narrower and 14rem shorter, so less of it is empty paper. */
+    --sheet-width: 288rem;
+    --sheet-height: 150rem;
+    /* More of the recycled board shows through the wash. */
+    --paper-grain: 0.84;
+
+    /* The name block at about 0.82 of the home page's size, on one rhythm: the role line sits
+       close under the name like a signature, and the intro is a clear step below it. */
+    --name-size: calc(var(--step-name) * 0.82);
+    --name-leading: 0.86;
+    --role-size: calc(var(--step-role) * 0.82);
+    --role-leading: 1.5;
+    --role-gap: 0.35em;
+    --intro-size: calc(var(--step-intro) * 0.82);
+    --intro-leading: 1.42;
+    --intro-width: 33rem;
+    --intro-gap: 1.6rem;
+    --intro-width-tall: 24rem;
+
+    /* Ink that soaks into paper rather than blurring on it: the edge frays into the fibres, the
+       stroke dries a shade darker at its rim, and its density wanders a little. Strength runs 0
+       to 1 and texture size 1 to 10, as before. */
+    --name-ink-strength: 1;
+    --name-ink-size: 3;
+    --role-ink-strength: 0.8;
+    --role-ink-size: 3;
+    --intro-ink-strength: 0.45;
+    --intro-ink-size: 2;
+    --ink-rim: 0.5;
+    --ink-mottle: 0.22;
+
+    /* Prints at 0.8 of their home size, with captions to match. */
+    --work-title-size: max(1.2rem, calc(0.95rem / var(--opening-scale, 0.8)));
+    --work-meta-size: max(0.9rem, calc(0.72rem / var(--opening-scale, 0.8)));
+
+    /* The ID card at 0.8 of its home size, strap and all, so it no longer outweighs the résumé
+       and the mug. */
+    --id-card-width: 8.5rem;
+    --lanyard-width: 1.6rem;
+  }
 }

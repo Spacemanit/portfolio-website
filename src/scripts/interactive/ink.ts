@@ -40,6 +40,7 @@ function scaledFilter(key: string, ratio: number) {
   for (const n of copy.querySelectorAll('feTurbulence')) times(n, 'baseFrequency', 1 / ratio);
   for (const n of copy.querySelectorAll('feDisplacementMap')) times(n, 'scale', ratio);
   for (const n of copy.querySelectorAll('feGaussianBlur')) times(n, 'stdDeviation', ratio);
+  for (const n of copy.querySelectorAll('feMorphology')) times(n, 'radius', ratio);
   live.after(copy);
   return id;
 }

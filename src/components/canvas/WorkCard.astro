@@ -18,14 +18,22 @@ interface Props {
   print: number;
   image?: ImageMetadata;
   x: number;
-  y: number;
+  /** A number of rem, or a CSS expression that comes to one. */
+  y: number | string;
   width: number;
   rotate: number;
   /** The print starts off screen, so its image waits until after the opening (prints.ts). */
   later?: boolean;
+  /** Show "Read the case study" under a case study's caption. */
+  more?: boolean;
+  /**
+   * Which side the caption lines up on. A section on the left of the name lines its captions up
+   * on the side facing the name, so a print half off screen still shows its title.
+   */
+  align?: 'start' | 'end';
 }
 
-const { project, print, image, x, y, width, rotate, later = false } = Astro.props;
+const { project, print, image, x, y, width, rotate, later = false, more = true, align = 'start' } = Astro.props;
 const d = project.data;
 const isCase = d.caseStudy;
 const isCover = print === 0;
@@ -77,10 +85,10 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
   </span>
   {
     isCover && (
-      <span class="caption">
+      <span class:list={['caption', { 'caption--end': align === 'end' }]}>
         <span class="title">{d.title}</span>
         {d.covers && <span class="meta">{d.covers}</span>}
-        {isCase && <span class="more">Read the case study</span>}
+        {isCase && more && <span class="more">Read the case study</span>}
       </span>
     )
   }
@@ -174,6 +182,10 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       display: block;
       margin-top: var(--work-caption-gap);
       line-height: var(--work-caption-leading);
+    }
+
+    .caption--end {
+      text-align: end;
     }
 
     .title {
