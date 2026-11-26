@@ -219,9 +219,8 @@
 
     /* Type: the EB Garamond, Homemade Apple and DM Sans variables come from the fonts API. */
     /* The name, role and intro steps grow with the window the page opened in. The canvas sets
-       --view-width once at load and keeps the composition it chose, so its text keeps its size
-       too: widening a tall window no longer grows the name past its narrow column. Pages that
-       don't set it follow the live window. */
+       --view-width at load and reloads after a real resize, so the text always matches the
+       composition it was laid out with. Pages that don't set it follow the live window. */
     --opening-vw: calc(var(--view-width, 100vw) / 100);
     --step-name: clamp(4.75rem, 2.7rem + 6.75 * var(--opening-vw), 9.5rem);
     --step-role: clamp(2.375rem, 1.7rem + 2 * var(--opening-vw), 3.2rem);

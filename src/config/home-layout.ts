@@ -45,11 +45,15 @@ export const HOME_CARD_ANGLE = 28;
 export const HOME_OVERREACH = 2;
 
 /**
- * Turning a touch screen reloads it in another composition. `settle` is how long the size must hold
- * still first, in ms. `margin` is how far the shape must pass a composition's minAspect before it
- * switches, so a toolbar sliding in near the line doesn't flip it back and forth.
+ * The opening is laid out once for the screen's size, so a real change of size reloads the page laid
+ * out afresh, on every device. `settle` is how long the size must hold still first, in ms, so
+ * dragging a window edge reloads once at the end. `margin` is how far the shape must pass a
+ * composition's minAspect before it switches, so a size near the line doesn't flip back and forth.
+ * Within one composition, the page reloads when the width moves by `width` px or the height by
+ * `height` px. The height allowance is larger than a phone's sliding toolbar, so that alone never
+ * reloads it.
  */
-export const HOME_RECOMPOSE = { settle: 250, margin: 0.05 };
+export const HOME_RECOMPOSE = { settle: 250, margin: 0.05, width: 32, height: 160 };
 
 /** The scale is held between these, so a huge monitor doesn't blow the sheet up and a phone stays readable. */
 export const HOME_SCALE = { min: 0.5, max: 1 };
@@ -122,7 +126,7 @@ export const HOME_LAYOUT: HomeComposition[] = [
     brand: { edge: { side: 1, inset: 8.5 }, rows: [-11, 9.4] },
   },
   {
-    // Tablets upright. The rows sit above and below the name block, so the prints peek in beside open paper.
+    // Tablets upright, and narrow desktop windows.
     minAspect: 0.7,
     frame: { w: 64, h: 92 },
     nameY: -4,
@@ -131,8 +135,8 @@ export const HOME_LAYOUT: HomeComposition[] = [
     coffeeMug: { x: -17, y: -25 },
     figmaBadge: { x: 17, y: 22 },
     resume: { x: -24, y: 14, rotate: -4 },
-    product: { edge: { side: -1, inset: 7 }, rows: [-40, 18] },
-    brand: { edge: { side: 1, inset: 7 }, rows: [-14, 30] },
+    product: { edge: { side: -1, inset: 7 }, rows: [-19, 1.4] },
+    brand: { edge: { side: 1, inset: 7 }, rows: [-13, 7.4] },
   },
   {
     // Phones upright. A phone shows about 40rem across, which is only the name and a little either
@@ -153,3 +157,33 @@ export const HOME_LAYOUT: HomeComposition[] = [
     brand: { edge: { side: 1, inset: -2 }, rows: [-15, 5.4] },
   },
 ];
+
+// The work always sits beside the name: UI/UX to the left, Branding to the right, level with it.
+// Compositions have drifted from that more than once, with rows spread above and below the name
+// so the work ended up in the corners. This check fails the build if any composition does it
+// again. Each section's rows must be one row apart, and the section, from its heading to the end
+// of its last caption, must have its middle within `HOME_BESIDE.reach` rem of the name's middle.
+// The edges must face the name from either side, too.
+export const HOME_BESIDE = { reach: 6, captionDepth: 5 };
+
+for (const c of HOME_LAYOUT) {
+  const where = `home-layout: the composition for minAspect ${c.minAspect}`;
+  for (const id of ['product', 'brand'] as const) {
+    const { rows } = c[id];
+    rows.forEach((top, i) => {
+      if (i > 0 && Math.abs(top - rows[i - 1] - HOME_METRICS.rowPitch) > 0.5) {
+        throw new Error(`${where} spreads the ${id} rows ${top - rows[i - 1]}rem apart. They must sit one row (${HOME_METRICS.rowPitch}rem) apart, beside the name.`);
+      }
+    });
+    const top = rows[0] - HOME_METRICS.headingToRow;
+    const bottom = rows[rows.length - 1] + HOME_METRICS.printHeight + HOME_BESIDE.captionDepth;
+    const off = (top + bottom) / 2 - c.nameY;
+    if (Math.abs(off) > HOME_BESIDE.reach) {
+      throw new Error(`${where} puts the ${id} section ${off.toFixed(1)}rem from the name's level. It must sit beside the name, within ${HOME_BESIDE.reach}rem.`);
+    }
+  }
+  const side = (a: Axis) => (typeof a === 'number' ? Math.sign(a) : a.side);
+  if (side(c.product.edge) !== -1 || side(c.brand.edge) !== 1) {
+    throw new Error(`${where} must put UI/UX to the left of the name and Branding to the right.`);
+  }
+}
