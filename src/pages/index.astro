@@ -654,8 +654,19 @@ const still = (name: keyof typeof stills) => {
     }
 
     /* The tall composition has 20rem or so either side of the name, so its column is narrower. */
+    /* The block widens with the intro so the paragraph keeps its measure, but never past 90% of
+       the paper in view, which on the narrowest phones would run the words to the screen's edges.
+       The name stays in the narrow column, so it still stacks on two lines. */
     :global([data-opening='tall']) .centre {
-      width: var(--intro-width-tall);
+      width: min(
+        max(var(--intro-width-tall), var(--intro-size) * var(--intro-measure-tall)),
+        var(--view-width, 100vw) / var(--opening-scale, 0.8) * 0.9
+      );
+    }
+
+    :global([data-opening='tall']) .t-name {
+      max-width: var(--intro-width-tall);
+      margin-inline: auto;
     }
 
     .t {

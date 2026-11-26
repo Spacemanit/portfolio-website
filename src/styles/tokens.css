@@ -326,7 +326,12 @@
     --role-slash-space: 0.12em;
     --intro-weight: 400;
     --intro-style: normal;
-    --intro-size: calc(var(--step-intro) * 0.82);
+    /* The intro sits on the sheet, which opens smaller on smaller screens, so like the work
+       captions it grows as the sheet shrinks and never shows smaller than --intro-on-screen. It's
+       the one paragraph on the opening that has to be read rather than recognised, so its floor
+       is close to body text. On a laptop the natural size is already above it and nothing changes. */
+    --intro-on-screen: 1.0625rem;
+    --intro-size: max(calc(var(--step-intro) * 0.82), calc(var(--intro-on-screen) / var(--opening-scale, 0.8)));
     --intro-leading: 1.42;
     --intro-tracking: 0em;
     --intro-width: 33rem;
@@ -368,13 +373,16 @@
        on screen than the -on-screen sizes. --opening-scale is set on the html element by the
        script at the top of the home page, and 0.8 is CANVAS_SCALE. */
     --work-title-on-screen: 0.95rem;
-    --work-meta-on-screen: 0.72rem;
+    --work-meta-on-screen: 0.8125rem;
     --work-title-size: max(1.2rem, calc(var(--work-title-on-screen) / var(--opening-scale, 0.8)));
     --work-title-leading: 1.25;
     --work-meta-size: max(0.9rem, calc(var(--work-meta-on-screen) / var(--opening-scale, 0.8)));
     /* The intro column in the tall (portrait) opening. It's in rem, since viewport units inside a
        scaled sheet shrink with the scale. */
+    /* The column is at least 24rem, and at least --intro-measure-tall ems of the intro, so when the
+       intro grows on a phone its lines keep about 38 characters instead of breaking every few words. */
     --intro-width-tall: 24rem;
+    --intro-measure-tall: 16.5;
     --work-caption-gap: 0.875rem;
     --work-caption-leading: 1.4;
     --work-more-gap: 0.125rem;
