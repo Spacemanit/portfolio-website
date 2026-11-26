@@ -19,6 +19,9 @@ import cardFront from '../../assets/objects/id-card-front.webp?url';
 import cardStrap from '../../assets/objects/lanyard-print.webp?url';
 import latte from '../../assets/objects/latte-banded.webp?url';
 import paperTile from '../../assets/textures/paper-recycled.webp?url';
+import oakTile from '../../assets/textures/wood-oak.webp?url';
+import walnutTile from '../../assets/textures/wood-walnut.webp?url';
+import clothTile from '../../assets/textures/bookcloth.webp?url';
 import { Image } from 'astro:assets';
 import homeStills from '../../data/desk-stills.json';
 import overhaulStills from '../../data/desk-stills-overhaul.json';
@@ -63,11 +66,29 @@ const still = (name: keyof typeof stills) => {
     style: `left: calc((var(--${name}-x, ${place.x}) + ${box.x}) * 1rem); top: calc((var(--${name}-y, ${place.y}) + ${box.y}) * 1rem); width: ${box.w}rem; height: ${box.h}rem`,
   };
 };
+
+// The grounds tried on this page (2026-11-26). The first is the paper as it is, and needs no ?ground=.
+const grounds = [
+  { id: 'paper', label: 'Paper', tile: paperTile },
+  { id: 'deep', label: 'Deeper paper', tile: paperTile },
+  { id: 'oak', label: 'Oak', tile: oakTile },
+  { id: 'walnut', label: 'Walnut', tile: walnutTile },
+  { id: 'cloth', label: 'Bookcloth', tile: clothTile },
+];
 ---
 
 
 <Base title={`${site.name}, ${site.role}`} noindex>
-  <script slot="head" is:inline>document.documentElement.dataset.layout = 'overhaul';</script>
+  <!--
+    The ground being tried comes from ?ground= (the switcher at the bottom left). It's set here,
+    before the first paint, and a switch reloads the page, because the 3D objects read their
+    shadow colour once as they're built.
+  -->
+  <script slot="head" is:inline define:vars={{ grounds: grounds.map((g) => g.id) }}>
+    document.documentElement.dataset.layout = 'overhaul';
+    var ground = new URLSearchParams(location.search).get('ground');
+    if (grounds.indexOf(ground) > 0) document.documentElement.dataset.ground = ground;
+  </script>
   <!--
     The paper tile is a url() inside the stylesheet, so the browser would only find it once the CSS
     had been read. Asking for it here starts it alongside the CSS and the fonts.
@@ -80,7 +101,7 @@ const still = (name: keyof typeof stills) => {
     lifts it in one fade once everything is in. Coming back from a case study or opening a work by
     its link there is no cover, since the browser's own transition needs the prints visible.
   -->
-  <script slot="head" is:inline define:vars={{ tile: paperTile }}>
+  <script slot="head" is:inline define:vars={{ tiles: Object.fromEntries(grounds.map((g) => [g.id, g.tile])) }}>
     (function () {
       if (location.hash && location.hash !== '#main') return;
       var activation = window.navigation && navigation.activation;
@@ -95,7 +116,7 @@ const still = (name: keyof typeof stills) => {
       // The sheet leaves the texture off until the whole tile has decoded. Otherwise, if the cover
       // has to lift first on a slow connection, the half-downloaded tile paints in strips.
       var img = new Image();
-      img.src = tile;
+      img.src = tiles[root.dataset.ground] || tiles.paper;
       window.sheetTile = img.decode().then(
         function () { root.classList.remove('is-paper-pending'); },
         function () { root.classList.remove('is-paper-pending'); },
@@ -387,6 +408,16 @@ const still = (name: keyof typeof stills) => {
     });
   </script>
   <SoundToggle />
+  <nav class="corner-patch grounds" aria-label="Ground">
+    {grounds.map((g) => <a href={g.id === 'paper' ? '?' : `?ground=${g.id}`} data-ground-link={g.id}>{g.label}</a>)}
+  </nav>
+  <script is:inline>
+    (function () {
+      var current = document.documentElement.dataset.ground || 'paper';
+      var link = document.querySelector('[data-ground-link="' + current + '"]');
+      if (link) link.setAttribute('aria-current', 'page');
+    })();
+  </script>
   <WorkViewer />
   <ResumeView />
 
@@ -591,8 +622,8 @@ const still = (name: keyof typeof stills) => {
       width: var(--sheet-width);
       height: var(--sheet-height);
       background:
-        linear-gradient(var(--paper-wash), var(--paper-wash)),
-        var(--paper-tile) var(--color-page);
+        linear-gradient(var(--ground-wash), var(--ground-wash)),
+        var(--ground-tile) var(--ground);
       background-blend-mode: normal, multiply;
       will-change: transform;
       /* Open on the name from the very first frame. The canvas script takes over with the same
@@ -619,7 +650,7 @@ const still = (name: keyof typeof stills) => {
       z-index: 1;
       inset: calc(var(--deckle-outset) * -1);
       border: var(--deckle-width) solid transparent;
-      border-image: var(--deckle-image) 192 / var(--deckle-width) round;
+      border-image: var(--ground-edge) 192 / var(--deckle-width) round;
       pointer-events: none;
     }
 
@@ -642,6 +673,53 @@ const still = (name: keyof typeof stills) => {
       text-align: var(--text-align);
       /* Multiply with the paper underneath, so the ink looks soaked in rather than laid on top. */
       mix-blend-mode: var(--ink-blend);
+    }
+
+    /* On a table or cloth the name block lies on a sheet of paper, cut a little past the text and
+       set down slightly crooked. It's inside the block, so it moves with it, and under the ink. */
+    .centre::before {
+      content: '';
+      display: var(--slip-display);
+      position: absolute;
+      z-index: -1;
+      inset: calc(var(--slip-pad-y) * -1) calc(var(--slip-pad-x) * -1);
+      background:
+        linear-gradient(var(--slip-wash), var(--slip-wash)),
+        var(--paper-tile) var(--slip-paper);
+      background-blend-mode: normal, multiply;
+      box-shadow: var(--shadow-rest-print);
+      rotate: var(--slip-turn);
+      --slip-wash: color-mix(in srgb, var(--slip-paper) calc((1 - var(--slip-grain)) * 100%), transparent);
+    }
+
+    /* Captions lie on the ground itself, so they take its text colours. */
+    .sheet :global(.area) {
+      --color-heading: var(--ground-heading);
+      --color-text: var(--ground-heading);
+      --color-muted: var(--ground-muted);
+      --color-link: var(--ground-heading);
+    }
+
+    /* The ground switcher. Only on this test page. */
+    .grounds {
+      inset-block-start: auto;
+      inset-inline-end: auto;
+      inset-block-end: max(var(--switcher-inset), env(safe-area-inset-bottom));
+      inset-inline-start: max(var(--switcher-inset), env(safe-area-inset-left));
+      z-index: 50;
+      flex-wrap: wrap;
+      max-width: calc(100vw - var(--switcher-inset) * 2);
+      gap: 0.5rem var(--space-inline);
+      padding-block: 0.75rem;
+      text-decoration: none;
+    }
+
+    .grounds a {
+      color: inherit;
+    }
+
+    .grounds a[aria-current] {
+      text-decoration: none;
     }
 
     /* The tall composition has 20rem or so either side of the name, so its column is narrower. */

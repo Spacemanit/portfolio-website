@@ -560,6 +560,81 @@
     /* More of the recycled board shows through the wash. */
     --paper-grain: 0.84;
 
+    /* The ground the sheet is, tried on /test/overhaul (2026-11-26) through ?ground=. Each is an
+       untinted tile multiplied into --ground, with --ground-grain of the tile showing through a
+       wash of plain colour, the way the paper always worked. On a table or cloth the name block
+       lies on a sheet of the deeper paper (--slip-*), so the ink still soaks into paper. Text on
+       the ground itself, the captions, takes --ground-heading and --ground-muted. */
+    --ground: var(--paper);
+    --ground-tile: var(--paper-tile);
+    --ground-grain: var(--paper-grain);
+    --ground-wash: color-mix(in srgb, var(--ground) calc((1 - var(--ground-grain)) * 100%), transparent);
+    --ground-edge: var(--deckle-image);
+    --ground-heading: var(--color-heading);
+    --ground-muted: var(--color-muted);
+    --color-sheet-cover: var(--ground);
+    /* The deeper, bluer paper from the contrast test, also the sheet under the name on a table. */
+    --paper-deep: #c3d4e6;
+    --slip-display: none;
+    --slip-paper: var(--paper-deep);
+    --slip-grain: 0.9;
+    --slip-pad-x: 3.5rem;
+    --slip-pad-y: 3rem;
+    --slip-turn: -1.2deg;
+  }
+
+  /* The paper one step deeper and bluer, with the name in ink rather than graphite, and the flecks
+     up. The contrast fix from the canvas space study. */
+  :root[data-layout='overhaul'][data-ground='deep'] {
+    --paper: var(--paper-deep);
+    --paper-grain: 0.92;
+    --color-name: var(--ink-warm-black);
+    --color-role: var(--ink-warm-black);
+    --color-intro: var(--ink-warm-black);
+    --shadow-color: rgb(30 34 44 / 0.26);
+  }
+
+  /* Tables and cloth. Shadows are a darker, stronger brown or blue black on each, so they still
+     read on a darker ground. The deckle is paper's edge, so a table just stops. */
+  :root[data-layout='overhaul']:is([data-ground='oak'], [data-ground='walnut'], [data-ground='cloth']) {
+    --ground-edge: none;
+    --slip-display: block;
+    --ink-blend: normal;
+    --color-name: var(--ink-warm-black);
+    --color-role: var(--ink-warm-black);
+    --color-intro: var(--ink-warm-black);
+  }
+
+  /* Light oak. Wood049 from ambientCG (CC0), in greyscale, a tile 64rem across. */
+  :root[data-layout='overhaul'][data-ground='oak'] {
+    --ground: #f3d2a2;
+    --ground-tile: url('../assets/textures/wood-oak.webp');
+    --ground-grain: 0.55;
+    --shadow-color: rgb(52 32 12 / 0.38);
+  }
+
+  /* Walnut. Wood027 from ambientCG (CC0), in greyscale. Captions go pale on it. */
+  :root[data-layout='overhaul'][data-ground='walnut'] {
+    --ground: #6e4c34;
+    --ground-tile: url('../assets/textures/wood-walnut.webp');
+    --ground-grain: 0.9;
+    --ground-heading: #efe8da;
+    --ground-muted: #cbbba5;
+    --shadow-color: rgb(18 9 3 / 0.62);
+  }
+
+  /* Ink-blue bookcloth, the linen that covers a hardback. Fabric036 from ambientCG (CC0). */
+  :root[data-layout='overhaul'][data-ground='cloth'] {
+    --ground: #34497c;
+    --ground-tile: url('../assets/textures/bookcloth.webp');
+    --ground-grain: 0.75;
+    --ground-heading: #ece9e1;
+    --ground-muted: #b9c2d8;
+    --shadow-color: rgb(6 10 28 / 0.58);
+  }
+
+  :root[data-layout='overhaul'] {
+
     /* The name block at about 0.82 of the home page's size, on one rhythm: the role line sits
        close under the name like a signature, and the intro is a clear step below it. */
     --name-size: calc(var(--step-name) * 0.82);
