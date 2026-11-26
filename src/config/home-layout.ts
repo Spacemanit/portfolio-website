@@ -124,11 +124,10 @@ export const HOME_LAYOUT: HomeComposition[] = [
   {
     // Phones upright. A phone shows about 40rem across, which is only the name and a little either
     // side, so the opening keeps to the name and a pinwheel of things cut by the edges: the mug in
-    // the top-left corner with its stain off screen, the card hanging top right, the caption-less
-    // Plenova labels print peeking in on the right, and the résumé rising from the bottom left with
-    // its header showing. The badge and the other rows lie just below, a swipe away. Nothing that
-    // shows can be a cut word, so a print peeks in only if it has no caption, and the section
-    // headings stay off screen.
+    // the top-left corner with its stain off screen, the card hanging top right, and the résumé
+    // rising from the bottom left with its header showing. The work sits beside the name as on
+    // every other screen, a swipe left or right away. Both sections start just off screen, since
+    // at this width any peek of a print would show part of a caption.
     minAspect: 0,
     frame: { w: 40, h: 80 },
     nameY: -4,
@@ -137,7 +136,7 @@ export const HOME_LAYOUT: HomeComposition[] = [
     coffeeMug: { x: { side: -1, inset: 2 }, y: { side: -1, inset: 3 } },
     figmaBadge: { x: 10, y: 19 },
     resume: { x: -18, y: 14, rotate: -4 },
-    product: { edge: { side: -1, inset: 13 }, rows: [70, 90.4] },
-    brand: { edge: { side: 1, inset: 4 }, rows: [29, 90] },
+    product: { edge: { side: -1, inset: -2 }, rows: [-24, -3.6] },
+    brand: { edge: { side: 1, inset: -2 }, rows: [-15, 5.4] },
   },
 ];
