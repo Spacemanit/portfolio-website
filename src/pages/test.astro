@@ -49,8 +49,9 @@ const texts = [
   </main>
 
   <!--
-    Ink filters, one per text so each can have its own strength. The displacement roughs up
-    the edges a touch, the blur lets them bleed, and a slow noise darkens spots where ink pools.
+    Ink filters, one per text so each can have its own strength. They're the home page's filter:
+    the edge frays into the paper's fibres, the stroke dries darker at its rim, and a slow noise
+    lightens patches where less ink took.
   -->
   <svg class="defs" aria-hidden="true" focusable="false">
     <!--
@@ -78,15 +79,27 @@ const texts = [
     {
       texts.map(({ key }) => (
         <filter id={`ink-${key}`} x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="4" result="grain" data-ink-grain={key} />
-          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.5" xChannelSelector="R" yChannelSelector="G" result="rough" data-ink-rough={key} />
-          <feGaussianBlur in="rough" stdDeviation="0.3" result="bleed" data-ink-bleed={key} />
-          <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="pool" />
-          <feColorMatrix in="pool" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 -0.1" result="poolAlpha" data-ink-pool={key} />
-          <feComposite in="poolAlpha" in2="bleed" operator="in" result="pooled" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="4" result="fibre" data-ink-part={`${key}-fibre`} />
+          <feDisplacementMap in="SourceGraphic" in2="fibre" scale="2" xChannelSelector="R" yChannelSelector="G" result="rough" data-ink-part={`${key}-rough`} />
+          <feGaussianBlur in="rough" stdDeviation="0.6" result="spread" data-ink-part={`${key}-spread`} />
+          <feComponentTransfer in="spread" result="solid">
+            <feFuncA type="linear" slope="40" intercept="0" />
+          </feComponentTransfer>
+          <feColorMatrix in="fibre" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" result="fibreAlpha" />
+          <feComposite in="spread" in2="fibreAlpha" operator="arithmetic" k1="0" k2="1" k3="0.5" k4="-0.25" result="frayed" data-ink-part={`${key}-fray`} />
+          <feComponentTransfer in="frayed" result="edge">
+            <feFuncA type="linear" slope="3" intercept="-0.9" />
+          </feComponentTransfer>
+          <feComposite in="solid" in2="edge" operator="in" result="ink" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="11" result="pool" />
+          <feColorMatrix in="pool" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.4 0 0 0 1.1" result="mottle" data-ink-part={`${key}-mottle`} />
+          <feComposite in="ink" in2="mottle" operator="in" result="mottled" />
+          <feMorphology in="ink" operator="erode" radius="0.8" result="core" data-ink-part={`${key}-core`} />
+          <feComposite in="ink" in2="core" operator="out" result="rim" />
+          <feColorMatrix in="rim" type="matrix" values="0.45 0 0 0 0  0 0.45 0 0 0  0 0 0.45 0 0  0 0 0 0.5 0" result="rimDark" data-ink-part={`${key}-rim`} />
           <feMerge>
-            <feMergeNode in="bleed" />
-            <feMergeNode in="pooled" />
+            <feMergeNode in="mottled" />
+            <feMergeNode in="rimDark" />
           </feMerge>
         </filter>
       ))
@@ -350,6 +363,7 @@ const texts = [
 
 <script>
   import { createCanvas } from '../scripts/interactive/canvas';
+  import { readNumber } from '../scripts/shared/tokens';
   import fontList from '../data/test-fonts.json';
   import paperList from '../data/test-papers.json';
 
@@ -582,10 +596,18 @@ const texts = [
       el.style.setProperty('--fx-sheen', String(0.22 * s));
     }
     if (t.effect === 'ink') {
-      document.querySelector(`[data-ink-grain="${k}"]`)?.setAttribute('baseFrequency', (2.4 / t.fxSize).toFixed(3));
-      document.querySelector(`[data-ink-rough="${k}"]`)?.setAttribute('scale', (4 * s).toFixed(2));
-      document.querySelector(`[data-ink-bleed="${k}"]`)?.setAttribute('stdDeviation', (0.6 * s).toFixed(2));
-      document.querySelector(`[data-ink-pool="${k}"]`)?.setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${(1.1 * s).toFixed(2)} ${(-0.25 * s).toFixed(2)}`);
+      // The same mapping as the home page's, so a value tuned here looks the same on /.
+      const part = (name: string) => document.querySelector(`[data-ink-part="${k}-${name}"]`);
+      const rim = readNumber('--ink-rim');
+      const mottle = readNumber('--ink-mottle');
+      part('fibre')?.setAttribute('baseFrequency', (2.4 / t.fxSize).toFixed(3));
+      part('rough')?.setAttribute('scale', (2.2 * s).toFixed(2));
+      part('spread')?.setAttribute('stdDeviation', (0.35 + 0.55 * s).toFixed(2));
+      part('fray')?.setAttribute('k3', (0.7 * s).toFixed(2));
+      part('fray')?.setAttribute('k4', (-0.35 * s).toFixed(2));
+      part('mottle')?.setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${(-2 * mottle).toFixed(2)} 0 0 0 ${(1 + 0.6 * mottle).toFixed(2)}`);
+      part('core')?.setAttribute('radius', (0.9 * s).toFixed(2));
+      part('rim')?.setAttribute('values', `0.45 0 0 0 0  0 0.45 0 0 0  0 0 0.45 0 0  0 0 0 ${rim.toFixed(2)} 0`);
     }
     for (const c of $$<HTMLInputElement>(`[data-fx-control="${k}"]`)) c.disabled = t.effect === 'none';
   };
@@ -1019,6 +1041,7 @@ const texts = [
     line-height: var(--role-leading);
     letter-spacing: var(--role-tracking);
     color: var(--color-role);
+    margin-top: var(--role-gap);
   }
 
   .t-short {

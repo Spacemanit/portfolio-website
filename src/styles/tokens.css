@@ -164,9 +164,10 @@
     /* 1. Raw values */
 
     /* Paper. The tile is untinted and --paper tints it through multiply. The tile is recycled
-       board with flecks, from ambientCG Paper002 (CC0), in greyscale. The stock is airmail blue:
-       cool, so the warm work images and the orange lanyard stand out against it. */
-    --paper: #dde6ee;
+       board with flecks, from ambientCG Paper002 (CC0), in greyscale. The stock is a deep airmail
+       blue: cool, so the warm work images and the orange lanyard stand out against it, and deep
+       enough that the ink-black name has real contrast on it (settled 2026-11-26). */
+    --paper: #afc4dd;
     --paper-tile: url('../assets/textures/paper-recycled.webp');
     --paper-slip: #fffaf0;
     --black: #000000;
@@ -239,9 +240,9 @@
     --color-page: var(--paper);
     --color-text: var(--ink-warm-black);
     --color-muted: var(--graphite-mid);
-    --color-name: var(--graphite-hb);
-    --color-role: var(--graphite-hb);
-    --color-intro: var(--graphite-6b);
+    --color-name: var(--ink-warm-black);
+    --color-role: var(--ink-warm-black);
+    --color-intro: var(--ink-warm-black);
     --color-link: var(--graphite-6b);
     /* Headings are the same grey-black as the text. Only some sub-headings may turn blue later. */
     --color-heading: var(--color-text);
@@ -269,7 +270,7 @@
     --measure: 62ch;
     --target-min: 2.75rem;
     --radius-patch: 0.75rem;
-    /* Work images are prints, so their corners are square everywhere: canvas, simple view,
+    /* Work images are prints, so their corners are square everywhere: canvas,
        the full-screen view and case studies. */
     --radius-card: 0;
     --radius-print: 0;
@@ -290,9 +291,9 @@
     /* 3. Components */
 
     /* The paper. Grain runs 0 to 1: how much of the recycled board texture shows through the wash
-       of plain paper laid over it. At full strength the flecks read as dirt next to the work, and
-       at half the blue stock looked flat. */
-    --paper-grain: 0.68;
+       of plain paper laid over it. On the deeper stock most of the flecks can show without
+       reading as dirt next to the work. */
+    --paper-grain: 0.92;
     --paper-wash: color-mix(in srgb, var(--paper) calc((1 - var(--paper-grain)) * 100%), transparent);
     /* The sheet ends in the feathered edge of handmade paper. The image is black past the edge and
        clear inside, drawn as a border, and the paper's edge runs at 72% of its width, so the
@@ -306,46 +307,52 @@
     --rule: var(--color-rule);
     --rule-width: 1px;
 
-    /* The name block on the canvas, as tuned on /test on 2026-11-18, second round. Sizes are the
-       full-size picks and shrink on small screens. Leading is a ratio of the size. */
+    /* The name block, at about 0.82 of the size tuned on /test on 2026-11-18. The role line sits
+       close under the name like a signature, and the intro is a clear step below it. Sizes shrink
+       on small screens. Leading is a ratio of the size. */
     --name-weight: 400;
     --name-style: italic;
-    --name-size: var(--step-name);
-    --name-leading: 0.82;
+    --name-size: calc(var(--step-name) * 0.82);
+    --name-leading: 0.86;
     --name-tracking: -0.01em;
     --role-weight: 400;
     --role-style: normal;
-    --role-size: var(--step-role);
-    --role-leading: 2.5;
+    --role-size: calc(var(--step-role) * 0.82);
+    --role-leading: 1.5;
+    --role-gap: 0.35em;
     --role-tracking: 0em;
     /* Room before the "I" and either side of the slash in "UI/UX", so the letters don't run together. */
     --role-i-space: 0.1em;
     --role-slash-space: 0.12em;
     --intro-weight: 400;
     --intro-style: normal;
-    --intro-size: var(--step-intro);
-    --intro-leading: 1.3;
+    --intro-size: calc(var(--step-intro) * 0.82);
+    --intro-leading: 1.42;
     --intro-tracking: 0em;
-    --intro-width: 46rem;
-    --intro-gap: 1.5rem;
+    --intro-width: 33rem;
+    --intro-gap: 1.6rem;
     --text-align: center;
 
-    /* Ink on the name block. Strength runs 0 to 1 and texture size 1 to 10, as on /test. */
+    /* Ink on the name block that soaks into the paper rather than blurring on it: the edge frays
+       into the fibres, the stroke dries a shade darker at its rim, and its density wanders a
+       little. Strength runs 0 to 1 and texture size 1 to 10. */
     --name-ink-strength: 1;
-    --name-ink-size: 4;
-    --role-ink-strength: 1;
-    --role-ink-size: 10;
-    --intro-ink-strength: 0.31;
-    --intro-ink-size: 6;
+    --name-ink-size: 3;
+    --role-ink-strength: 0.8;
+    --role-ink-size: 3;
+    --intro-ink-strength: 0.45;
+    --intro-ink-size: 2;
+    --ink-rim: 0.5;
+    --ink-mottle: 0.22;
     /* The text block multiplies into the paper. The paper texture isn't laid back over the ink. */
     --ink-blend: multiply;
     --ink-lift: 0;
     --ink-under: on;
 
-    /* The canvas sheet. It's in rem, so the layout in src/config/canvas-layout.ts keeps its shape
-       on every screen. At the opening 80% that's about 2.1 screens of a 1920px laptop across and 2.3 down. */
-    --sheet-width: 300rem;
-    --sheet-height: 164rem;
+    /* The canvas sheet, in rem. The home page cuts it to what's on it once the page has laid out
+       (HOME_MARGIN in src/config/home-layout.ts), so this size only holds without its scripts. */
+    --sheet-width: 288rem;
+    --sheet-height: 150rem;
     --canvas-edge: 12rem;
     --canvas-fit-margin: 2rem;
     --canvas-key-step: 6rem;
@@ -356,18 +363,18 @@
     --area-heading-size: 2.25rem;
     --area-heading-leading: 1.1;
     --area-line-gap: 0.25rem;
-    /* Smaller screens open the sheet smaller (OPENING_FIT in src/config/canvas.ts), down to about
-       0.56. The work's type grows as the sheet shrinks, so it never shows smaller on screen than
-       the -on-screen sizes. --opening-scale is set on the html element by the script at the top of
-       the home page, and 0.8 is CANVAS_SCALE. */
-    --work-title-on-screen: 1.05rem;
-    --work-meta-on-screen: 0.75rem;
-    --work-title-size: max(1.45rem, calc(var(--work-title-on-screen) / var(--opening-scale, 0.8)));
+    /* Each screen opens the sheet at the scale that fits its composition (HOME_SCALE in
+       src/config/home-layout.ts). The captions grow as the sheet shrinks, so they never show smaller
+       on screen than the -on-screen sizes. --opening-scale is set on the html element by the
+       script at the top of the home page, and 0.8 is CANVAS_SCALE. */
+    --work-title-on-screen: 0.95rem;
+    --work-meta-on-screen: 0.72rem;
+    --work-title-size: max(1.2rem, calc(var(--work-title-on-screen) / var(--opening-scale, 0.8)));
     --work-title-leading: 1.25;
-    --work-meta-size: max(1rem, calc(var(--work-meta-on-screen) / var(--opening-scale, 0.8)));
+    --work-meta-size: max(0.9rem, calc(var(--work-meta-on-screen) / var(--opening-scale, 0.8)));
     /* The intro column in the tall (portrait) opening. It's in rem, since viewport units inside a
        scaled sheet shrink with the scale. */
-    --intro-width-tall: 28rem;
+    --intro-width-tall: 24rem;
     --work-caption-gap: 0.875rem;
     --work-caption-leading: 1.4;
     --work-more-gap: 0.125rem;
@@ -416,11 +423,11 @@
        object's own colour, the same way colour on the sheet comes from the work images. The strap
        is narrower than a real 20 mm one so it doesn't outweigh the card. Its shadows are the one
        shadow, for the card's thickness at rest and --lift-height when it's picked up. */
-    --id-card-width: 10.625rem;
+    --id-card-width: 8.5rem;
     --id-card-thickness: 0.16rem;
     --id-card-edge: var(--pvc-white);
     --id-card-metal: var(--nickel);
-    --lanyard-width: 2rem;
+    --lanyard-width: 1.6rem;
     --lanyard-color: var(--codechef-orange);
     --lanyard-print: var(--codechef-print);
     /* How high the strap's shade is cast from. It lies on the paper, but it's never quite flat,
@@ -544,56 +551,11 @@
     --duration-sheet-cover: 420ms;
     --sheet-cover-fallback: 3s;
 
-    /* The view switcher, fixed in the bottom corner. Its height is the minimum touch target. */
+    /* The buttons fixed in the screen's corners, such as Close. Their height is the
+       minimum touch target. */
     --switcher-height: var(--target-min);
     --switcher-size: 1.0625rem;
     --switcher-inset: 1rem;
     --switcher-padding: 1rem;
-  }
-}
-
-/* Trial looks for /test/field, /test/board and /test/lamp. index.astro puts the look on the html
-   element as data-look. None of these apply on the home page. If a look is picked, its values
-   replace the ones above and this block goes. */
-@layer tokens {
-  :root {
-    /* How the paper tile is laid into the paper colour. */
-    --paper-blend: multiply;
-  }
-
-  /* Dark mount board, the stiff card work is mounted on for a crit. A blue-black, so it stays a
-     stationery colour, with the board's fibres lifted a little through soft light rather than
-     multiplied, which would lose them in the dark. The name block is light ink. */
-  :root[data-look~='board'] {
-    --paper: #141a24;
-    --paper-blend: soft-light;
-    --paper-grain: 0.55;
-    --board-ink: #e3e6e9;
-    --board-ink-soft: #c9ced4;
-    --board-muted: #a3acb7;
-    --color-text: var(--board-ink);
-    --color-heading: var(--board-ink);
-    --color-name: var(--board-ink);
-    --color-role: var(--board-ink-soft);
-    --color-intro: var(--board-ink-soft);
-    --color-link: var(--board-ink);
-    --color-muted: var(--board-muted);
-    --ink-blend: normal;
-    /* The ink's pools are dark, so on light ink full strength looked like silver foil. */
-    --name-ink-strength: 0.35;
-    --role-ink-strength: 0.45;
-    --intro-ink-strength: 0.12;
-    --shadow-color: rgb(0 0 0 / 0.55);
-  }
-
-  /* A dark room with one lamp over the desk. Outside the pool of light the sheet sinks to
-     --lamp-dark. The pool is fully lit out to --lamp-radius and fades to the dark by
-     --lamp-falloff times that. A soft-light glow, --lamp-glow at the middle, brightens the paper
-     right under the lamp, so it reads as a lamp and not a vignette. */
-  :root[data-look~='lamp'] {
-    --lamp-dark: rgb(6 8 14 / 0.9);
-    --lamp-radius: clamp(10rem, 22vmin, 20rem);
-    --lamp-falloff: 2.1;
-    --lamp-glow: rgb(255 255 255 / 0.55);
   }
 }

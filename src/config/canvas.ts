@@ -145,7 +145,7 @@ export const OPENING_FIT = { shortSide: 40, minScale: 0.56 };
 
 /**
  * On a touch screen, turning the device between portrait and landscape swaps the composition
- * (OPENING_LAYOUT), so the page reloads under this sessionStorage key and opens without the
+ * (HOME_LAYOUT), so the page reloads under this sessionStorage key and opens without the
  * entrance. A mouse device keeps the composition it opened with, so docking dev tools or
  * dragging a window narrow never reloads it.
  */

@@ -1,10 +1,5 @@
-/* Simple view and the case studies are flat paper colour. Only the canvas sheet draws the
+/* The case studies are flat paper colour. Only the canvas sheet draws the
    texture, so visitors on a slow connection never download it unless they open the canvas. */
-/* Keyboard focus and in-page jumps stop short of the fixed switcher, so it never covers what's focused. */
-html {
-  scroll-padding-block-end: calc(var(--switcher-height) + var(--switcher-inset) * 2);
-}
-
 body {
   background: var(--color-page);
   color: var(--color-text);
@@ -40,7 +35,7 @@ a:hover {
 }
 
 /* A plain underlined DM Sans link or button on a patch of paper colour, fixed in the top-right
-   corner. It's the Close on opened works and the sound toggle on the canvas. The patch keeps it
+   corner. It's the Close on opened works and the résumé. The patch keeps it
    readable over an image or the black past the canvas edge without making it a filled button. */
 .corner-patch {
   position: fixed;

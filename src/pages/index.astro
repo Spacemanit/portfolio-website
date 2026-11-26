@@ -1,25 +1,15 @@
 ---
 // The home page: a sheet of paper you pan around, opening on the name, the role and a short text,
-// with the UI/UX work to the left and the branding work to the right.
-// Every look value comes from src/styles/tokens.css. Where things sit is src/config/canvas-layout.ts.
+// with the UI/UX work on one side and the branding work on the other. Each type of screen gets its
+// own fixed composition (src/config/home-layout.ts), and the sheet is cut to fit what's on it.
+// Every look value comes from src/styles/tokens.css.
 import Base from '../layouts/Base.astro';
-import Switcher from '../components/shared/Switcher.astro';
 import RoleText from '../components/shared/RoleText.astro';
 import { site } from '../data/site';
-import { CANVAS_ONLY } from '../config/site';
-import {
-  CANVAS_AREAS,
-  CANVAS_START,
-  COFFEE_MUG_PLACE,
-  FIGMA_BADGE_PLACE,
-  ID_CARD_PLACE,
-  MUSIC_PLAYER_PLACE,
-  OPENING_LAYOUT,
-  RESUME_PLACE,
-} from '../config/canvas-layout';
-import { CANVAS_RESTORE_KEY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, OPENING_FIT, OPENING_RELOAD_KEY, SHEET_COVER_MAX_WAIT } from '../config/canvas';
+import { CANVAS_AREAS, type AreaPlace } from '../config/canvas-layout';
+import { HOME_LAYOUT, HOME_MARGIN, HOME_METRICS, HOME_OVERREACH, HOME_SCALE, HOME_START, type Axis } from '../config/home-layout';
+import { CANVAS_RESTORE_KEY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, OPENING_RELOAD_KEY, SHEET_COVER_MAX_WAIT } from '../config/canvas';
 import WorkArea from '../components/canvas/WorkArea.astro';
-import SoundToggle from '../components/canvas/SoundToggle.astro';
 import WorkViewer from '../components/canvas/WorkViewer.astro';
 import ResumeSheet from '../components/canvas/ResumeSheet.astro';
 import ResumeView from '../components/canvas/ResumeView.astro';
@@ -31,58 +21,49 @@ import { Image } from 'astro:assets';
 import stillBoxes from '../data/desk-stills.json';
 import { STILL_REM_PX } from '../config/desk-objects';
 import mugStill from '../assets/objects/stills/coffee-mug.png';
-import playerStill from '../assets/objects/stills/music-player.png';
-import cardStill from '../assets/objects/stills/id-card.png';
 import badgeStill from '../assets/objects/stills/figma-badge.png';
+import cardStill from '../assets/objects/stills/id-card.png';
 
-interface Props {
-  /**
-   * A trial look, for the /test pages that compare directions on the real canvas. It goes on the
-   * html element as data-look, and tokens.css carries each look's values. Off on the home page.
-   */
-  look?: 'field' | 'board' | 'lamp';
-  /** Leaves the music player and its discs off the sheet. */
-  player?: boolean;
-}
-const { look, player = true } = Astro.props;
-const trial = look !== undefined;
-
-// One ink filter per text, so each can bleed by its own amount.
 const inks = ['name', 'role', 'intro'] as const;
+const start = HOME_START;
 
-// Each 3D object shows a still picture of itself until its live canvas has drawn, and keeps it if
-// WebGL never starts (src/scripts/interactive/still.ts). The boxes are in rem from the object's place.
-// The script at the top of <main> moves the objects to suit the screen by setting --<name>-x and
-// --<name>-y on the html element. Without it the desktop place is used.
+// Without the opening script, everything lies where the widest composition puts it on the screen
+// it was drawn for.
+const first = HOME_LAYOUT[0];
+const at = (a: Axis, half: number) => (typeof a === 'number' ? a : a.side * (half - a.inset));
+const fallback = (p: { x: Axis; y: Axis }) => ({ x: start.x + at(p.x, first.frame.w / 2), y: start.y + at(p.y, first.frame.h / 2) });
+const places = {
+  idCard: fallback(first.idCard),
+  coffeeMug: fallback(first.coffeeMug),
+  figmaBadge: fallback(first.figmaBadge),
+  resume: fallback(first.resume),
+};
+
+// The home page's sections, with every row on screen from the start and each row's top set by the
+// composition.
+const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
+  const c = first[a.id];
+  return { ...a, shift: undefined, laterRows: undefined, edge: start.x + at(c.edge, first.frame.w / 2), top: start.y + c.rows[0] - HOME_METRICS.headingToRow };
+});
+
 const stills = {
-  'coffee-mug': { src: mugStill, place: COFFEE_MUG_PLACE },
-  'music-player': { src: playerStill, place: MUSIC_PLAYER_PLACE },
-  'id-card': { src: cardStill, place: ID_CARD_PLACE },
-  'figma-badge': { src: badgeStill, place: FIGMA_BADGE_PLACE },
+  'coffee-mug': { src: mugStill, place: places.coffeeMug, box: stillBoxes['coffee-mug'] },
+  'id-card': { src: cardStill, place: places.idCard, box: stillBoxes['id-card'] },
+  'figma-badge': { src: badgeStill, place: places.figmaBadge, box: stillBoxes['figma-badge'] },
 };
 const still = (name: keyof typeof stills) => {
-  const { src, place } = stills[name];
-  const box = stillBoxes[name];
+  const { src, place, box } = stills[name];
   return {
     src,
-    // Sheet px at the default font size. The picture was drawn at twice that.
     width: Math.floor(box.w * STILL_REM_PX),
     style: `left: calc((var(--${name}-x, ${place.x}) + ${box.x}) * 1rem); top: calc((var(--${name}-y, ${place.y}) + ${box.y}) * 1rem); width: ${box.w}rem; height: ${box.h}rem`,
   };
 };
+
 ---
 
-<Base title={`${site.name}, ${site.role}`} chooseView={!trial} noindex={trial}>
-  {
-    look && (
-      <script slot="head" is:inline define:vars={{ look }}>
-        // ?board lays the field trial on the dark mount board too, so the two can be judged together.
-        var looks = [look];
-        if (look === 'field' && new URLSearchParams(location.search).has('board')) looks.push('board');
-        document.documentElement.dataset.look = looks.join(' ');
-      </script>
-    )
-  }
+
+<Base title={`${site.name}, ${site.role}`}>
   <!--
     The paper tile is a url() inside the stylesheet, so the browser would only find it once the CSS
     had been read. Asking for it here starts it alongside the CSS and the fonts.
@@ -124,19 +105,38 @@ const still = (name: keyof typeof stills) => {
       before the sheet: at the end of the page they weren't there yet when the name first painted,
       so it showed without ink.
     -->
+    <!--
+      Ink soaking into paper. A fine fibre noise shoves the edge about, a little bleed spreads it,
+      and the same noise then cuts the bleed off sharply, so the edge frays into hairs instead of
+      going soft. A slow noise lightens patches where less ink took, and the rim of each stroke,
+      where ink gathers as it dries, comes out a shade darker. The numbers are set from the tokens
+      by the script below.
+    -->
     <svg class="defs" aria-hidden="true" focusable="false">
       {
         inks.map((key) => (
           <filter id={`ink-${key}`} x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB" data-ink={key}>
-            <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="4" result="grain" />
-            <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.5" xChannelSelector="R" yChannelSelector="G" result="rough" />
-            <feGaussianBlur in="rough" stdDeviation="0.3" result="bleed" />
-            <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="pool" />
-            <feColorMatrix in="pool" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 -0.1" result="poolAlpha" />
-            <feComposite in="poolAlpha" in2="bleed" operator="in" result="pooled" />
+            <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="4" result="fibre" data-part="fibre" />
+            <feDisplacementMap in="SourceGraphic" in2="fibre" scale="2" xChannelSelector="R" yChannelSelector="G" result="rough" data-part="rough" />
+            <feGaussianBlur in="rough" stdDeviation="0.6" result="spread" data-part="spread" />
+            <feComponentTransfer in="spread" result="solid">
+              <feFuncA type="linear" slope="40" intercept="0" />
+            </feComponentTransfer>
+            <feColorMatrix in="fibre" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" result="fibreAlpha" />
+            <feComposite in="spread" in2="fibreAlpha" operator="arithmetic" k1="0" k2="1" k3="0.5" k4="-0.25" result="frayed" data-part="fray" />
+            <feComponentTransfer in="frayed" result="edge">
+              <feFuncA type="linear" slope="3" intercept="-0.9" />
+            </feComponentTransfer>
+            <feComposite in="solid" in2="edge" operator="in" result="ink" />
+            <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="11" result="pool" data-part="pool" />
+            <feColorMatrix in="pool" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.4 0 0 0 1.1" result="mottle" data-part="mottle" />
+            <feComposite in="ink" in2="mottle" operator="in" result="mottled" />
+            <feMorphology in="ink" operator="erode" radius="0.8" result="core" data-part="core" />
+            <feComposite in="ink" in2="core" operator="out" result="rim" />
+            <feColorMatrix in="rim" type="matrix" values="0.45 0 0 0 0  0 0.45 0 0 0  0 0 0.45 0 0  0 0 0 0.5 0" result="rimDark" data-part="rim" />
             <feMerge>
-              <feMergeNode in="bleed" />
-              <feMergeNode in="pooled" />
+              <feMergeNode in="mottled" />
+              <feMergeNode in="rimDark" />
             </feMerge>
           </filter>
         ))
@@ -144,49 +144,55 @@ const still = (name: keyof typeof stills) => {
     </svg>
     <div class="sheet-cover" aria-hidden="true"></div>
     <!--
-      The opening is worked out for this screen before the sheet is read, so the first paint is
-      already right (OPENING_FIT, OPENING_LAYOUT). It measures <main>, the same box the canvas
-      script pans in, picks the tall composition for a portrait screen and the wide one otherwise,
-      sets the scale so the short side shows OPENING_FIT.shortSide rem, and places the objects and
-      the two work sections from the screen's edges. Everything goes on the html element as
-      custom properties and data-opening, and the CSS and the canvas script read it from there.
+      Picks the composition for this screen's shape before the sheet is read, so the first paint
+      is already right, and sets the scale that fits its frame. Things near an edge are placed
+      from that edge (HOME_LAYOUT). Everything goes on the html element as custom properties.
     -->
-    <script is:inline define:vars={{ fit: OPENING_FIT, maxScale: CANVAS_SCALE, layout: OPENING_LAYOUT, start: CANVAS_START, areas: CANVAS_AREAS.map((a) => ({ id: a.id, edge: a.edge })) }}>
+    <script is:inline define:vars={{ layouts: HOME_LAYOUT, bounds: HOME_SCALE, start, areas: areas.map((a) => ({ id: a.id, edge: a.edge, rows: a.rows.length })) }}>
       (function () {
         var root = document.documentElement;
         var main = document.currentScript.parentElement;
         var w = main.clientWidth || innerWidth;
         var h = main.clientHeight || innerHeight;
         var rem = parseFloat(getComputedStyle(root).fontSize) || 16;
-        var tall = matchMedia('(orientation: portrait)').matches;
-        var c = tall ? layout.tall : layout.wide;
-        var scale = Math.min(maxScale, Math.max(fit.minScale, Math.min(w, h) / (fit.shortSide * rem)));
+        var c = layouts[layouts.length - 1];
+        for (var i = 0; i < layouts.length; i++) {
+          if (w / h >= layouts[i].minAspect) { c = layouts[i]; break; }
+        }
+        var fit = Math.min(w / (c.frame.w * rem), h / (c.frame.h * rem));
+        var scale = Math.min(bounds.max, Math.max(bounds.min, fit));
         var halfX = w / (2 * rem * scale);
         var halfY = h / (2 * rem * scale);
         var round = function (v) { return Math.round(v * 100) / 100; };
-        // How far from the name's middle, on one axis. See Edge in canvas-layout.ts.
-        var along = function (a, half) {
-          if (typeof a === 'number') return a;
-          var d = Math.max(a.nearest, half - a.inset);
-          if (a.far !== undefined) d = Math.min(a.far, d);
-          return a.side * d;
-        };
+        var along = function (a, half) { return typeof a === 'number' ? a : a.side * (half - a.inset); };
         var set = function (name, v) { root.style.setProperty('--' + name, round(v)); };
-        var put = function (name, place) {
-          set(name + '-x', start.x + along(place.x, halfX));
-          set(name + '-y', start.y + along(place.y, halfY));
+        // Everything is placed from the opening's middle, which sits at `start` on the sheet. The
+        // script at the end of the sheet calls this again once it knows how big the sheet must be.
+        var place = function (start) {
+          var put = function (name, p) {
+            set(name + '-x', start.x + along(p.x, halfX));
+            set(name + '-y', start.y + along(p.y, halfY));
+          };
+          put('id-card', c.idCard);
+          put('coffee-mug', c.coffeeMug);
+          put('figma-badge', c.figmaBadge);
+          put('resume', c.resume);
+          set('resume-rotate', c.resume.rotate);
+          set('name-y', start.y + c.nameY);
+          areas.forEach(function (a) {
+            set(a.id + '-dx', start.x + along(c[a.id].edge, halfX) - a.edge);
+            for (var r = 0; r < a.rows; r++) set(a.id + '-row-' + r, start.y + c[a.id].rows[r]);
+          });
+          set('opening-start-x', start.x);
+          set('opening-start-y', start.y);
         };
-        put('id-card', c.idCard);
-        put('coffee-mug', c.coffeeMug);
-        put('music-player', c.musicPlayer);
-        put('figma-badge', c.figmaBadge);
-        put('resume', c.resume);
-        set('resume-rotate', c.resume.rotate);
-        areas.forEach(function (a) { set(a.id + '-dx', start.x + along(c[a.id], halfX) - a.edge); });
+        place(start);
+        window.homeOpening = { place: place, start: start, halfX: halfX, halfY: halfY, rem: rem, scale: scale };
         set('opening-scale', scale);
         root.style.setProperty('--view-width', w + 'px');
         root.style.setProperty('--view-height', h + 'px');
-        root.dataset.opening = tall ? 'tall' : 'wide';
+        root.dataset.opening = c.column;
+        root.dataset.composition = String(layouts.indexOf(c));
       })();
     </script>
     <!--
@@ -217,8 +223,10 @@ const still = (name: keyof typeof stills) => {
         document.documentElement.classList.add('is-presenting');
       })();
     </script>
-    <div class="sheet" data-sheet style={`--start-x: ${CANVAS_START.x}; --start-y: ${CANVAS_START.y}; --canvas-scale: var(--opening-scale, ${CANVAS_SCALE})`}>
-      <div class="centre" data-start>
+    <div class="sheet" data-sheet style={`--start-x: var(--opening-start-x, ${start.x}); --start-y: var(--opening-start-y, ${start.y}); --name-fallback-y: ${start.y + first.nameY}; --canvas-scale: var(--opening-scale, ${CANVAS_SCALE})`}>
+      <!-- The middle of the opening view. The canvas opens on it and Home comes back to it. -->
+      <div class="anchor" data-start aria-hidden="true"></div>
+      <div class="centre" data-name-block>
         <h1 class="t t-name"><span class="fx" data-ink-text="name">{site.name}</span></h1>
         <p class="t t-role"><span class="fx" data-ink-text="role"><RoleText /></span></p>
         <p class="t t-intro"><span class="fx" data-ink-text="intro">{site.shortText}</span></p>
@@ -264,20 +272,11 @@ const still = (name: keyof typeof stills) => {
           Promise.all(fonts.concat(window.sheetTile)).then(lift, lift);
         })();
       </script>
-      <slot name="work">{CANVAS_AREAS.map((area) => <WorkArea area={area} />)}</slot>
-      <!-- The mug comes first and the player before the ID card, so the card lies on top where they meet. -->
+      {areas.map((area) => <WorkArea area={area} metrics={HOME_METRICS} rowVars more={false} />)}
+      <!-- The mug comes first, so the card lies on top where they meet. -->
       <Image class="desk-still" {...still('coffee-mug')} densities={[1, 2]} alt="" loading="eager" data-still="coffee-mug" data-present />
       <canvas class="desk-object" data-coffee-mug data-present data-latte={latte} aria-hidden="true"></canvas>
-      {
-        player && (
-          <>
-            <Image class="desk-still" {...still('music-player')} densities={[1, 2]} alt="" loading="eager" data-still="music-player" data-present />
-            <canvas class="desk-object" data-music-player data-present aria-hidden="true" />
-            <div class="player-controls" data-player-controls />
-          </>
-        )
-      }
-      <!-- The badge lies above the discs and under the ID card. -->
+      <!-- The badge lies under the ID card. -->
       <Image class="desk-still" {...still('figma-badge')} densities={[1, 2]} alt="" loading="eager" data-still="figma-badge" data-present />
       <canvas class="desk-object" data-figma-badge data-present aria-hidden="true"></canvas>
       <Image class="desk-still" {...still('id-card')} densities={[1, 2]} alt="" loading="eager" data-still="id-card" data-present />
@@ -291,16 +290,53 @@ const still = (name: keyof typeof stills) => {
         aria-label="Eklavya's CodeChef VIT club ID card on its orange lanyard"
       ></canvas>
       <ResumeSheet
-        x={`var(--resume-x, ${RESUME_PLACE.x})`}
-        y={`var(--resume-y, ${RESUME_PLACE.y})`}
-        rotate={`var(--resume-rotate, ${RESUME_PLACE.rotate})`}
+        x={`var(--resume-x, ${places.resume.x})`}
+        y={`var(--resume-y, ${places.resume.y})`}
+        rotate={`var(--resume-rotate, ${first.resume.rotate})`}
         present
       />
       <div class="edge" aria-hidden="true"></div>
+      <!--
+        Cuts the sheet to what's on it. Everything has been laid out by now but nothing painted, so
+        this measures the outline of the name, the prints, the objects' stills and the résumé, and
+        makes the sheet that outline plus HOME_MARGIN on every side, on every screen. The
+        opening's middle moves to match and everything is placed again from it. A sheet smaller
+        than the screen would be centred and miss the name, so on a screen wider or taller than the
+        work it reaches just past the screen's edge instead.
+      -->
+      <script is:inline define:vars={{ margin: HOME_MARGIN, overreach: HOME_OVERREACH }}>
+        (function () {
+          var o = window.homeOpening;
+          var sheet = document.currentScript.parentElement;
+          if (!o) return;
+          var s = sheet.getBoundingClientRect();
+          var k = s.width / sheet.offsetWidth || 1;
+          var b = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+          sheet.querySelectorAll('.centre, .area .head, [data-card], .desk-still, [data-resume-open]').forEach(function (el) {
+            var r = el.getBoundingClientRect();
+            if (!r.width) return;
+            b.left = Math.min(b.left, (r.left - s.left) / k / o.rem - o.start.x);
+            b.top = Math.min(b.top, (r.top - s.top) / k / o.rem - o.start.y);
+            b.right = Math.max(b.right, (r.right - s.left) / k / o.rem - o.start.x);
+            b.bottom = Math.max(b.bottom, (r.bottom - s.top) / k / o.rem - o.start.y);
+          });
+          if (!isFinite(b.left)) return;
+          // The reach is measured against the whole screen as well as the window, so a window made
+          // bigger later still finds paper past its edge rather than the black behind the sheet.
+          var seen = function (half, px) { return Math.max(half, px / (2 * o.rem * o.scale)); };
+          var halfX = seen(o.halfX, screen.width);
+          var halfY = seen(o.halfY, screen.height);
+          var reach = function (out, half) { return Math.max(out + margin, half + overreach); };
+          var start = { x: reach(-b.left, halfX), y: reach(-b.top, halfY) };
+          var root = document.documentElement.style;
+          root.setProperty('--sheet-width', Math.ceil(start.x + reach(b.right, halfX)) + 'rem');
+          root.setProperty('--sheet-height', Math.ceil(start.y + reach(b.bottom, halfY)) + 'rem');
+          o.place(start);
+          o.start = start;
+        })();
+      </script>
     </div>
-    <p class="visually-hidden" data-player-status aria-live="polite"></p>
   </main>
-  <slot name="over" />
   <!--
     Coming back from a case study, the sheet goes back to where the visitor was. This runs inline,
     as the page is read, so the first frame already shows that spot. The canvas script runs later
@@ -327,6 +363,12 @@ const still = (name: keyof typeof stills) => {
       var at = isFinite(saved.scale) ? Math.min(maxScale, Math.max(open, saved.scale)) : open;
       var main = document.querySelector('[data-viewport]');
       var sheet = document.querySelector('[data-sheet]');
+      // The spot is kept from the opening's middle, because the sheet is cut differently on each
+      // screen and the middle moves with it.
+      var css = getComputedStyle(document.documentElement);
+      var rem = parseFloat(css.fontSize) || 16;
+      saved.x += (Number(css.getPropertyValue('--opening-start-x')) || 0) * rem;
+      saved.y += (Number(css.getPropertyValue('--opening-start-y')) || 0) * rem;
       sheet.dataset.restore = '';
       sheet.style.transform =
         'translate3d(' + (main.clientWidth / 2 - saved.x * at) + 'px, ' + (main.clientHeight / 2 - saved.y * at) + 'px, 0) scale(' + at + ')';
@@ -351,10 +393,8 @@ const still = (name: keyof typeof stills) => {
       e.viewTransition.finished.finally(() => named.forEach((i) => (i.style.viewTransitionName = '')));
     });
   </script>
-  <SoundToggle />
   <WorkViewer />
   <ResumeView />
-  {!CANVAS_ONLY && <Switcher to="simple" />}
 
 </Base>
 
@@ -368,61 +408,74 @@ const still = (name: keyof typeof stills) => {
   import { createPrints } from '../scripts/interactive/prints';
   import { readNumber } from '../scripts/shared/tokens';
   import { CANVAS_RESTORE_KEY, CANVAS_SCALE, OPENING_RELOAD_KEY } from '../config/canvas';
-  import { COFFEE_MUG_PLACE, FIGMA_BADGE_PLACE, ID_CARD_PLACE, MUSIC_PLAYER_PLACE, RESUME_PLACE } from '../config/canvas-layout';
+  import { HOME_CARD_ANGLE, HOME_LAYOUT, HOME_RECOMPOSE, HOME_START } from '../config/home-layout';
   import { setMugPlace } from '../scripts/interactive/physics';
-  import { TRACKS } from '../data/music';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
   const sheet = document.querySelector<HTMLElement>('[data-sheet]')!;
   const start = document.querySelector<HTMLElement>('[data-start]')!;
+  const nameBlock = document.querySelector<HTMLElement>('[data-name-block]')!;
 
   // The script at the top of <main> has set the scale and the objects' places for this screen on
   // the html element. Read them back here, so the sums live in one place.
   const rootStyle = getComputedStyle(document.documentElement);
   const cssNumber = (name: string) => parseFloat(rootStyle.getPropertyValue(name));
-  const placeOf = (name: string, fallback: { x: number; y: number }) => {
+  const placeOf = (name: string) => {
     const x = cssNumber(`--${name}-x`);
     const y = cssNumber(`--${name}-y`);
-    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : fallback;
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: cssNumber('--opening-start-x') || HOME_START.x, y: cssNumber('--opening-start-y') || HOME_START.y };
   };
   const openScale = cssNumber('--opening-scale') || CANVAS_SCALE;
   const places = {
-    idCard: placeOf('id-card', ID_CARD_PLACE),
-    musicPlayer: placeOf('music-player', MUSIC_PLAYER_PLACE),
-    coffeeMug: placeOf('coffee-mug', COFFEE_MUG_PLACE),
-    figmaBadge: placeOf('figma-badge', FIGMA_BADGE_PLACE),
+    idCard: placeOf('id-card'),
+    coffeeMug: placeOf('coffee-mug'),
+    figmaBadge: placeOf('figma-badge'),
   };
   setMugPlace(places.coffeeMug);
 
-  // Turning a touch screen between portrait and landscape needs the other composition. The prints,
-  // headings and name could move live, but the 3D objects keep their places deep in their physics,
-  // and turning mid-visit is rare, so the page reloads instead. Prints the visitor moved come back
-  // where they were (cards.ts keeps them for the session), and the entrance is skipped. A mouse
+  // Turning a touch screen, or unfolding one, can call for another composition. The 3D objects keep
+  // their places deep in their physics, so the page reloads instead, and skips the entrance. A mouse
   // device keeps its composition, so resizing a window or docking dev tools never reloads it.
   if (matchMedia('(pointer: coarse)').matches) {
-    matchMedia('(orientation: portrait)').addEventListener('change', (e) => {
-      if (e.matches === (document.documentElement.dataset.opening === 'tall')) return;
+    let settle = 0;
+    addEventListener('resize', () => {
+      clearTimeout(settle);
+      settle = window.setTimeout(recompose, HOME_RECOMPOSE.settle);
+    });
+    const pick = (aspect: number) => HOME_LAYOUT.findIndex((c) => aspect >= c.minAspect);
+    const recompose = () => {
+      const aspect = viewport.clientWidth / viewport.clientHeight;
+      const current = Number(document.documentElement.dataset.composition);
+      const next = pick(aspect);
+      // The shape has to clear the line by the margin, checked in the direction it moved.
+      if (next === current || pick(next < current ? aspect - HOME_RECOMPOSE.margin : aspect + HOME_RECOMPOSE.margin) !== next) return;
       try {
         sessionStorage.setItem(OPENING_RELOAD_KEY, '1');
       } catch {
         // Without storage the entrance just plays again.
       }
       location.reload();
-    });
+    };
   }
 
-  // SVG filter attributes can't read CSS variables, so the ink numbers are copied over from
-  // the tokens once at load. Strength runs 0 to 1 and texture size 1 to 10.
+  // SVG filter attributes can't read CSS variables, so the ink numbers are copied over from the
+  // tokens once at load. Strength runs 0 to 1 and texture size 1 to 10. Strength scales how far
+  // the edge is shoved and frayed and how thick the dark rim is. Texture size sets the fibre's grain.
+  const rim = readNumber('--ink-rim');
+  const mottle = readNumber('--ink-mottle');
   for (const filter of document.querySelectorAll<SVGFilterElement>('[data-ink]')) {
     const key = filter.dataset.ink!;
     const s = readNumber(`--${key}-ink-strength`);
     const size = readNumber(`--${key}-ink-size`);
-    filter.querySelector('feTurbulence')!.setAttribute('baseFrequency', (2.4 / size).toFixed(3));
-    filter.querySelector('feDisplacementMap')!.setAttribute('scale', (4 * s).toFixed(2));
-    filter.querySelector('feGaussianBlur')!.setAttribute('stdDeviation', (0.6 * s).toFixed(2));
-    filter
-      .querySelector('feColorMatrix')!
-      .setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${(1.1 * s).toFixed(2)} ${(-0.25 * s).toFixed(2)}`);
+    const part = (name: string) => filter.querySelector(`[data-part="${name}"]`)!;
+    part('fibre').setAttribute('baseFrequency', (2.4 / size).toFixed(3));
+    part('rough').setAttribute('scale', (2.2 * s).toFixed(2));
+    part('spread').setAttribute('stdDeviation', (0.35 + 0.55 * s).toFixed(2));
+    part('fray').setAttribute('k3', (0.7 * s).toFixed(2));
+    part('fray').setAttribute('k4', (-0.35 * s).toFixed(2));
+    part('mottle').setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${(-2 * mottle).toFixed(2)} 0 0 0 ${(1 + 0.6 * mottle).toFixed(2)}`);
+    part('core').setAttribute('radius', (0.9 * s).toFixed(2));
+    part('rim').setAttribute('values', `0.45 0 0 0 0  0 0.45 0 0 0  0 0 0.45 0 0  0 0 0 ${rim.toFixed(2)} 0`);
   }
 
   // The sheet opens on the name, except coming back from a case study, where the inline script
@@ -441,7 +494,7 @@ const still = (name: keyof typeof stills) => {
   const resume = document.querySelector<HTMLElement>('[data-resume-open]');
   if (resume) {
     const turn = cssNumber('--resume-rotate');
-    resume.dataset.rotate = String(Number.isFinite(turn) ? turn : RESUME_PLACE.rotate);
+    resume.dataset.rotate = String(Number.isFinite(turn) ? turn : HOME_LAYOUT[0].resume.rotate);
   }
   const cards = createCards(sheet, canvas);
   createViewer(cards);
@@ -455,7 +508,7 @@ const still = (name: keyof typeof stills) => {
   prints.sharpen();
 
   // The ink runs once into a picture rather than live on the text, which lagged the pan on phones.
-  const ink = createInk(start, () => canvas.state().scale);
+  const ink = createInk(nameBlock, () => canvas.state().scale);
   onPan.push(ink.rescale);
 
   // The 3D objects need three.js, which is large, so each shows its still picture first and the
@@ -468,12 +521,8 @@ const still = (name: keyof typeof stills) => {
     return false;
   };
 
-  // The ID card starts first, since it's in the opening view. It can be moved anywhere on the
-  // sheet, and presses that miss the card and strap still pan the sheet. The player's discs have
-  // buttons for the keyboard, and a live region says what's playing. The badge and the mug are only
-  // decoration, so a reader skips them. The mug starts last.
-  const playerControls = document.querySelector<HTMLElement>('[data-player-controls]');
-  const playerStatus = document.querySelector<HTMLElement>('[data-player-status]');
+  // The ID card starts first. The badge and the mug are only decoration, so a reader skips them.
+  // The mug starts last.
   const objects = [
     {
       name: 'id-card',
@@ -481,19 +530,15 @@ const still = (name: keyof typeof stills) => {
       canvas: document.querySelector<HTMLCanvasElement>('[data-id-card]'),
       load: (canvas: HTMLCanvasElement) =>
         import('../scripts/interactive/id-card').then(({ mountIdCard }) =>
-          mountIdCard(canvas, { front: canvas.dataset.front ?? '', strap: canvas.dataset.strap ?? '', view, place: places.idCard }),
+          mountIdCard(canvas, {
+            front: canvas.dataset.front ?? '',
+            strap: canvas.dataset.strap ?? '',
+            view,
+            place: places.idCard,
+            angle: HOME_CARD_ANGLE,
+          }),
         ),
       also: [],
-    },
-    {
-      name: 'music-player',
-      arrive: 'set-down' as const,
-      canvas: playerControls && playerStatus ? document.querySelector<HTMLCanvasElement>('[data-music-player]') : null,
-      load: (canvas: HTMLCanvasElement) =>
-        import('../scripts/interactive/music-player').then(({ mountMusicPlayer }) =>
-          mountMusicPlayer(canvas, { view, place: places.musicPlayer, tracks: TRACKS, controls: playerControls!, status: playerStatus! }),
-        ),
-      also: [playerControls],
     },
     {
       name: 'figma-badge',
@@ -557,7 +602,7 @@ const still = (name: keyof typeof stills) => {
       background:
         linear-gradient(var(--paper-wash), var(--paper-wash)),
         var(--paper-tile) var(--color-page);
-      background-blend-mode: normal, var(--paper-blend);
+      background-blend-mode: normal, multiply;
       will-change: transform;
       /* Open on the name from the very first frame. The canvas script takes over with the same
          numbers once it loads, so nothing moves. Without this the sheet painted at its corner,
@@ -587,11 +632,20 @@ const still = (name: keyof typeof stills) => {
       pointer-events: none;
     }
 
+    .anchor {
+      position: absolute;
+      left: calc(var(--start-x) * 1rem);
+      top: calc(var(--start-y) * 1rem);
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+    }
+
     .centre {
       position: absolute;
       z-index: 2;
       left: calc(var(--start-x) * 1rem);
-      top: calc(var(--start-y) * 1rem);
+      top: calc(var(--name-y, var(--name-fallback-y)) * 1rem);
       width: min(var(--intro-width), var(--opening-vw) * 90);
       transform: translate(-50%, -50%);
       text-align: var(--text-align);
@@ -628,6 +682,7 @@ const still = (name: keyof typeof stills) => {
       line-height: var(--role-leading);
       letter-spacing: var(--role-tracking);
       color: var(--color-role);
+      margin-top: var(--role-gap);
     }
 
     .t-intro {
@@ -696,8 +751,8 @@ const still = (name: keyof typeof stills) => {
     /* The live canvas of a 3D object. The script makes it a box round the object and moves it with
        the object. It takes no clicks: the script catches presses from the viewport, so everything
        under it still works. z-index 2 keeps it under the prints, so an object slid onto a print goes
-       under it. The mug comes first in the sheet, then the player, then the card, so where they
-       meet the card lies on top of the player and the player on top of the mug. */
+       under it. The mug comes first in the sheet and the card last, so where they meet the card
+       lies on top. */
     .desk-object {
       position: absolute;
       z-index: 2;
@@ -754,31 +809,6 @@ const still = (name: keyof typeof stills) => {
       to {
         visibility: visible;
       }
-    }
-
-    /* Buttons for the keyboard and screen readers, laid over the player and each disc. They're
-       invisible until focused, and take no pointer presses, which the 3D objects handle. */
-    .player-controls {
-      position: absolute;
-      z-index: 2;
-      inset: 0;
-      pointer-events: none;
-    }
-
-    .player-controls :global([data-player-control]) {
-      position: absolute;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: none;
-      color: transparent;
-      font-size: 0;
-      opacity: 0;
-    }
-
-    .player-controls :global([data-player-control]:focus-visible) {
-      /* The ring itself is the shared one from base.css. */
-      opacity: 1;
     }
 
     .defs {

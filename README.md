@@ -1,11 +1,6 @@
 # Eklavya Nathani, portfolio
 
-The portfolio of Eklavya Nathani, a UI/UX designer. It has two views, each on its own page:
-
-- **Interactive view** (`/`) opens first on desktop and tablets. It is one bounded sheet of flecked paper with a slight yellow tint. Visitors pan around it, and touch screens can pinch it up to 150%. The name, the role line and a short text sit in the middle. UI/UX work lies to the left and branding work to the right. Visitors can drag any print around. Case studies open their own page, and the other works open full screen on the canvas. Either way the clicked print grows into the page. The résumé, the music player, the mug and a Figma badge lie on the desk too. The about area comes next.
-- **Simple view** (`/simple`) opens first on phones. It is a plain page in flat paper colour: the name, about, contact, then every project as a card. Projects with a case study link to their own page at `/work/<project>/`.
-
-A small link in the bottom corner switches views, and the site remembers the choice. For now `CANVAS_ONLY` in `src/config/site.ts` keeps every visitor on the canvas, phones included, and hides the canvas link. `/?view=interactive` opens the canvas on any device.
+The portfolio of Eklavya Nathani, a UI/UX designer. The home page (`/`) is one bounded sheet of flecked airmail-blue paper. Visitors pan around it, and touch screens can pinch it up to 150%. The name, the role line and a short text sit in the middle, with UI/UX work on one side and branding work on the other. Each type of screen gets its own composition, and the sheet is cut to fit what's on it. Visitors can drag any print around. Case studies open their own page at `/work/<project>/`, and the other works open full screen on the canvas. Either way the clicked print grows into the page. The résumé, the ID card, the mug and a Figma badge lie on the desk too. The about area comes next.
 
 `CLAUDE.md` has the working rules. The design rules, the plan and the idea board are kept locally and aren't part of this repo.
 
@@ -54,12 +49,12 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
     │   └── textures/              The canvas paper tile
     ├── components/
     │   ├── canvas/                WorkArea, WorkCard, WorkViewer (the full-screen view), ResumeSheet, ResumeView
-    │   ├── shared/                RoleText (the "UI/UX Designer" line), Switcher, WorkHead (the top of an opened work)
-    │   └── simple/                Intro, ContactLine, ProjectList, ProjectCard
+    │   └── shared/                RoleText (the "UI/UX Designer" line), WorkHead (the top of an opened work)
     ├── config/
     │   ├── canvas.ts              Canvas behaviour: the 80% scale, the touch zoom limit, momentum, card lift and springs
-    │   ├── canvas-layout.ts       The rules for where the work sections and prints sit
-    │   └── site.ts                The phone threshold, CANVAS_ONLY and the theme colour
+    │   ├── canvas-layout.ts       The work sections, the rows of prints and their sizes
+    │   ├── home-layout.ts         The home page's composition for each type of screen
+    │   └── site.ts                The theme colour
     ├── content.config.ts          The projects collection and its fields
     ├── content/projects/          One file per project. Case studies are .mdx
     ├── data/
@@ -67,20 +62,19 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
     │   ├── test-fonts.json        Fonts for the /test page
     │   └── test-papers.json       Paper colours and textures for the /test page
     ├── layouts/
-    │   ├── Base.astro             The HTML shell, and the script that picks the view
+    │   ├── Base.astro             The HTML shell
     │   └── CaseStudy.astro        A plain reading page for case studies, until the new layout
     ├── pages/
     │   ├── index.astro            The canvas
-    │   ├── simple.astro           Simple view
     │   ├── test.astro             The tuning page for fonts, paper and ink. It ships with the site
     │   ├── test/desk.astro        Tuning page for the résumé and the Figma badge
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
     │   ├── interactive/           canvas.ts (panning, keys, pinch), cards.ts (drag and drop),
     │   │                          spring.ts, viewer.ts (the full-screen view)
-    │   └── shared/                tokens.ts (read tokens in scripts), view.ts (remember the view)
+    │   └── shared/                tokens.ts (read tokens in scripts)
     └── styles/
-        ├── global.css             The cascade layer order, and the page turn between views
+        ├── global.css             The cascade layer order, and the page turn into case studies
         ├── tokens.css             Every colour, font, size, space and duration
         ├── reset.css
         ├── base.css               Element defaults, focus, reduced motion, high contrast

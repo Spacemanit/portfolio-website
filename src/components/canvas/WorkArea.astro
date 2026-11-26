@@ -10,9 +10,24 @@ import { site } from '../../data/site';
 
 interface Props {
   area: AreaPlace;
+  /**
+   * The print height, gap and heading room, when a page lays the work out at another size than
+   * canvas-layout.ts. The home page uses it.
+   */
+  metrics?: { printHeight: number; gap: number; rowPitch: number; headingToRow: number };
+  /**
+   * Let the page's opening script move each row up or down for the screen, through
+   * --<id>-row-<n> on the html element. The rule above still gives the starting place.
+   */
+  rowVars?: boolean;
+  /** Show the "Read the case study" line under case study captions. */
+  more?: boolean;
+  /** Line the left section's captions up on their right edge, the side facing the name. */
+  mirrorCaptions?: boolean;
 }
 
-const { area } = Astro.props;
+const { area, rowVars = false, more = true, mirrorCaptions = false } = Astro.props;
+const m = Astro.props.metrics ?? { printHeight: PRINT_HEIGHT, gap: PRINT_GAP, rowPitch: ROW_PITCH, headingToRow: HEADING_TO_ROW };
 const words = site.areas[area.id];
 const projects = await getCollection('projects');
 const bySlug = new Map(projects.map((p) => [p.id, p]));
@@ -28,7 +43,7 @@ const rows = area.rows.map((row) =>
     const image = print === 0 ? project.data.cover : project.data.prints[print - 1]?.src;
     if (print > 0 && !image) throw new Error(`canvas-layout.ts asks for print ${print} of "${place.slug}", but it has no such print.`);
     const ratio = image ? image.width / image.height : STAND_IN_RATIO;
-    return { project, print, image, rotate: place.rotate ?? 0, width: round(PRINT_HEIGHT * ratio) };
+    return { project, print, image, rotate: place.rotate ?? 0, width: round(m.printHeight * ratio) };
   }),
 );
 
@@ -38,25 +53,27 @@ const pack = (place: AreaPlace) => {
   let widest = 0;
   let middle = 0;
   const xs = rows.map((items, r) => {
-    const total = items.reduce((sum, it) => sum + it.width, 0) + PRINT_GAP * (items.length - 1);
+    const total = items.reduce((sum, it) => sum + it.width, 0) + m.gap * (items.length - 1);
     const back = place.shift?.[r] ?? 0;
     let x = place.side === 'left' ? place.edge - back - total : place.edge + back;
     if (total > widest) (widest = total), (middle = round(x + total / 2));
     return items.map((it) => {
       const at = round(x);
-      x += it.width + PRINT_GAP;
+      x += it.width + m.gap;
       return at;
     });
   });
   return { xs, middle };
 };
 const desk = pack(area);
+const rowTop = (r: number) => round(area.top + m.headingToRow + r * m.rowPitch);
+const headingTop = rowVars ? `calc(var(--${area.id}-row-0, ${rowTop(0)}) - ${m.headingToRow})` : area.top;
 
 const prints = rows.flatMap((items, r) =>
   items.map((it, i) => ({
     ...it,
     x: desk.xs[r][i],
-    y: area.top + HEADING_TO_ROW + r * ROW_PITCH,
+    y: rowVars ? `var(--${area.id}-row-${r}, ${rowTop(r)})` : rowTop(r),
     later: area.laterRows?.includes(r) ?? false,
   })),
 );
@@ -65,14 +82,14 @@ const prints = rows.flatMap((items, r) =>
 <!--
   On screens other than the one the layout was composed for, the whole section slides sideways to
   stay the same distance from the screen's edge. The script at the top of <main> in index.astro
-  sets --product-dx and --brand-dx from OPENING_LAYOUT.
+  sets --product-dx and --brand-dx from HOME_LAYOUT in home-layout.ts.
 -->
 <section class="area" aria-labelledby={headingId} style={`--dx: var(--${area.id}-dx, 0)`}>
-  <header class="head" data-present style={`--x: ${desk.middle}; --y: ${area.top}`}>
+  <header class="head" data-present style={`--x: ${desk.middle}; --y: ${headingTop}`}>
     <h2 id={headingId} class="heading">{words.heading}</h2>
     <p class="line">{words.line}</p>
   </header>
-  {prints.map((p) => <WorkCard project={p.project} print={p.print} image={p.image} x={p.x} y={p.y} width={p.width} rotate={p.rotate} later={p.later} />)}
+  {prints.map((p) => <WorkCard project={p.project} print={p.print} image={p.image} x={p.x} y={p.y} width={p.width} rotate={p.rotate} later={p.later} more={more} align={mirrorCaptions && area.side === 'left' ? 'end' : 'start'} />)}
 </section>
 
 <style>

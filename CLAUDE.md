@@ -1,13 +1,13 @@
 # Portfolio website
 
-The portfolio of Eklavya Nathani, a UI/UX designer. It has two views: an interactive paper canvas at `/` and a plain simple view at `/simple`. Eklavya doesn't write code. Claude writes all of it, and Eklavya reviews the result.
+The portfolio of Eklavya Nathani, a UI/UX designer. The site is one interactive paper canvas at `/`, plus a page for each case study. Eklavya doesn't write code. Claude writes all of it, and Eklavya reviews the result.
 
 ## Where things are written down
 
 - `notes/DESIGN.md`: how the site looks, moves and reads, and every settled design decision. Read it before any UI work.
 - `notes/PLAN.md`: pages, stack, how the code is built, build phases and what's done.
 - `notes/idea-board.md`: ideas and open questions. Nothing on it is built until Eklavya asks.
-- `notes/portfolio-site-guide.md`: what content goes on the site and in what order. Read it in full when planning structure. Its card and labelling rules apply to simple view, not the canvas.
+- `notes/portfolio-site-guide.md`: what content goes on the site and in what order. Read it in full when planning structure. Its card and labelling rules were written for a simple view the site no longer has, so they don't apply to the canvas.
 - `README.md`: how to run the site and the folder structure.
 
 When something is settled, write it into the one file it belongs in and replace the old text. Don't add a second version beside it. When a design value changes, update `notes/DESIGN.md` and `src/styles/tokens.css` in the same session.

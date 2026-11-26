@@ -1,14 +1,12 @@
 ---
 import { Font } from 'astro:assets';
 import '../styles/global.css';
-import { CANVAS_ONLY, PHONE_SHORT_SIDE, THEME_COLOR } from '../config/site';
+import { THEME_COLOR } from '../config/site';
 import { site } from '../data/site';
 
 interface Props {
   title: string;
   description?: string;
-  /** The canvas page only: decide before first paint whether this visitor belongs on /simple. */
-  chooseView?: boolean;
   /** Keep test pages out of search results. */
   noindex?: boolean;
 }
@@ -16,7 +14,6 @@ interface Props {
 const {
   title,
   description = site.description,
-  chooseView = false,
   noindex = false,
 } = Astro.props;
 ---
@@ -37,32 +34,6 @@ const {
     <Font cssVariable="--font-homemade-apple" preload />
     <Font cssVariable="--font-dm-sans" />
     <slot name="head" />
-    {
-      chooseView && (
-        <>
-          <script is:inline define:vars={{ phoneShortSide: PHONE_SHORT_SIDE, canvasOnly: CANVAS_ONLY }}>
-            (function () {
-              var saved = null;
-              try { saved = localStorage.getItem('view'); } catch (e) {}
-              var url = new URL(location.href);
-              if (url.searchParams.get('view') === 'interactive') {
-                try { localStorage.setItem('view', 'interactive'); } catch (e) {}
-                url.searchParams.delete('view');
-                history.replaceState(null, '', url);
-                return;
-              }
-              if (canvasOnly) return;
-              if (saved === 'simple') return location.replace('/simple/');
-              if (saved === 'interactive') return;
-              if (Math.min(screen.width, screen.height) < phoneShortSide) location.replace('/simple/');
-            })();
-          </script>
-          <noscript>
-            <meta http-equiv="refresh" content="0;url=/simple/" />
-          </noscript>
-        </>
-      )
-    }
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>

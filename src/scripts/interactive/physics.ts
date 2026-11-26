@@ -8,7 +8,7 @@ import { COFFEE_MUG_PLACE } from '../../config/canvas-layout';
 import { MUG_FOOTPRINT, MUG_HANDLE, MUG_HANDLE_BEARING, MUG_IMPACT } from '../../config/coffee-mug';
 import { readLength, readNumber } from '../shared/tokens';
 
-// The mug's place depends on the screen (OPENING_LAYOUT). The page says where before anything collides with it.
+// The mug's place depends on the screen (HOME_LAYOUT). The page says where before anything collides with it.
 let mugPlace = COFFEE_MUG_PLACE;
 export function setMugPlace(place: { x: number; y: number }) {
   mugPlace = place;

@@ -83,6 +83,8 @@ interface Options {
   view: SheetView;
   /** Where the card's middle starts, in rem from the sheet's top-left corner. */
   place: { x: number; y: number };
+  /** How far the card starts turned, in degrees, anticlockwise as seen on screen. Its strap turns with it. */
+  angle?: number;
 }
 
 
@@ -426,7 +428,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // Where the card sits. x, y and angle are on the paper, lift is height above it.
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   // vx and vy are its speed in px a second, spin its turn in radians a second.
-  const card = { x: options.place.x * rem, y: -options.place.y * rem, angle: rad(-6), vx: 0, vy: 0, spin: 0 };
+  const card = { x: options.place.x * rem, y: -options.place.y * rem, angle: rad(options.angle ?? -6), vx: 0, vy: 0, spin: 0 };
   const lift = new Spring(0);
   const scale = new Spring(1);
   const leanX = new Spring(0);

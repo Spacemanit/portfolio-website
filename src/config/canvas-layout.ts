@@ -63,7 +63,7 @@ export const COFFEE_MUG_PLACE = { x: CANVAS_START.x - 72, y: CANVAS_START.y - 34
 
 /**
  * Where the résumé's top-left corner lies, and how far it's turned in degrees: below the intro, a
- * left of the middle and clear of the view switcher, rising from the bottom edge with its header and the first sections
+ * left of the middle, rising from the bottom edge with its header and the first sections
  * in view. Its name heading sits under the big name, so the page reads as the CV without a label.
  */
 export const RESUME_PLACE = { x: CANVAS_START.x - 24, y: CANVAS_START.y + 26, rotate: -2 };
