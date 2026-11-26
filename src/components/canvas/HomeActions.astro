@@ -46,11 +46,19 @@ const linkedin = site.linkedin ?? '#linkedin';
       font-size: var(--slip-size);
     }
 
+    /* Phones show the slips smaller (--slip-scale), but the area a finger can hit stays
+       --slip-target tall. */
+    .slip::before {
+      content: '';
+      position: absolute;
+      inset: calc(var(--slip-target) * (var(--slip-scale) - 1) / 2) 0;
+    }
+
     .slip {
       position: relative;
       display: inline-flex;
       align-items: center;
-      min-height: var(--slip-target);
+      min-height: calc(var(--slip-target) * var(--slip-scale));
       padding: var(--slip-padding);
       border-radius: var(--radius-print);
       background: var(--color-surface);

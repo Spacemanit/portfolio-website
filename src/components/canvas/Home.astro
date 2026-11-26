@@ -220,11 +220,12 @@ const still = (name: keyof typeof stills) => {
             set(a.id + '-dx', start.x + along(c[a.id].edge, halfX) - a.edge);
             for (var r = 0; r < a.rows; r++) set(a.id + '-row-' + r, start.y + c[a.id].rows[r] + shift);
           });
+          if (k) set('hint-y', nameY - text.h / 2 - k.hint);
           if (c.pointers) {
             ['product', 'brand'].forEach(function (id) {
               var p = c.pointers[id];
               set('pointer-' + id + '-x', start.x + along(p.x, halfX));
-              set('pointer-' + id + '-y', k ? nameY - text.h / 2 + p.y : start.y + p.y);
+              set('pointer-' + id + '-y', start.y + p.y);
               set('pointer-' + id + '-w', p.w);
               set('pointer-' + id + '-turn', p.turn);
             });
@@ -234,12 +235,12 @@ const still = (name: keyof typeof stills) => {
         };
         place(start);
         window.homeOpening = { place: place, measure: measure, start: start, halfX: halfX, halfY: halfY, rem: rem, scale: scale };
-        if (c.stack) root.dataset.pointers = 'row';
         set('opening-scale', scale);
         root.style.setProperty('--view-width', w + 'px');
         root.style.setProperty('--view-height', h + 'px');
         root.dataset.opening = c.column;
         root.dataset.composition = String(layouts.indexOf(c));
+        root.dataset.screen = c.name;
       })();
     </script>
     <!--

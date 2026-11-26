@@ -55,8 +55,12 @@ export const HOME_OVERREACH = 2;
  */
 export const HOME_RECOMPOSE = { settle: 250, margin: 0.05, width: 32, height: 160 };
 
-/** The scale is held between these, so a huge monitor doesn't blow the sheet up and a phone stays readable. */
-export const HOME_SCALE = { min: 0.5, max: 1 };
+/**
+ * The scale is held between these, so a huge monitor doesn't blow the sheet up and a phone stays
+ * readable. Text on the sheet has floors on screen, so a phone opening further out only shrinks the
+ * objects and the gaps, never the type.
+ */
+export const HOME_SCALE = { min: 0.475, max: 1 };
 
 /**
  * A place on one axis. A plain number is that far from the middle of the screen. `{ side, inset }`
@@ -67,6 +71,8 @@ export const HOME_SCALE = { min: 0.5, max: 1 };
 export type Axis = number | { side: -1 | 1; inset: number };
 
 export interface HomeComposition {
+  /** Set on the html element as `data-screen`, so CSS can tell the compositions apart. */
+  name: 'wide' | 'landscape' | 'upright' | 'phone';
   /** Picked for screens whose width over height is at least this. The list is checked in order. */
   minAspect: number;
   /** The patch of sheet, in rem, the composition was drawn for. The opening scale fits it on the screen. */
@@ -88,20 +94,20 @@ export interface HomeComposition {
   brand: { edge: Axis; rows: number[] };
   /**
    * The pen arrows that point to each section (HomePointers.astro, on /test so far): the middle of
-   * each drawing, its width in rem and its turn in degrees.
+   * each drawing, its width in rem and its turn in degrees. Phones have no room for them and show
+   * the drag hint instead (`stack.hint`).
    */
-  pointers: { product: Pointer; brand: Pointer };
+  pointers?: { product: Pointer; brand: Pointer };
   /**
    * Phones only. A phone is too short for things placed from the middle: the name block holds a
    * size on screen, so it takes more of the sheet the smaller the phone, and ran into everything
    * around it. With `stack`, the page measures the name block (and the slips under it, where
    * they're shown) and stacks from that instead. The block's top is at least `nameTop` below the
-   * screen's top edge, under the card, and lower on taller phones, where `nameY` puts it. The
-   * pointers' `y` is measured up from the block's top, both arrows share a row, and their notes
-   * are the short ones. The résumé's top and the badge's middle are never higher than `resumeGap`
+   * screen's top edge, under the card, and lower on taller phones, where `nameY` puts it. The drag
+   * hint's middle sits `hint` above the block's top. The résumé's top and the badge's middle are never higher than `resumeGap`
    * and `badgeGap` below the text, however short the screen. The work rows move with the name.
    */
-  stack?: { nameTop: number; resumeGap: number; badgeGap: number };
+  stack?: { nameTop: number; hint: number; resumeGap: number; badgeGap: number };
 }
 
 export interface Pointer {
@@ -124,6 +130,7 @@ export interface Pointer {
 export const HOME_LAYOUT: HomeComposition[] = [
   {
     // Laptops, desktop monitors and ultrawides.
+    name: 'wide',
     minAspect: 1.6,
     frame: { w: 112, h: 68 },
     nameY: -2,
@@ -138,6 +145,7 @@ export const HOME_LAYOUT: HomeComposition[] = [
   },
   {
     // Tablets on their side and 4:3 or 3:2 laptops.
+    name: 'landscape',
     minAspect: 1.15,
     frame: { w: 96, h: 68 },
     nameY: -2,
@@ -152,6 +160,7 @@ export const HOME_LAYOUT: HomeComposition[] = [
   },
   {
     // Tablets upright, and narrow desktop windows.
+    name: 'upright',
     minAspect: 0.7,
     frame: { w: 64, h: 92 },
     nameY: -4,
@@ -169,20 +178,20 @@ export const HOME_LAYOUT: HomeComposition[] = [
     // side, so the opening keeps to the name and a pinwheel of things cut by the edges: the mug in
     // the top-left corner with its stain off screen, the card hanging top right, and the résumé
     // rising from the bottom left with its header showing. The work sits beside the name as on
-    // every other screen, a swipe left or right away. Both sections start just off screen, since
-    // at this width any peek of a print would show part of a caption.
+    // every other screen, a swipe left or right away. The nearest print of each section shows a
+    // sliver at the edge, so there's visibly more paper to either side.
+    name: 'phone',
     minAspect: 0,
-    frame: { w: 40, h: 80 },
+    frame: { w: 42, h: 84 },
     nameY: -2,
     column: 'tall',
-    idCard: { x: { side: 1, inset: 11 }, y: { side: -1, inset: 8 } },
+    idCard: { x: { side: 1, inset: 11 }, y: { side: -1, inset: 9 } },
     coffeeMug: { x: { side: -1, inset: 2 }, y: { side: -1, inset: 3 } },
     figmaBadge: { x: 11, y: { side: 1, inset: 5 } },
     resume: { x: -18, y: { side: 1, inset: 9 }, rotate: -4 },
-    product: { edge: { side: -1, inset: -2 }, rows: [-22, -1.6] },
-    brand: { edge: { side: 1, inset: -2 }, rows: [-13, 7.4] },
-    pointers: { product: { x: -10.5, y: -4, w: 15, turn: 0 }, brand: { x: 10.5, y: -4, w: 15, turn: 0 } },
-    stack: { nameTop: 25, resumeGap: 3, badgeGap: 8 },
+    product: { edge: { side: -1, inset: 0.5 }, rows: [-22, -1.6] },
+    brand: { edge: { side: 1, inset: 0.5 }, rows: [-13, 7.4] },
+    stack: { nameTop: 24, hint: 3.5, resumeGap: 3, badgeGap: 8 },
   },
 ];
 

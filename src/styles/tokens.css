@@ -403,6 +403,7 @@
        sheet opens smaller on smaller screens, so sizes are divided by the opening scale. */
     --slip-size: max(1.125rem, calc(var(--switcher-size) / var(--opening-scale, 0.8)));
     --slip-target: calc(var(--target-min) / var(--opening-scale, 0.8));
+    --slip-scale: 1;
     --slip-padding: 0 1.05em;
     --slip-weight: 500;
     --slip-turn-resume: -1.6deg;
@@ -415,9 +416,12 @@
        across. */
     --pointer-stroke: 1.8;
     /* The notes are the darker, heavier part, so they read before the drawing does. Homemade Apple
-       has one weight, so a thin stroke of the same ink thickens it. */
+       has one weight, so a thin stroke of the same ink thickens it, just enough to hold up against
+       the paper's grain without turning bold. */
     --pointer-note-size: max(1.375rem, calc(1.1875rem / var(--opening-scale, 0.8)));
-    --pointer-note-thicken: 0.035em;
+    --pointer-note-thicken: 0.012em;
+    /* The phones' "drag with your finger" line, which stands in for the arrows there. 16px on screen. */
+    --hint-size: calc(1rem / var(--opening-scale, 0.5));
     --duration-pointer-stroke: 650ms;
     --duration-pointer-head: 160ms;
     --duration-pointer-note: 400ms;
@@ -606,13 +610,15 @@
     --switcher-padding: 1rem;
   }
 
-  /* Phones with little height left under the browser's bars, such as a small phone in Safari.
-     The name's full share doesn't fit above the Résumé and LinkedIn slips there, so it eases a
-     little rather than pushing them off the screen. It's still well above the intro. */
-  @media (orientation: portrait) and (max-height: 38rem) {
-    :root {
-      --name-to-intro: 3.4;
-      --role-to-intro: 1.45;
-    }
+  /* Phones (the phone composition in HOME_LAYOUT). The screen is short, so everything in the text
+     column steps down: the name and role to 0.8 of their size elsewhere, the intro to 15px, and
+     the slips to 0.7 with 13px text, the smallest text on the site. The intro stops at 15px
+     rather than 0.8 (13.6px) because serif body text any smaller is hard to read on the grain. */
+  :root[data-screen='phone'] {
+    --intro-on-screen: 0.9375rem;
+    --name-to-intro: 3.6;
+    --role-to-intro: 1.45;
+    --slip-scale: 0.7;
+    --slip-size: calc(0.8125rem / var(--opening-scale, 0.5));
   }
 }
