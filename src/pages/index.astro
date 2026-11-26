@@ -654,8 +654,15 @@ const still = (name: keyof typeof stills) => {
     }
 
     /* The tall composition has 20rem or so either side of the name, so its column is narrower. */
+    /* The block widens with the intro so the paragraph keeps its measure, but the name stays in
+       the narrow column, so it still stacks on two lines. */
     :global([data-opening='tall']) .centre {
-      width: var(--intro-width-tall);
+      width: max(var(--intro-width-tall), var(--intro-size) * var(--intro-measure-tall));
+    }
+
+    :global([data-opening='tall']) .t-name {
+      max-width: var(--intro-width-tall);
+      margin-inline: auto;
     }
 
     .t {
