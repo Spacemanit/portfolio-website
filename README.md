@@ -148,5 +148,4 @@ grep -rnE "\[[a-zA-Z][^]]*\]|lorem" src/content src/data src/components
 ## Credits
 
 - Paper textures from ambientCG, CC0: [Paper002](https://ambientcg.com/view?id=Paper002) (recycled board, on the canvas), and [Paper001](https://ambientcg.com/view?id=Paper001) (fine) and [Paper006](https://ambientcg.com/view?id=Paper006) (mottled) on `/test`.
-- Ground textures on `/test/overhaul` from ambientCG, CC0: [Wood049](https://ambientcg.com/view?id=Wood049) (oak), [Wood027](https://ambientcg.com/view?id=Wood027) (walnut) and [Fabric036](https://ambientcg.com/view?id=Fabric036) (bookcloth).
 - Fonts: EB Garamond and DM Sans under the SIL Open Font License, and Homemade Apple under the Apache License 2.0. Astro's fonts API downloads them from Fontsource and serves them from the site.
