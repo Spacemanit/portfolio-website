@@ -286,6 +286,8 @@
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     /* For things leaving: slow to start, then gone. */
     --ease-in: cubic-bezier(0.42, 0, 1, 1);
+    /* A pen stroke: it starts and ends slowly, quickest in the middle. */
+    --ease-in-out: cubic-bezier(0.45, 0, 0.35, 1);
 
     /* 3. Components */
 
@@ -307,16 +309,25 @@
     --rule-width: 1px;
 
     /* The name block, at about 0.82 of the size tuned on /test on 2026-11-18. The role line sits
-       close under the name like a signature, and the intro is a clear step below it. Sizes shrink
-       on small screens. Leading is a ratio of the size. */
+       close under the name like a signature, and the intro is a clear step below it. Leading is a
+       ratio of the size.
+       The sheet opens smaller on smaller screens, and the intro holds its readable floor there, so
+       left alone the name shrank to about twice the intro on phones against four to five times on
+       a laptop. So the name is never less than --name-to-intro times the intro, and the role line
+       never less than --role-to-intro times, and every screen keeps the same order of sizes. On
+       laptops the natural sizes are already above these. */
+    --name-to-intro: 4;
+    --role-to-intro: 1.6;
+    /* The longer word of the name in ems, with room to spare, but well short of both words on one line. */
+    --name-word-width: 3.6;
     --name-weight: 400;
     --name-style: italic;
-    --name-size: calc(var(--step-name) * 0.82);
+    --name-size: max(calc(var(--step-name) * 0.82), calc(var(--intro-size) * var(--name-to-intro)));
     --name-leading: 0.86;
     --name-tracking: -0.01em;
     --role-weight: 400;
     --role-style: normal;
-    --role-size: calc(var(--step-role) * 0.82);
+    --role-size: max(calc(var(--step-role) * 0.82), calc(var(--intro-size) * var(--role-to-intro)));
     --role-leading: 1.5;
     --role-gap: 0.35em;
     --role-tracking: 0em;
@@ -346,6 +357,10 @@
     --role-ink-size: 3;
     --intro-ink-strength: 0.45;
     --intro-ink-size: 2;
+    /* The arrows' notes are small, so they take a little over half the role line's texture. More
+       frayed edge than that and the letters stop reading. */
+    --note-ink-strength: 0.45;
+    --note-ink-size: 3;
     --ink-rim: 0.5;
     --ink-mottle: 0.22;
     /* The text block multiplies into the paper. The paper texture isn't laid back over the ink. */
@@ -382,6 +397,31 @@
        intro grows on a phone its lines keep about 38 characters instead of breaking every few words. */
     --intro-width-tall: 24rem;
     --intro-measure-tall: 16.5;
+
+    /* The Résumé and LinkedIn slips under the intro (on /test so far). They're paper like the
+       résumé, laid a little askew, and their text never shows smaller than the Close patches'. The
+       sheet opens smaller on smaller screens, so sizes are divided by the opening scale. */
+    --slip-size: max(1.125rem, calc(var(--switcher-size) / var(--opening-scale, 0.8)));
+    --slip-target: calc(var(--target-min) / var(--opening-scale, 0.8));
+    --slip-padding: 0 1.05em;
+    --slip-weight: 500;
+    --slip-turn-resume: -1.6deg;
+    --slip-turn-linkedin: 1.1deg;
+    --actions-gap: 2rem;
+    --actions-spacing: 1.25rem;
+
+    /* The pen arrows either side of the name (on /test so far). Where they sit and how wide they
+       are is set per composition in home-layout.ts. The stroke is in the drawing's own units, 200
+       across. */
+    --pointer-stroke: 1.8;
+    /* The notes are the darker, heavier part, so they read before the drawing does. Homemade Apple
+       has one weight, so a thin stroke of the same ink thickens it. */
+    --pointer-note-size: max(1.375rem, calc(1.1875rem / var(--opening-scale, 0.8)));
+    --pointer-note-thicken: 0.035em;
+    --duration-pointer-stroke: 650ms;
+    --duration-pointer-head: 160ms;
+    --duration-pointer-note: 400ms;
+    --pointer-side-delay: 250ms;
     --work-caption-gap: 0.875rem;
     --work-caption-leading: 1.4;
     --work-more-gap: 0.125rem;
@@ -564,5 +604,15 @@
     --switcher-size: 1.0625rem;
     --switcher-inset: 1rem;
     --switcher-padding: 1rem;
+  }
+
+  /* Phones with little height left under the browser's bars, such as a small phone in Safari.
+     The name's full share doesn't fit above the Résumé and LinkedIn slips there, so it eases a
+     little rather than pushing them off the screen. It's still well above the intro. */
+  @media (orientation: portrait) and (max-height: 38rem) {
+    :root {
+      --name-to-intro: 3.4;
+      --role-to-intro: 1.45;
+    }
   }
 }

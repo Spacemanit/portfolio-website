@@ -86,6 +86,29 @@ export interface HomeComposition {
    */
   product: { edge: Axis; rows: number[] };
   brand: { edge: Axis; rows: number[] };
+  /**
+   * The pen arrows that point to each section (HomePointers.astro, on /test so far): the middle of
+   * each drawing, its width in rem and its turn in degrees.
+   */
+  pointers: { product: Pointer; brand: Pointer };
+  /**
+   * Phones only. A phone is too short for things placed from the middle: the name block holds a
+   * size on screen, so it takes more of the sheet the smaller the phone, and ran into everything
+   * around it. With `stack`, the page measures the name block (and the slips under it, where
+   * they're shown) and stacks from that instead. The block's top is at least `nameTop` below the
+   * screen's top edge, under the card, and lower on taller phones, where `nameY` puts it. The
+   * pointers' `y` is measured up from the block's top, both arrows share a row, and their notes
+   * are the short ones. The résumé's top and the badge's middle are never higher than `resumeGap`
+   * and `badgeGap` below the text, however short the screen. The work rows move with the name.
+   */
+  stack?: { nameTop: number; resumeGap: number; badgeGap: number };
+}
+
+export interface Pointer {
+  x: Axis;
+  y: number;
+  w: number;
+  turn: number;
 }
 
 // The compositions, widest first.
@@ -111,6 +134,7 @@ export const HOME_LAYOUT: HomeComposition[] = [
     resume: { x: -47, y: 10, rotate: -4 },
     product: { edge: { side: -1, inset: 9.5 }, rows: [-17, 3.4] },
     brand: { edge: { side: 1, inset: 9.5 }, rows: [-11, 9.4] },
+    pointers: { product: { x: -32, y: -3, w: 15, turn: 0 }, brand: { x: 33, y: -1, w: 15, turn: 0 } },
   },
   {
     // Tablets on their side and 4:3 or 3:2 laptops.
@@ -124,6 +148,7 @@ export const HOME_LAYOUT: HomeComposition[] = [
     resume: { x: -34, y: 11, rotate: -4 },
     product: { edge: { side: -1, inset: 8.5 }, rows: [-18, 2.4] },
     brand: { edge: { side: 1, inset: 8.5 }, rows: [-11, 9.4] },
+    pointers: { product: { x: -29, y: -2, w: 13, turn: 0 }, brand: { x: 29.5, y: 2, w: 13, turn: 0 } },
   },
   {
     // Tablets upright, and narrow desktop windows.
@@ -137,6 +162,7 @@ export const HOME_LAYOUT: HomeComposition[] = [
     resume: { x: -24, y: 14, rotate: -4 },
     product: { edge: { side: -1, inset: 7 }, rows: [-19, 1.4] },
     brand: { edge: { side: 1, inset: 7 }, rows: [-13, 7.4] },
+    pointers: { product: { x: -16.5, y: -12, w: 10, turn: 4 }, brand: { x: 18.5, y: 0, w: 10, turn: 0 } },
   },
   {
     // Phones upright. A phone shows about 40rem across, which is only the name and a little either
@@ -147,14 +173,16 @@ export const HOME_LAYOUT: HomeComposition[] = [
     // at this width any peek of a print would show part of a caption.
     minAspect: 0,
     frame: { w: 40, h: 80 },
-    nameY: -4,
+    nameY: -2,
     column: 'tall',
-    idCard: { x: { side: 1, inset: 11 }, y: { side: -1, inset: 12 } },
+    idCard: { x: { side: 1, inset: 11 }, y: { side: -1, inset: 8 } },
     coffeeMug: { x: { side: -1, inset: 2 }, y: { side: -1, inset: 3 } },
-    figmaBadge: { x: 10, y: 19 },
-    resume: { x: -18, y: 14, rotate: -4 },
-    product: { edge: { side: -1, inset: -2 }, rows: [-24, -3.6] },
-    brand: { edge: { side: 1, inset: -2 }, rows: [-15, 5.4] },
+    figmaBadge: { x: 11, y: { side: 1, inset: 5 } },
+    resume: { x: -18, y: { side: 1, inset: 9 }, rotate: -4 },
+    product: { edge: { side: -1, inset: -2 }, rows: [-22, -1.6] },
+    brand: { edge: { side: 1, inset: -2 }, rows: [-13, 7.4] },
+    pointers: { product: { x: -10.5, y: -4, w: 15, turn: 0 }, brand: { x: 10.5, y: -4, w: 15, turn: 0 } },
+    stack: { nameTop: 25, resumeGap: 3, badgeGap: 8 },
   },
 ];
 

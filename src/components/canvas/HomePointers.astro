@@ -1,0 +1,270 @@
+---
+// Two arrows drawn in pen on the sheet, one either side of the name, each looping once on its way
+// to the work that peeks in at that edge, with a short handwritten note. They tell a first-time
+// visitor that there's more paper past the screen and that it moves.
+//
+// They're drawn the way a quick whiteboard sketch is: each line goes down twice, the second time a
+// little off the first, and the head is two short strokes. The curves are worked out here from a
+// few points, so the shapes are easy to change. Where they sit is set per composition in
+// HOME_LAYOUT. On a fresh visit they draw themselves once the work has landed (the script in
+// Home.astro).
+
+type Point = [number, number];
+
+// Points along each arrow in a 200 by 80 box, from the tail to the tip. Each loop crosses itself
+// once. The two are drawn differently on purpose, since nobody draws the same arrow twice.
+const shapes: Record<'product' | 'brand', Point[]> = {
+  product: [[194, 54], [166, 47], [138, 38], [117, 39], [105, 51], [112, 63], [126, 58], [123, 42], [105, 31], [74, 29], [42, 36], [8, 50]],
+  brand: [[6, 34], [38, 46], [76, 56], [106, 50], [117, 35], [106, 22], [92, 28], [94, 48], [116, 62], [150, 64], [177, 54], [195, 40]],
+};
+
+// A small seeded wobble, so the second stroke misses the first by the same amount on every build.
+const wobble = (seed: number) => {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s / 2147483647) * 2 - 1;
+  };
+};
+
+const round = (n: number) => Math.round(n * 10) / 10;
+
+// A smooth curve through every point (Catmull-Rom, written as cubic Béziers).
+const curve = (p: Point[]) => {
+  let d = `M ${p[0].map(round).join(' ')}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i - 1] ?? p[i];
+    const b = p[i];
+    const c = p[i + 1];
+    const e = p[i + 2] ?? c;
+    const c1 = [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6];
+    const c2 = [c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6];
+    d += ` C ${[...c1, ...c2, ...c].map(round).join(' ')}`;
+  }
+  return d;
+};
+
+// The head: two strokes back from the tip, either side of the line's last stretch.
+const head = (p: Point[], length = 15, spread = 0.5) => {
+  const tip = p[p.length - 1];
+  const from = p[p.length - 2];
+  const back = Math.atan2(from[1] - tip[1], from[0] - tip[0]);
+  const end = (turn: number): Point => [tip[0] + length * Math.cos(back + turn), tip[1] + length * Math.sin(back + turn)];
+  const [a, b] = [end(spread), end(-spread * 0.85)];
+  return `M ${a.map(round).join(' ')} L ${tip.map(round).join(' ')} L ${b.map(round).join(' ')}`;
+};
+
+const drawings = Object.fromEntries(
+  Object.entries(shapes).map(([side, points], n) => {
+    const next = wobble(7 + n * 31);
+    // The second pass starts a touch late and stops a touch short, as a hand does going over a line.
+    const again = points.map(([x, y], i): Point => [x + next() * 1.6, y + next() * 1.6 + (i === 0 ? 0.8 : 0)]);
+    return [side, { line: curve(points), lineAgain: curve(again.slice(0, -1).concat([[again.at(-1)![0] - 2, again.at(-1)![1]]])), head: head(points), headAgain: head(again, 13, 0.46) }];
+  }),
+) as Record<'product' | 'brand', { line: string; lineAgain: string; head: string; headAgain: string }>;
+
+// Homemade Apple's capital I joins the U, so "UI" in a note gets the role line's fix (RoleText.astro).
+// On phones both arrows share one row, so each note is shorter and the two read as one line.
+const notes = {
+  product: { before: 'drag for U', after: ' work', short: '' },
+  brand: { before: 'drag for branding', after: '', short: 'or branding' },
+};
+---
+
+<!-- On a fresh visit the arrows wait to be drawn. This runs before they're read, so they never show first. -->
+<script is:inline>
+  if (document.documentElement.classList.contains('is-presenting')) document.documentElement.classList.add('is-pointing');
+</script>
+{
+  (['product', 'brand'] as const).map((side) => (
+    <div class={`pointer pointer-${side}`} data-pointer={side} aria-hidden="true">
+      <svg class="drawing" viewBox="0 0 200 80" focusable="false">
+        <path class="stroke stroke-1" d={drawings[side].line} pathLength="1" />
+        <path class="stroke stroke-2" d={drawings[side].lineAgain} pathLength="1" />
+        <path class="stroke stroke-3" d={drawings[side].head} pathLength="1" />
+        <path class="stroke stroke-4" d={drawings[side].headAgain} pathLength="1" />
+      </svg>
+      <p class="note">
+        {side === 'product' ? (
+          <>
+            {notes.product.before}
+            <span class="i">|</span>
+            <span class="slash">/</span>UX<span class="long">{notes.product.after}</span>
+          </>
+        ) : (
+          <>
+            <span class="long">{notes.brand.before}</span>
+            <span class="short">{notes.brand.short}</span>
+          </>
+        )}
+      </p>
+    </div>
+  ))
+}
+
+<style>
+  @layer components {
+    .pointer {
+      position: absolute;
+      z-index: 2;
+      left: calc(var(--x) * 1rem);
+      top: calc(var(--y) * 1rem);
+      width: calc(var(--w) * 1rem);
+      translate: -50% -50%;
+      rotate: calc(var(--turn) * 1deg);
+      color: var(--color-role);
+      pointer-events: none;
+      user-select: none;
+      mix-blend-mode: var(--ink-blend);
+    }
+
+    .pointer-product {
+      --x: var(--pointer-product-x, 0);
+      --y: var(--pointer-product-y, 0);
+      --turn: var(--pointer-product-turn, 0);
+      --w: var(--pointer-product-w, 15);
+    }
+
+    .pointer-brand {
+      --x: var(--pointer-brand-x, 0);
+      --y: var(--pointer-brand-y, 0);
+      --turn: var(--pointer-brand-turn, 0);
+      --w: var(--pointer-brand-w, 15);
+    }
+
+    .drawing {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+      filter: url('#ink-role');
+    }
+
+    .stroke {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: var(--pointer-stroke);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 1 1;
+      stroke-dashoffset: 0;
+    }
+
+    /* The second pass is lighter, as a pen going over a line already drawn. */
+    .stroke-2,
+    .stroke-4 {
+      stroke-width: calc(var(--pointer-stroke) * 0.7);
+    }
+
+    .note {
+      position: absolute;
+      margin: 0;
+      font-family: var(--font-hand);
+      font-size: var(--pointer-note-size);
+      line-height: 1;
+      white-space: nowrap;
+      -webkit-text-stroke: var(--pointer-note-thicken) currentColor;
+      paint-order: stroke fill;
+      filter: url('#ink-note');
+    }
+
+    .note .short,
+    :global(html[data-pointers='row']) .note .long {
+      display: none;
+    }
+
+    :global(html[data-pointers='row']) .note .short {
+      display: inline;
+    }
+
+    /* Sharing a row, both notes sit above their arrows, by the tails in the middle. The left one
+       is the longer, so it reaches a little past its tail to stay clear of the screen's edge. */
+    :global(html[data-pointers='row']) .pointer-product .note {
+      right: -12%;
+    }
+    /* Sharing a row, both notes sit above their arrows, by the tails in the middle. */
+    :global(html[data-pointers='row']) .pointer-brand .note {
+      top: auto;
+      bottom: 78%;
+      rotate: -2deg;
+    }
+
+    .note .i {
+      margin-inline-start: var(--role-i-space);
+    }
+
+    .note .slash {
+      margin-inline: var(--role-slash-space);
+    }
+
+    /* Each note sits by its arrow's tail, nearest the name. */
+    .pointer-product .note {
+      right: 2%;
+      bottom: 78%;
+      rotate: -3deg;
+    }
+
+    .pointer-brand .note {
+      left: 2%;
+      top: 88%;
+      rotate: 2deg;
+    }
+
+    /* Waiting to be drawn (set before the first paint on a fresh visit). If the script never
+       draws them, they show on their own after --present-fallback. */
+    :global(html.is-pointing) .stroke {
+      stroke-dashoffset: 1;
+      animation: pointer-fallback 0s var(--present-fallback) forwards;
+    }
+
+    :global(html.is-pointing) .note {
+      opacity: 0;
+      animation: pointer-fallback 0s var(--present-fallback) forwards;
+    }
+
+    @keyframes pointer-fallback {
+      to {
+        stroke-dashoffset: 0;
+        opacity: 1;
+      }
+    }
+
+    /* One pen: the line, the head, then the same again lightly, then the note. The brand side
+       starts a beat after the product side. */
+    :global(html.is-drawing) .stroke {
+      transition: stroke-dashoffset var(--dur) var(--ease-in-out) calc(var(--delay) + var(--side-delay, 0ms));
+    }
+
+    :global(html.is-drawing) .note {
+      transition: opacity var(--duration-pointer-note) var(--ease-out) calc(var(--delay) + var(--side-delay, 0ms));
+    }
+
+    .pointer-brand {
+      --side-delay: var(--pointer-side-delay);
+    }
+
+    .stroke-1 {
+      --dur: var(--duration-pointer-stroke);
+      --delay: 0ms;
+    }
+
+    .stroke-3 {
+      --dur: var(--duration-pointer-head);
+      --delay: var(--duration-pointer-stroke);
+    }
+
+    .stroke-2 {
+      --dur: var(--duration-pointer-stroke);
+      --delay: calc(var(--duration-pointer-stroke) + var(--duration-pointer-head));
+    }
+
+    .stroke-4 {
+      --dur: var(--duration-pointer-head);
+      --delay: calc(var(--duration-pointer-stroke) * 2 + var(--duration-pointer-head));
+    }
+
+    .note {
+      --delay: calc(var(--duration-pointer-stroke) + var(--duration-pointer-head));
+    }
+  }
+</style>

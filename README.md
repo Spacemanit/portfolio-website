@@ -41,14 +41,16 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
 ├── public/
 │   ├── Eklavya-Nathani-Resume.pdf The résumé download
 │   ├── favicon.svg
-│   └── textures/                  Paper textures the /test page compares
+│   └── textures/                  Paper textures kept from the old /test tuner
 └── src/
     ├── assets/
     │   ├── projects/              Project images, one folder per project, optimised at build time
     │   ├── resume/                The résumé's pages as SVGs, made from the PDF
     │   └── textures/              The canvas paper tile
     ├── components/
-    │   ├── canvas/                WorkArea, WorkCard, WorkViewer (the full-screen view), ResumeSheet, ResumeView
+    │   ├── canvas/                Home (the whole home sheet, shared with /test), HomePointers and HomeActions
+    │   │                          (on /test so far), WorkArea, WorkCard, WorkViewer (the full-screen view),
+    │   │                          ResumeSheet, ResumeView
     │   └── shared/                RoleText (the "UI/UX Designer" line), WorkHead (the top of an opened work)
     ├── config/
     │   ├── canvas.ts              Canvas behaviour: the 80% scale, the touch zoom limit, momentum, card lift and springs
@@ -59,14 +61,14 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
     ├── content/projects/          One file per project. Case studies are .mdx
     ├── data/
     │   ├── site.ts                Name, role, email, links, work area headings, credits
-    │   ├── test-fonts.json        Fonts for the /test page
-    │   └── test-papers.json       Paper colours and textures for the /test page
+    │   ├── test-fonts.json        Fonts from the old /test tuner, kept
+    │   └── test-papers.json       Paper colours and textures from the old /test tuner, kept
     ├── layouts/
     │   ├── Base.astro             The HTML shell
     │   └── CaseStudy.astro        A plain reading page for case studies, until the new layout
     ├── pages/
     │   ├── index.astro            The canvas
-    │   ├── test.astro             The tuning page for fonts, paper and ink. It ships with the site
+    │   ├── test.astro             The home page plus whatever is being tried before it goes there. It ships with the site
     │   ├── test/desk.astro        Tuning page for the résumé and the Figma badge
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
@@ -141,5 +143,5 @@ grep -rnE "\[[a-zA-Z][^]]*\]|lorem" src/content src/data src/components
 
 ## Credits
 
-- Paper textures from ambientCG, CC0: [Paper002](https://ambientcg.com/view?id=Paper002) (recycled board, on the canvas), and [Paper001](https://ambientcg.com/view?id=Paper001) (fine) and [Paper006](https://ambientcg.com/view?id=Paper006) (mottled) on `/test`.
+- Paper textures from ambientCG, CC0: [Paper002](https://ambientcg.com/view?id=Paper002) (recycled board, on the canvas), and [Paper001](https://ambientcg.com/view?id=Paper001) (fine) and [Paper006](https://ambientcg.com/view?id=Paper006) (mottled) kept from the old `/test` tuner.
 - Fonts: EB Garamond and DM Sans under the SIL Open Font License, and Homemade Apple under the Apache License 2.0. Astro's fonts API downloads them from Fontsource and serves them from the site.

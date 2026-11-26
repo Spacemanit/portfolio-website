@@ -89,5 +89,15 @@ export function createResumeView(cards: CardLookup) {
     });
   });
 
+  // Other Résumé links on the page link to the PDF, for visitors without scripts. With them, the
+  // reading view opens instead, and its download link is one click away.
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-resume-link]')) {
+    link.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      if (!dialog.open) open();
+    });
+  }
+
   if (location.hash === HASH) open({ push: false });
 }

@@ -64,6 +64,9 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
   const mounts: Promise<void>[] = [];
   let settled!: () => void;
   const settledPromise = new Promise<void>((resolve) => (settled = resolve));
+  // Settles when the 3D objects land, the last step of the opening, or at once without it.
+  let landedAll!: () => void;
+  const landedPromise = new Promise<void>((resolve) => (landedAll = resolve));
   const allMounted = () => {
     Promise.allSettled(mounts).then(() => settled());
     setTimeout(settled, PRINT_LATER_DELAY.cap);
@@ -198,6 +201,7 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     setTimeout(() => {
       unlock();
       objects.forEach(land);
+      landedAll();
     }, after);
   };
 
@@ -261,6 +265,8 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     active,
     /** Resolves once every 3D object has loaded or failed, or after PRINT_LATER_DELAY.cap ms. */
     objectsSettled: settledPromise,
+    /** Resolves once the opening has set everything down, or straight away when there's no opening. */
+    landed: landedPromise,
     /**
      * A 3D object with a still picture that shows until it has drawn. Its canvas stays clear
      * until then. `mount` is called when it's time to load it.
@@ -273,6 +279,7 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
     /** Start, once every object has been added. */
     begin() {
       if (!active) {
+        landedAll();
         // Nothing is waiting on the objects, so they load once the page has settled, one after another.
         objects.forEach((obj, i) => {
           mounts.push(
