@@ -43,5 +43,15 @@ import { HOME_MARGIN, HOME_OVERREACH } from '../../../config/home-layout';
     root.setProperty('--sheet-height', Math.ceil(start.y + reach(b.bottom, halfY)) + 'rem');
     o.place(start);
     o.start = start;
+    // The text is measured in whatever font has arrived. In the fallback font the intro wraps onto
+    // an extra line, so a phone stacked the slips' hint, the résumé and the badge for a taller
+    // block, and the hint sat 1.5rem too far below the slips. Once the real fonts are in, measure
+    // again and place everything from the same middle. The sheet's size has room to spare.
+    if (document.fonts && document.fonts.status !== 'loaded') {
+      document.fonts.ready.then(function () {
+        o.measure();
+        o.place(o.start);
+      });
+    }
   })();
 </script>
