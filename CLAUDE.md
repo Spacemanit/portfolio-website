@@ -5,9 +5,7 @@ The portfolio of Eklavya Nathani, a UI/UX designer. The site is one interactive 
 ## Where things are written down
 
 - `notes/DESIGN.md`: how the site looks, moves and reads, and every settled design decision. Read it before any UI work.
-- `notes/PLAN.md`: pages, stack, how the code is built, build phases and what's done.
-- `notes/idea-board.md`: ideas and open questions. Nothing on it is built until Eklavya asks.
-- `notes/portfolio-site-guide.md`: what content goes on the site and in what order. Read it in full when planning structure. Its card and labelling rules were written for a simple view the site no longer has, so they don't apply to the canvas.
+- `notes/idea-board.md`: where the build stands, what's next, ideas, open questions, and how the code is built. Ideas on it aren't built until Eklavya asks.
 - `README.md`: how to run the site and the folder structure.
 
 When something is settled, write it into the one file it belongs in and replace the old text. Don't add a second version beside it. When a design value changes, update `notes/DESIGN.md` and `src/styles/tokens.css` in the same session.
@@ -15,11 +13,6 @@ When something is settled, write it into the one file it belongs in and replace 
 ## Top rule: it must not look AI-made
 
 Eklavya designs this site by hand. If it reads as an AI-generated website, it fails as a designer's portfolio. This outranks every other style choice.
-
-- Yellowish paper and a serif name are already two thirds of the common AI look. Never add the third: a terracotta, clay, brick, rust or burnt-orange accent, anywhere.
-- No accent pen and no highlighter.
-- None of the generated defaults: tracked all-caps eyebrows, middle-dot separators, "Word — fragment" labels, monospace data labels, arrows after link text, identical rounded cards with one soft grey shadow, gradient washes, a near-black page with one acid accent, broadsheet hairline layouts, filled pill buttons.
-- If a choice is one you'd make for any portfolio rather than this one, change it and say why.
 
 ## How to work
 
@@ -41,8 +34,9 @@ Eklavya designs this site by hand. If it reads as an AI-generated website, it fa
 ## Git and GitHub
 
 - `dev` is where all work goes. `prod` is the live site, which Cloudflare builds and serves. Cloudflare gives every push to `dev` a preview address.
+- Commit and push every finished change to `dev` without asking, so Eklavya can check it on a phone through the preview. Run `npm run check` and `npm run build` first, and mention the commit in the reply.
 - Never commit or push to `prod`. Changes reach it only through a pull request from `dev`, merged when Eklavya asks.
 - One commit per meaningful change, such as a feature, a fix or a content update.
 - Commit messages: a short subject in sentence case and the imperative, such as "Add pan and zoom to the canvas", and a body only when the reason isn't obvious. No prefixes like "feat:" and no emoji.
-- Only the website build, `CLAUDE.md` and `README.md` go to GitHub. `notes/`, `scratch/`, `research/`, `Information/` and `.claude/` stay local through `.gitignore`. Add anything new that isn't part of the build to `.gitignore`.
+- Only the website build, `CLAUDE.md` and `README.md` go to GitHub. `notes/`, `scratch/`, `research/`, `designs/` and `.claude/` stay local through `.gitignore`. Add anything new that isn't part of the build to `.gitignore`.
 - Stage files by explicit path, never `git add -A` or `git add .`.

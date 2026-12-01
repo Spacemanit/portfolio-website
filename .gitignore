@@ -8,7 +8,6 @@ dist/
 notes/
 scratch/
 research/
-Information/
 
 # Eklavya's raw design exports. They're converted into src/assets/projects/ for the site.
 designs/
@@ -25,10 +24,6 @@ npm-debug.log*
 # Secrets
 .env
 .env.*
-
-# Deep-research output, local only
-research_notes/
-reports/
 
 # KDE folder settings
 .directory

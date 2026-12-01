@@ -69,7 +69,7 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
     ├── pages/
     │   ├── index.astro            The canvas
     │   ├── test.astro             The home page plus whatever is being tried before it goes there. It ships with the site
-    │   ├── test/desk.astro        Tuning page for the résumé and the Figma badge
+    │   ├── test/desk.astro        Tuning page for the desk objects, including the music player
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
     │   ├── interactive/           canvas.ts (panning, keys, pinch), cards.ts (drag and drop),
