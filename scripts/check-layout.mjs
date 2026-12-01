@@ -2,7 +2,7 @@
 // opening keeps its proportions and nothing collides. Phones are measured at the heights they
 // show under their browser bars, not their full screen height.
 //
-//   npm run check:layout                  checks /test/layout on the running dev server
+//   npm run check:layout                  checks the home page on the running dev server
 //   PAGE=/test npm run check:layout       checks another page
 //   SHOTS=1 npm run check:layout          also saves a screenshot per size in /tmp/layout-check-shots
 //
@@ -17,7 +17,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const BASE = process.env.DEV_URL || 'http://localhost:4321';
-const PAGE = process.env.PAGE || '/test/layout';
+const PAGE = process.env.PAGE || '/';
 const SHOTS = !!process.env.SHOTS;
 const SPREAD = 1.1;
 // The smallest each kind of text may show, in CSS px on screen.

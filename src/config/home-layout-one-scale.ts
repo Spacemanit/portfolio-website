@@ -1,4 +1,4 @@
-// The one-scale trial on /test/layout. The name, role and intro have one size in rem for each
+// One-scale sizing, on the home page since 2026-12-02. The name, role and intro have one size in rem for each
 // composition, and the whole sheet scales as one picture. The home page instead gives text a
 // smallest size on screen, so on phones the text stayed the same pixel size while the prints and
 // objects around it shrank or grew with the screen, and every phone looked different.

@@ -615,7 +615,7 @@
     --slip-size: calc(0.8125rem / var(--opening-scale, 0.5));
   }
 
-  /* The one-scale trial (/test/layout, data-sizing="one"). Every size on the sheet is one rem value
+  /* One-scale sizing (data-sizing="one", on the home page since 2026-12-02). Every size on the sheet is one rem value
      per composition, with no smallest size on screen, so the whole opening scales as one picture
      and each screen of a type keeps the same proportions. The smallest sizes on screen are kept by
      the layout check (scratch/layout-check) instead, at the smallest screen of each type.
