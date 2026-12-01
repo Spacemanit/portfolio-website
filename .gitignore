@@ -4,10 +4,9 @@ dist/
 .astro/
 .wrangler/
 
-# Planning notes, research and source files. These stay on the local machine.
+# Planning notes and local tools. These stay on the local machine.
 notes/
 scratch/
-research/
 
 # Eklavya's raw design exports. They're converted into src/assets/projects/ for the site.
 designs/
