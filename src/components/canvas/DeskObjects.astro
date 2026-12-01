@@ -1,0 +1,84 @@
+---
+// The 3D objects on the home sheet: each one's still picture, and the canvas its live version
+// draws into (src/scripts/canvas/desk-objects.ts mounts them).
+import { Image } from 'astro:assets';
+import cardFront from '../../assets/objects/id-card-front.webp?url';
+import cardStrap from '../../assets/objects/lanyard-print.webp?url';
+import latte from '../../assets/objects/latte-banded.webp?url';
+import stillBoxes from '../../data/desk-stills.json';
+import { STILL_REM_PX } from '../../config/desk-objects';
+import mugStill from '../../assets/objects/stills/coffee-mug.png';
+import badgeStill from '../../assets/objects/stills/figma-badge.png';
+import cardStill from '../../assets/objects/stills/id-card.png';
+
+type Place = { x: number; y: number };
+interface Props {
+  /** Where each object lies without the opening script, in rem on the sheet. */
+  places: { idCard: Place; coffeeMug: Place; figmaBadge: Place };
+}
+const { places } = Astro.props;
+
+const stills = {
+  'coffee-mug': { src: mugStill, place: places.coffeeMug, box: stillBoxes['coffee-mug'] },
+  'id-card': { src: cardStill, place: places.idCard, box: stillBoxes['id-card'] },
+  'figma-badge': { src: badgeStill, place: places.figmaBadge, box: stillBoxes['figma-badge'] },
+};
+const still = (name: keyof typeof stills) => {
+  const { src, place, box } = stills[name];
+  return {
+    src,
+    width: Math.floor(box.w * STILL_REM_PX),
+    style: `left: calc((var(--${name}-x, ${place.x}) + ${box.x}) * 1rem); top: calc((var(--${name}-y, ${place.y}) + ${box.y}) * 1rem); width: ${box.w}rem; height: ${box.h}rem`,
+  };
+};
+---
+
+<!-- The mug comes first, so the card lies on top where they meet. -->
+<Image class="desk-still" {...still('coffee-mug')} densities={[1, 2]} alt="" loading="eager" data-still="coffee-mug" data-present />
+<canvas class="desk-object" data-coffee-mug data-present data-latte={latte} aria-hidden="true"></canvas>
+<!-- The badge lies under the ID card. -->
+<Image class="desk-still" {...still('figma-badge')} densities={[1, 2]} alt="" loading="eager" data-still="figma-badge" data-present />
+<canvas class="desk-object" data-figma-badge data-present aria-hidden="true"></canvas>
+<Image class="desk-still" {...still('id-card')} densities={[1, 2]} alt="" loading="eager" data-still="id-card" data-present />
+<canvas
+  class="desk-object"
+  data-id-card
+  data-present
+  data-front={cardFront}
+  data-strap={cardStrap}
+  role="img"
+  aria-label="Eklavya's CodeChef VIT club ID card on its orange lanyard"
+></canvas>
+
+<style>
+  @layer components {
+    /* The still picture of a 3D object, where its live canvas will lie (still.ts). */
+    .desk-still {
+      position: absolute;
+      z-index: 2;
+      max-width: none;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* The reset makes images display: block, which would beat the hidden attribute. */
+    .desk-still[hidden] {
+      display: none;
+    }
+
+    /* The live canvas of a 3D object. The script makes it a box round the object and moves it with
+       the object. It takes no clicks: the script catches presses from the viewport, so everything
+       under it still works. z-index 2 keeps it under the prints, so an object slid onto a print goes
+       under it. The mug comes first in the sheet and the card last, so where they meet the card
+       lies on top. */
+    .desk-object {
+      position: absolute;
+      z-index: 2;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+  }
+</style>

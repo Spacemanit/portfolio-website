@@ -10,6 +10,12 @@ export const CANVAS_SCALE = 0.8;
  */
 export const CANVAS_RESTORE_KEY = 'canvas-position';
 
+/**
+ * The phones' "drag with your finger" line goes once the visitor has panned the sheet `distance`
+ * CSS px from where it opened. It isn't remembered, so it shows again on every load.
+ */
+export const DRAG_HINT_DISMISS = { distance: 40 };
+
 /** How quickly a flick slows down. Closer to 1 glides further. */
 export const CANVAS_MOMENTUM_DECAY = 0.92;
 
@@ -44,16 +50,14 @@ export const PRINT_SHARPEN = { scale: 1, delay: 200, margin: 0.5 };
 export const PRINT_LATER_DELAY = { cap: 4000, idle: 1000, timer: 200 };
 
 /**
- * How far a finger may move, in CSS px, and still count as holding still. Past this the touch
- * is a pan: it can no longer tap or lift a card.
+ * How far a finger may move, in CSS px, and still count as a tap. Past this a finger on a card
+ * lifts it, and a finger on the paper pans.
  */
 export const TOUCH_SLOP = 8;
 
 /** A mouse or pen has to move this many CSS px with the button down before a card is picked up. Less is a click. */
 export const CARD_DRAG_THRESHOLD = 4;
 
-/** How long a finger holds still on a card, in ms, before the card lifts. A quicker swipe pans the sheet instead. */
-export const CARD_HOLD_DELAY = 300;
 
 /**
  * The springs a card moves on when it's picked up and dropped. With this damping the card
@@ -63,7 +67,7 @@ export const CARD_SPRING = { stiffness: 420, damping: 24 };
 
 /**
  * On a cold load the sheet waits under a cover of plain paper until the paper tile has decoded
- * and the name, role and intro fonts have arrived, so it never shows half painted (index.astro).
+ * and the name, role and intro fonts have arrived, so it never shows half painted (LiftCover.astro).
  *   SHEET_COVER_MAX_WAIT   ms to wait at most, counted from when the page opened. On a slow
  *                          connection the cover lifts anyway, and the texture goes on once the
  *                          tile has decoded.
@@ -71,7 +75,7 @@ export const CARD_SPRING = { stiffness: 420, damping: 24 };
 export const SHEET_COVER_MAX_WAIT = 2000;
 
 /**
- * The opening on a first visit (src/scripts/interactive/present.ts). The name shows on its own
+ * The opening on a first visit (src/scripts/canvas/present.ts). The name shows on its own
  * while the prints decode and the ID card draws its first frame, then everything is set down.
  *   PRESENT_MAX_WAIT   ms to wait at most. Anything not ready by then lands on its own later.
  *   PRESENT_STAGGER    ms between one print landing and the next, from the name outwards.
@@ -113,7 +117,7 @@ export const PRINT_TIP_ACCEL = 70;
 
 /**
  * Which 3D object on the sheet gets a press where they overlap, highest first. It follows the
- * drawing order in index.astro: the ID card's canvas comes after the music player's, so it lies on top.
+ * drawing order in DeskObjects.astro: the ID card's canvas comes after the music player's, so it lies on top.
  * The mug comes last because it never takes a press: a tap only sloshes it, and the sheet still pans.
  * The Figma badge lies under the card and over the player.
  */
@@ -123,11 +127,18 @@ export const SHEET_PRESS_ORDER = { idCard: 3, figmaBadge: 2, musicPlayer: 1, cof
 export const CANVAS_NO_PAN = 'a, button, input, select, textarea, label, summary, [data-select], [data-no-pan]';
 
 /**
- * The ink on the name, role and intro is drawn once into a picture (src/scripts/interactive/ink.ts).
+ * The ink on the name, role and intro is drawn once into a picture (src/scripts/canvas/ink.ts).
  * It gets at most this many image pixels per CSS px, which is sharp on any phone and keeps the
  * picture's memory small.
  */
 export const INK_MAX_PIXEL_RATIO = 3;
+
+/**
+ * The ink picture is drawn at this many times the screen's pixels, then shrunk to fit. At one to
+ * one the filter's rough edge and grain landed on whole pixels, and the small intro text looked
+ * jagged and thin on a laptop.
+ */
+export const INK_SUPERSAMPLE = 2;
 
 /** After a pinch, resize or font size change, the ink is drawn again once things hold still this long, in ms. */
 export const INK_REDRAW_DELAY = 200;

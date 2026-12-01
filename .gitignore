@@ -4,17 +4,14 @@ dist/
 .astro/
 .wrangler/
 
-# Planning notes, research and source files. These stay on the local machine.
-notes/
-scratch/
-research/
-Information/
+# Screenshots from the scratch tools
+scratch/drive/
 
-# Eklavya's raw design exports. They're converted into src/assets/projects/ for the site.
-designs/
+# Machine-specific assistant settings, and old skills that are no longer loaded
+.claude/settings.local.json
+.claude/skills-archive/
 
-# Editor, assistant and OS clutter
-.claude/
+# Editor and OS clutter
 .vscode/
 .idea/
 .DS_Store
@@ -25,10 +22,6 @@ npm-debug.log*
 # Secrets
 .env
 .env.*
-
-# Deep-research output, local only
-research_notes/
-reports/
 
 # KDE folder settings
 .directory

@@ -6,7 +6,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "node scripts/check-tokens.mjs && astro check"
+    "check": "node scripts/check-tokens.mjs && astro check",
+    "check:layout": "node scripts/check-layout.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.6",

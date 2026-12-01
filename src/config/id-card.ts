@@ -20,6 +20,9 @@ export const ID_CARD_SLOT = { width: 0.3, height: 0.05, fromTop: 0.055 };
  */
 export const ID_CARD_FOV = 10;
 
+/** How far in front of and behind the card the camera sees, in sheet px, room for it lifted and leaning. */
+export const ID_CARD_CAMERA_DEPTH = 400;
+
 /**
  * The most device pixels drawn per CSS px, however far the sheet is zoomed. Past it only memory
  * grows. Touch screens get less: a phone's GPU is slower and its screen denser, so the card is

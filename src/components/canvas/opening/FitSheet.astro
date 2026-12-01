@@ -1,0 +1,59 @@
+---
+// Goes last in the sheet, once everything on it has been laid out.
+import { HOME_MARGIN, HOME_OVERREACH } from '../../../config/home-layout';
+---
+
+<!--
+  Cuts the sheet to what's on it. Everything has been laid out by now but nothing painted, so
+  this measures the outline of the name, the prints, the objects' stills and the résumé, and
+  makes the sheet that outline plus HOME_MARGIN on every side, on every screen. The
+  opening's middle moves to match and everything is placed again from it. A sheet smaller
+  than the screen would be centred and miss the name, so on a screen wider or taller than the
+  work it reaches just past the screen's edge instead.
+-->
+<script is:inline define:vars={{ margin: HOME_MARGIN, overreach: HOME_OVERREACH }}>
+  (function () {
+    var o = window.homeOpening;
+    var sheet = document.currentScript.parentElement;
+    if (!o) return;
+    // A phone stacks from the measured text, so the outline below must see the stacked places.
+    o.measure();
+    o.place(o.start);
+    var s = sheet.getBoundingClientRect();
+    var k = s.width / sheet.offsetWidth || 1;
+    var b = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    sheet.querySelectorAll('.centre, .area .head, [data-card], .desk-still, [data-resume-open]').forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (!r.width) return;
+      b.left = Math.min(b.left, (r.left - s.left) / k / o.rem - o.start.x);
+      b.top = Math.min(b.top, (r.top - s.top) / k / o.rem - o.start.y);
+      b.right = Math.max(b.right, (r.right - s.left) / k / o.rem - o.start.x);
+      b.bottom = Math.max(b.bottom, (r.bottom - s.top) / k / o.rem - o.start.y);
+    });
+    if (!isFinite(b.left)) return;
+    // The reach is measured against the whole screen as well as the window, so a window made
+    // bigger later still finds paper past its edge rather than the black behind the sheet.
+    var seen = function (half, px) { return Math.max(half, px / (2 * o.rem * o.scale)); };
+    var halfX = seen(o.halfX, screen.width);
+    var halfY = seen(o.halfY, screen.height);
+    var reach = function (out, half) { return Math.max(out + margin, half + overreach); };
+    var start = { x: reach(-b.left, halfX), y: reach(-b.top, halfY) };
+    var root = document.documentElement.style;
+    root.setProperty('--sheet-width', Math.ceil(start.x + reach(b.right, halfX)) + 'rem');
+    root.setProperty('--sheet-height', Math.ceil(start.y + reach(b.bottom, halfY)) + 'rem');
+    o.place(start);
+    o.start = start;
+    // The text is measured in whatever font has arrived. In the fallback font the intro wraps onto
+    // an extra line, so a phone stacked the slips' hint, the résumé and the badge for a taller
+    // block, and the hint sat 1.5rem too far below the slips. Once the real fonts are in, measure
+    // again and place everything from the same middle. The sheet's size has room to spare.
+    if (document.fonts && document.fonts.status !== 'loaded') {
+      document.fonts.ready.then(function () {
+        o.measure();
+        o.place(o.start);
+        // The prints and 3D objects keep where they measured themselves, so tell them.
+        window.dispatchEvent(new Event('home-placed'));
+      });
+    }
+  })();
+</script>

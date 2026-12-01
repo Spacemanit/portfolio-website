@@ -1,7 +1,7 @@
 // Behaviour numbers for the Figma badge, a die-cast metal magnet in the shape of Figma's logo with
-// the colours in glossy enamel (src/scripts/interactive/figma-badge.ts). Its sizes and colours are in tokens.css.
+// the colours in glossy enamel (src/scripts/objects/figma-badge.ts). Its sizes and colours are in tokens.css.
 
-import type { Panel } from '../scripts/interactive/desk';
+import type { Panel } from '../scripts/objects/desk';
 
 /** The same narrow lens as the other desk objects, so it shares their perspective. */
 export const BADGE_FOV = 10;

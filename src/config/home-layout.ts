@@ -55,8 +55,12 @@ export const HOME_OVERREACH = 2;
  */
 export const HOME_RECOMPOSE = { settle: 250, margin: 0.05, width: 32, height: 160 };
 
-/** The scale is held between these, so a huge monitor doesn't blow the sheet up and a phone stays readable. */
-export const HOME_SCALE = { min: 0.5, max: 1 };
+/**
+ * The scale is held between these, so a huge monitor doesn't blow the sheet up and a phone stays
+ * readable. Text on the sheet has floors on screen, so a phone opening further out only shrinks the
+ * objects and the gaps, never the type.
+ */
+export const HOME_SCALE = { min: 0.475, max: 1 };
 
 /**
  * A place on one axis. A plain number is that far from the middle of the screen. `{ side, inset }`
@@ -67,10 +71,25 @@ export const HOME_SCALE = { min: 0.5, max: 1 };
 export type Axis = number | { side: -1 | 1; inset: number };
 
 export interface HomeComposition {
+  /** Set on the html element as `data-screen`, so CSS can tell the compositions apart. */
+  name: 'wide' | 'landscape' | 'upright' | 'phone';
   /** Picked for screens whose width over height is at least this. The list is checked in order. */
   minAspect: number;
   /** The patch of sheet, in rem, the composition was drawn for. The opening scale fits it on the screen. */
   frame: { w: number; h: number };
+  /**
+   * `'width'` fits only the frame's width, so every screen of this type shows the same picture
+   * at its own size, and a short screen shows less at the bottom instead of shrinking everything.
+   * Left out, the frame fits both ways.
+   */
+  fit?: 'width';
+  /**
+   * How much bigger the work sections are drawn than HOME_METRICS: prints, gaps, headings and the
+   * room between rows. Left out, 1. Rows in `product` and `brand` are spaced for it.
+   */
+  work?: number;
+  /** Extra room between neighbouring prints in a row, in rem, on top of the scaled gap. */
+  workGap?: number;
   /** The name block's middle, above the screen's middle. */
   nameY: number;
   /** Which intro column it uses: the wide one or the narrow one for portrait screens. */
@@ -86,6 +105,29 @@ export interface HomeComposition {
    */
   product: { edge: Axis; rows: number[] };
   brand: { edge: Axis; rows: number[] };
+  /**
+   * The pen arrows that point to each section (HomePointers.astro, on /test so far): the middle of
+   * each drawing, its width in rem and its turn in degrees. Phones have no room for them and show
+   * the drag hint instead, under the slips (`stack.hint`).
+   */
+  pointers?: { product: Pointer; brand: Pointer };
+  /**
+   * Phones only. A phone is too short for things placed from the middle: the name block holds a
+   * size on screen, so it takes more of the sheet the smaller the phone, and ran into everything
+   * around it. With `stack`, the page measures the name block (and the slips under it, where
+   * they're shown) and stacks from that instead. The block's top is at least `nameTop` below the
+   * screen's top edge, under the card, and lower on taller phones, where `nameY` puts it. The drag
+   * hint's top sits `hint` below the slips, in the gap above the résumé and badge. The résumé's top and the badge's middle are never higher than `resumeGap`
+   * and `badgeGap` below the text, however short the screen. The work rows move with the name.
+   */
+  stack?: { nameTop: number; hint: number; resumeGap: number; badgeGap: number };
+}
+
+export interface Pointer {
+  x: Axis;
+  y: number;
+  w: number;
+  turn: number;
 }
 
 // The compositions, widest first.
@@ -101,6 +143,7 @@ export interface HomeComposition {
 export const HOME_LAYOUT: HomeComposition[] = [
   {
     // Laptops, desktop monitors and ultrawides.
+    name: 'wide',
     minAspect: 1.6,
     frame: { w: 112, h: 68 },
     nameY: -2,
@@ -111,9 +154,11 @@ export const HOME_LAYOUT: HomeComposition[] = [
     resume: { x: -47, y: 10, rotate: -4 },
     product: { edge: { side: -1, inset: 9.5 }, rows: [-17, 3.4] },
     brand: { edge: { side: 1, inset: 9.5 }, rows: [-11, 9.4] },
+    pointers: { product: { x: -32, y: -3, w: 15, turn: 0 }, brand: { x: 33, y: -1, w: 15, turn: 0 } },
   },
   {
     // Tablets on their side and 4:3 or 3:2 laptops.
+    name: 'landscape',
     minAspect: 1.15,
     frame: { w: 96, h: 68 },
     nameY: -2,
@@ -124,9 +169,11 @@ export const HOME_LAYOUT: HomeComposition[] = [
     resume: { x: -34, y: 11, rotate: -4 },
     product: { edge: { side: -1, inset: 8.5 }, rows: [-18, 2.4] },
     brand: { edge: { side: 1, inset: 8.5 }, rows: [-11, 9.4] },
+    pointers: { product: { x: -29, y: -2, w: 13, turn: 0 }, brand: { x: 29.5, y: 2, w: 13, turn: 0 } },
   },
   {
     // Tablets upright, and narrow desktop windows.
+    name: 'upright',
     minAspect: 0.7,
     frame: { w: 64, h: 92 },
     nameY: -4,
@@ -137,24 +184,27 @@ export const HOME_LAYOUT: HomeComposition[] = [
     resume: { x: -24, y: 14, rotate: -4 },
     product: { edge: { side: -1, inset: 7 }, rows: [-19, 1.4] },
     brand: { edge: { side: 1, inset: 7 }, rows: [-13, 7.4] },
+    pointers: { product: { x: -16.5, y: -12, w: 10, turn: 4 }, brand: { x: 18.5, y: 0, w: 10, turn: 0 } },
   },
   {
     // Phones upright. A phone shows about 40rem across, which is only the name and a little either
     // side, so the opening keeps to the name and a pinwheel of things cut by the edges: the mug in
     // the top-left corner with its stain off screen, the card hanging top right, and the résumé
     // rising from the bottom left with its header showing. The work sits beside the name as on
-    // every other screen, a swipe left or right away. Both sections start just off screen, since
-    // at this width any peek of a print would show part of a caption.
+    // every other screen, a swipe left or right away. The nearest print of each section shows a
+    // sliver at the edge, so there's visibly more paper to either side.
+    name: 'phone',
     minAspect: 0,
-    frame: { w: 40, h: 80 },
-    nameY: -4,
+    frame: { w: 42, h: 84 },
+    nameY: -2,
     column: 'tall',
-    idCard: { x: { side: 1, inset: 11 }, y: { side: -1, inset: 12 } },
+    idCard: { x: { side: 1, inset: 11 }, y: { side: -1, inset: 9 } },
     coffeeMug: { x: { side: -1, inset: 2 }, y: { side: -1, inset: 3 } },
-    figmaBadge: { x: 10, y: 19 },
-    resume: { x: -18, y: 14, rotate: -4 },
-    product: { edge: { side: -1, inset: -2 }, rows: [-24, -3.6] },
-    brand: { edge: { side: 1, inset: -2 }, rows: [-15, 5.4] },
+    figmaBadge: { x: 11, y: { side: 1, inset: 5 } },
+    resume: { x: -18, y: { side: 1, inset: 9 }, rotate: -4 },
+    product: { edge: { side: -1, inset: 0.5 }, rows: [-22, -1.6] },
+    brand: { edge: { side: 1, inset: 0.5 }, rows: [-13, 7.4] },
+    stack: { nameTop: 24, hint: 6.25, resumeGap: 10.75, badgeGap: 15.75 },
   },
 ];
 
@@ -164,26 +214,31 @@ export const HOME_LAYOUT: HomeComposition[] = [
 // again. Each section's rows must be one row apart, and the section, from its heading to the end
 // of its last caption, must have its middle within `HOME_BESIDE.reach` rem of the name's middle.
 // The edges must face the name from either side, too.
-export const HOME_BESIDE = { reach: 6, captionDepth: 5 };
+const HOME_BESIDE = { reach: 6, captionDepth: 5 };
 
-for (const c of HOME_LAYOUT) {
-  const where = `home-layout: the composition for minAspect ${c.minAspect}`;
-  for (const id of ['product', 'brand'] as const) {
-    const { rows } = c[id];
-    rows.forEach((top, i) => {
-      if (i > 0 && Math.abs(top - rows[i - 1] - HOME_METRICS.rowPitch) > 0.5) {
-        throw new Error(`${where} spreads the ${id} rows ${top - rows[i - 1]}rem apart. They must sit one row (${HOME_METRICS.rowPitch}rem) apart, beside the name.`);
+export function checkBeside(layouts: HomeComposition[]) {
+  for (const c of layouts) {
+    const where = `home-layout: the composition for minAspect ${c.minAspect}`;
+    const k = c.work ?? 1;
+    for (const id of ['product', 'brand'] as const) {
+      const { rows } = c[id];
+      rows.forEach((top, i) => {
+        if (i > 0 && Math.abs(top - rows[i - 1] - HOME_METRICS.rowPitch * k) > 0.5) {
+          throw new Error(`${where} spreads the ${id} rows ${top - rows[i - 1]}rem apart. They must sit one row (${HOME_METRICS.rowPitch * k}rem) apart, beside the name.`);
+        }
+      });
+      const top = rows[0] - HOME_METRICS.headingToRow * k;
+      const bottom = rows[rows.length - 1] + (HOME_METRICS.printHeight + HOME_BESIDE.captionDepth) * k;
+      const off = (top + bottom) / 2 - c.nameY;
+      if (Math.abs(off) > HOME_BESIDE.reach) {
+        throw new Error(`${where} puts the ${id} section ${off.toFixed(1)}rem from the name's level. It must sit beside the name, within ${HOME_BESIDE.reach}rem.`);
       }
-    });
-    const top = rows[0] - HOME_METRICS.headingToRow;
-    const bottom = rows[rows.length - 1] + HOME_METRICS.printHeight + HOME_BESIDE.captionDepth;
-    const off = (top + bottom) / 2 - c.nameY;
-    if (Math.abs(off) > HOME_BESIDE.reach) {
-      throw new Error(`${where} puts the ${id} section ${off.toFixed(1)}rem from the name's level. It must sit beside the name, within ${HOME_BESIDE.reach}rem.`);
+    }
+    const side = (a: Axis) => (typeof a === 'number' ? Math.sign(a) : a.side);
+    if (side(c.product.edge) !== -1 || side(c.brand.edge) !== 1) {
+      throw new Error(`${where} must put UI/UX to the left of the name and Branding to the right.`);
     }
   }
-  const side = (a: Axis) => (typeof a === 'number' ? Math.sign(a) : a.side);
-  if (side(c.product.edge) !== -1 || side(c.brand.edge) !== 1) {
-    throw new Error(`${where} must put UI/UX to the left of the name and Branding to the right.`);
-  }
 }
+
+checkBeside(HOME_LAYOUT);

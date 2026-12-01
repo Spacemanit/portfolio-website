@@ -1,7 +1,7 @@
 ---
 // One print lying on the canvas. Case studies are links to their page. The other works are
 // buttons that open the full-screen view. Either way the print can be picked up and moved;
-// src/scripts/interactive/cards.ts tells a drag from a click.
+// src/scripts/canvas/cards.ts tells a drag from a click.
 //
 // A work's cover carries the caption and is the one keyboard stop. Its extra prints (a logo
 // beside its business cards) open the same work with a click, but stay out of the tab order and
@@ -21,6 +21,13 @@ interface Props {
   /** A number of rem, or a CSS expression that comes to one. */
   y: number | string;
   width: number;
+  /**
+   * Gaps between this print and its section's edge, signed by side, so a composition can add room
+   * between prints (`workGap` in home-layout.ts). 0 for the print on the edge.
+   */
+  steps?: number;
+  /** Which side of the name the print's section lies on. The one-scale trial lines captions up on the far side. */
+  side?: 'left' | 'right';
   rotate: number;
   /** The print starts off screen, so its image waits until after the opening (prints.ts). */
   later?: boolean;
@@ -33,7 +40,7 @@ interface Props {
   align?: 'start' | 'end';
 }
 
-const { project, print, image, x, y, width, rotate, later = false, more = true, align = 'start' } = Astro.props;
+const { project, print, image, x, y, steps = 0, side = 'right', width, rotate, later = false, more = true, align = 'start' } = Astro.props;
 const d = project.data;
 const isCase = d.caseStudy;
 const isCover = print === 0;
@@ -46,7 +53,7 @@ if (!isCover) Object.assign(attrs, { tabindex: '-1', 'aria-hidden': 'true' });
 // from the start. A pinch raises it on the prints on screen (prints.ts).
 const sizes = printSizes(width, HOME_SCALE.max);
 const key = isCover ? project.id : `${project.id}-${print}`;
-const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: ${STAND_IN_RATIO}`;
+const style = `--x: ${x}; --y: ${y}; --steps: ${steps}; --w: ${width}; --r: ${rotate}deg; --ratio: ${STAND_IN_RATIO}`;
 ---
 
 <Tag
@@ -86,7 +93,7 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
   </span>
   {
     isCover && (
-      <span class:list={['caption', { 'caption--end': align === 'end' }]}>
+      <span class:list={['caption', { 'caption--end': align === 'end' }]} data-side={side}>
         <span class="title">{d.title}</span>
         {d.covers && <span class="meta">{d.covers}</span>}
         {isCase && more && <span class="more">Read the case study</span>}
@@ -99,12 +106,14 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
   @layer components {
     .work {
       position: absolute;
-      /* --dx is the section's slide, set on WorkArea's <section>. */
-      left: calc((var(--x) + var(--dx, 0)) * 1rem);
+      /* --dx is the section's slide and --edge the x its rows line up on, both set on WorkArea's
+         <section>. A composition that draws its work bigger (--work-scale) grows each row away
+         from that edge, so the print on the edge stays put. */
+      left: calc((var(--edge, 0) + (var(--x) - var(--edge, 0)) * var(--work-scale, 1) + var(--steps) * var(--work-extra-gap, 0) + var(--dx, 0)) * 1rem);
       top: calc(var(--y) * 1rem);
       z-index: 3;
       display: block;
-      width: calc(var(--w) * 1rem);
+      width: calc(var(--w) * var(--work-scale, 1) * 1rem);
       padding: 0;
       border: 0;
       background: none;
@@ -113,8 +122,8 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       text-align: start;
       text-decoration: none;
       transform: rotate(var(--r));
-      /* A press-and-hold lifts the print on touch screens, so the system's own long-press menu,
-         link preview and text selection have to stay out of the way. */
+      /* A slow drag of a print on a touch screen can look like a long press, so the system's own
+         long-press menu, link preview and text selection have to stay out of the way. */
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
@@ -183,6 +192,29 @@ const style = `--x: ${x}; --y: ${y}; --w: ${width}; --r: ${rotate}deg; --ratio: 
       display: block;
       margin-top: var(--work-caption-gap);
       line-height: var(--work-caption-leading);
+    }
+
+    /* In the one-scale trial a title and its description each stay on one line, lined up on the
+       print's edge away from the name. The section's nearest print only peeks in at the screen's
+       edge on the name's side, so its caption doesn't show there as a few stray letters. A line
+       longer than its print starts --work-caption-clear in from the name's side and runs on
+       outwards ("safe" alignment). On the left of the name the caption is laid out right to left,
+       so its far side is the start and the same rules mirror. */
+    :global(html[data-sizing='one']) .caption {
+      display: flex;
+      flex-direction: column;
+      align-items: safe flex-end;
+      padding-inline-start: var(--work-caption-clear);
+    }
+
+    :global(html[data-sizing='one']) .caption[data-side='left'] {
+      direction: rtl;
+    }
+
+    :global(html[data-sizing='one']) .title,
+    :global(html[data-sizing='one']) .meta {
+      direction: ltr;
+      white-space: nowrap;
     }
 
     .caption--end {

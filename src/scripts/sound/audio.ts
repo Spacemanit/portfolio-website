@@ -7,14 +7,13 @@ import { SOUND_MASTER_GAIN, SOUND_SLOT_CLICK } from '../../config/music-player';
 
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
-let muted = false;
 
 /** Make or wake the audio context. Call it inside a press handler. */
 export function unlockAudio() {
   if (!context) {
     context = new AudioContext({ latencyHint: 'playback' });
     master = context.createGain();
-    master.gain.value = muted ? 0 : SOUND_MASTER_GAIN;
+    master.gain.value = SOUND_MASTER_GAIN;
     master.connect(context.destination);
   }
   if (context.state === 'suspended') void context.resume();
@@ -24,12 +23,6 @@ export function unlockAudio() {
 /** The context and the node everything plays into, once audio has been unlocked. */
 export function audioOut() {
   return context && master ? { context, master } : null;
-}
-
-/** Silence everything, or bring it back. The sound toggle on the canvas calls it. */
-export function setMuted(value: boolean) {
-  muted = value;
-  if (context && master) master.gain.setTargetAtTime(muted ? 0 : SOUND_MASTER_GAIN, context.currentTime, 0.02);
 }
 
 /**

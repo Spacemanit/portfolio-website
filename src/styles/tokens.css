@@ -169,11 +169,14 @@
        enough that the ink-black name has real contrast on it (settled 2026-11-26). */
     --paper: #afc4dd;
     --paper-tile: url('../assets/textures/paper-recycled.webp');
+    /* The ink mask for text printed into the paper. Made from the paper tile itself (same size, so
+       it lines up): its light fibres and specks drop the ink by up to half, and a broad blur of it
+       makes the ink a little uneven. scratch/print-mask/make-print-mask.py remakes it. */
+    --paper-print: url('../assets/textures/paper-recycled-print.webp');
     --paper-slip: #fffaf0;
     --black: #000000;
 
     /* Real pencil grades and inks, so every colour can be checked against something that exists. */
-    --graphite-hb: #5c5c5c;
     --graphite-mid: #4b4b4b;
     --graphite-6b: #2e2e2e;
     --ink-warm-black: #2b2a26;
@@ -184,12 +187,11 @@
     --rule-blue: rgb(153 193 241 / 0.4);
 
     /* Real objects on the sheet: the white core of a plastic card, nickel-plated clip metal, and
-       the CodeChef VIT lanyard's orange and print. The orange is a little brighter than the artwork's
+       the CodeChef VIT lanyard's orange. The orange is a little brighter than the artwork's
        #ce5132, the way dyed polyester glows next to the same colour on screen. */
     --pvc-white: #f2f1ec;
     --nickel: #c8c8c4;
     --codechef-orange: #ee5a24;
-    --codechef-print: #000000;
 
     /* The music player and its discs. Anodised aluminium in the bright cyan blue of the reference shuffle, white ABS for the
        ring, black glass over the screen, and black vinyl. The disc centres are
@@ -227,7 +229,6 @@
     --step-intro: clamp(1.45rem, 1.15rem + 0.85 * var(--opening-vw), 1.75rem);
     --step-title: clamp(2.75rem, 1.75rem + 3vw, 4.5rem);
     --step-card-title: 1.75rem;
-    --step-card-title-feature: 2.25rem;
     --step-body: 1.125rem;
     --step-small: 0.9375rem;
 
@@ -255,23 +256,16 @@
     --font-ui: var(--font-dm-sans);
 
     --margin-x: clamp(1rem, 6vw, 5.5rem);
-    --space-section: calc(var(--line) * 3);
-    --space-gutter: 2rem;
-    /* The gap between items on one line, such as the contact links and a card's type, role and year. */
-    --space-inline: 1.25rem;
-    --page-width: 60rem;
     --heading-weight: 500;
     --underline-offset: 0.1875rem;
     /* Links are underlined with a hairline that thickens on hover. */
     --underline-thickness: 1px;
     --underline-thickness-hover: 2px;
-    --underline-offset-title: 0.375rem;
     --measure: 62ch;
     --target-min: 2.75rem;
     --radius-patch: 0.75rem;
     /* Work images are prints, so their corners are square everywhere: canvas,
        the full-screen view and case studies. */
-    --radius-card: 0;
     --radius-print: 0;
     --color-placeholder: color-mix(in srgb, var(--color-text) 8%, var(--color-page));
     /* Grey stand-ins for work images on the canvas. Darker than --color-placeholder, which
@@ -286,6 +280,8 @@
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     /* For things leaving: slow to start, then gone. */
     --ease-in: cubic-bezier(0.42, 0, 1, 1);
+    /* A pen stroke: it starts and ends slowly, quickest in the middle. */
+    --ease-in-out: cubic-bezier(0.45, 0, 0.35, 1);
 
     /* 3. Components */
 
@@ -300,23 +296,28 @@
     --deckle-image: url('../assets/textures/paper-deckle.webp');
     --deckle-width: 6rem;
     --deckle-outset: calc(var(--deckle-width) * 0.72);
-    --paper-folds: none;
-    --paper-age: none;
-    --rules: off;
     --rule: var(--color-rule);
-    --rule-width: 1px;
 
     /* The name block, at about 0.82 of the size tuned on /test on 2026-11-18. The role line sits
-       close under the name like a signature, and the intro is a clear step below it. Sizes shrink
-       on small screens. Leading is a ratio of the size. */
+       close under the name like a signature, and the intro is a clear step below it. Leading is a
+       ratio of the size.
+       The sheet opens smaller on smaller screens, and the intro holds its readable floor there, so
+       left alone the name shrank to about twice the intro on phones against four to five times on
+       a laptop. So the name is never less than --name-to-intro times the intro, and the role line
+       never less than --role-to-intro times, and every screen keeps the same order of sizes. On
+       laptops the natural sizes are already above these. */
+    --name-to-intro: 4;
+    --role-to-intro: 1.6;
+    /* The longer word of the name in ems, with room to spare, but well short of both words on one line. */
+    --name-word-width: 3.6;
     --name-weight: 400;
     --name-style: italic;
-    --name-size: calc(var(--step-name) * 0.82);
+    --name-size: max(calc(var(--step-name) * 0.82), calc(var(--intro-size) * var(--name-to-intro)));
     --name-leading: 0.86;
     --name-tracking: -0.01em;
     --role-weight: 400;
     --role-style: normal;
-    --role-size: calc(var(--step-role) * 0.82);
+    --role-size: max(calc(var(--step-role) * 0.82), calc(var(--intro-size) * var(--role-to-intro)));
     --role-leading: 1.5;
     --role-gap: 0.35em;
     --role-tracking: 0em;
@@ -346,12 +347,18 @@
     --role-ink-size: 3;
     --intro-ink-strength: 0.45;
     --intro-ink-size: 2;
+    /* The arrows' notes are small, so they take a little over half the role line's texture. More
+       frayed edge than that and the letters stop reading. */
+    /* The intro printed into the paper's grain (on /test so far): how far its edge softens, and
+       how strong that soft edge is. */
+    --intro-print-bleed: 0.04em;
+    --intro-print-bleed-strength: 55%;
+    --note-ink-strength: 0.45;
+    --note-ink-size: 3;
     --ink-rim: 0.5;
     --ink-mottle: 0.22;
     /* The text block multiplies into the paper. The paper texture isn't laid back over the ink. */
     --ink-blend: multiply;
-    --ink-lift: 0;
-    --ink-under: on;
 
     /* The canvas sheet, in rem. The home page cuts it to what's on it once the page has laid out
        (HOME_MARGIN in src/config/home-layout.ts), so this size only holds without its scripts. */
@@ -382,6 +389,39 @@
        intro grows on a phone its lines keep about 38 characters instead of breaking every few words. */
     --intro-width-tall: 24rem;
     --intro-measure-tall: 16.5;
+
+    /* The Résumé and LinkedIn slips under the intro (on /test so far). They're paper like the
+       résumé, laid a little askew, and their text never shows smaller than the Close patches'. The
+       sheet opens smaller on smaller screens, so sizes are divided by the opening scale. */
+    --slip-size: max(1.125rem, calc(var(--switcher-size) / var(--opening-scale, 0.8)));
+    --slip-target: calc(var(--target-min) / var(--opening-scale, 0.8));
+    --slip-scale: 1;
+    --slip-padding: 0 1.05em;
+    --slip-weight: 500;
+    --slip-turn-resume: -1.6deg;
+    --slip-turn-linkedin: 1.1deg;
+    --actions-gap: 2rem;
+    --actions-spacing: 1.25rem;
+
+    /* The pen arrows either side of the name (on /test so far). Where they sit and how wide they
+       are is set per composition in home-layout.ts. The stroke is in the drawing's own units, 200
+       across. */
+    --pointer-stroke: 1.8;
+    /* The notes are the darker, heavier part, so they read before the drawing does. Homemade Apple
+       has one weight, so a thin stroke of the same ink thickens it, just enough to hold up against
+       the paper's grain without turning bold. */
+    --pointer-note-size: max(1.375rem, calc(1.1875rem / var(--opening-scale, 0.8)));
+    --pointer-note-thicken: 0.012em;
+    /* Homemade Apple's word space is so narrow that "Brand Design" read as one word. */
+    --pointer-note-word-space: 0.25em;
+    /* The phones' "drag with your finger" line, which stands in for the arrows there. 13px on
+       screen, the smallest the site sets any text, so it's there for whoever needs it without
+       competing with the intro. */
+    --hint-size: calc(0.8125rem / var(--opening-scale, 0.5));
+    --duration-pointer-stroke: 650ms;
+    --duration-pointer-head: 160ms;
+    --duration-pointer-note: 400ms;
+    --pointer-side-delay: 250ms;
     --work-caption-gap: 0.875rem;
     --work-caption-leading: 1.4;
     --work-more-gap: 0.125rem;
@@ -395,7 +435,7 @@
          offset  the height × --shadow-length, away from the sun (down and a little right)
          blur    --shadow-blur, plus --shadow-soften for each px of height, so higher is softer
          colour  --shadow-color, the warm black of the text
-       Scripts get it from sunShadow() in src/scripts/interactive/desk.ts. CSS gets the lifted
+       Scripts get it from sunShadow() in src/scripts/objects/desk.ts. CSS gets the lifted
        print's below. --shadow-length is under 1 so shadows sit close, as on a lit desk, rather
        than as long as a low sun would make them. */
     --sun-x: -0.2;
@@ -436,7 +476,6 @@
     --id-card-metal: var(--nickel);
     --lanyard-width: 1.6rem;
     --lanyard-color: var(--codechef-orange);
-    --lanyard-print: var(--codechef-print);
     /* How high the strap's shade is cast from. It lies on the paper, but it's never quite flat,
        and its loops stand up a little, so it casts like something a few px up. */
     --lanyard-height: 0.5rem;
@@ -543,7 +582,7 @@
     --delay-close-paper: 100ms;
 
     /* The first visit opens on the name alone, then the prints are set down on the paper
-       (src/scripts/interactive/present.ts). Each one fades in over this time as it lands. */
+       (src/scripts/canvas/present.ts). Each one fades in over this time as it lands. */
     --duration-present-fade: 180ms;
     /* The 3D objects come in last, each sliding this far, over this long, before it stops, like a
        light throw. */
@@ -558,11 +597,66 @@
     --duration-sheet-cover: 420ms;
     --sheet-cover-fallback: 3s;
 
-    /* The buttons fixed in the screen's corners, such as Close. Their height is the
-       minimum touch target. */
-    --switcher-height: var(--target-min);
+    /* The buttons fixed in the screen's corners, such as Close. */
     --switcher-size: 1.0625rem;
     --switcher-inset: 1rem;
     --switcher-padding: 1rem;
+  }
+
+  /* Phones (the phone composition in HOME_LAYOUT). The screen is short, so everything in the text
+     column steps down: the name and role to 0.8 of their size elsewhere, the intro to 15px, and
+     the slips to 0.7 with 13px text, the smallest text on the site. The intro stops at 15px
+     rather than 0.8 (13.6px) because serif body text any smaller is hard to read on the grain. */
+  :root[data-screen='phone'] {
+    --intro-on-screen: 0.9375rem;
+    --name-to-intro: 3.6;
+    --role-to-intro: 1.45;
+    --slip-scale: 0.7;
+    --slip-size: calc(0.8125rem / var(--opening-scale, 0.5));
+  }
+
+  /* One-scale sizing (data-sizing="one", on the home page since 2026-12-02). Every size on the sheet is one rem value
+     per composition, with no smallest size on screen, so the whole opening scales as one picture
+     and each screen of a type keeps the same proportions. The smallest sizes on screen are kept by
+     the layout check (scripts/check-layout.mjs, `npm run check:layout`) instead, at the smallest screen of each type.
+     On laptops, tablets and narrow windows only the name, role and intro change, to about what a
+     1920px screen shows on the home page. The slips, the arrows' notes and the captions keep the
+     home page's sizes there: set on the sheet, they came out larger on screen than on the home
+     page, and they read as interface, which holds one size on screen. */
+  :root[data-sizing='one'] {
+    --name-size: 7.6rem;
+    --role-size: 2.6rem;
+    --intro-size: 1.435rem;
+    /* How far in from the name's side a caption longer than its print starts (WorkCard.astro). */
+    --work-caption-clear: 1rem;
+  }
+
+  /* Upright tablets and narrow windows open at about 0.7 with the tall intro column, which the
+     laptop name doesn't fit: "Nathani" broke onto a third line. These are what a 768px tablet
+     shows on the home page. */
+  :root[data-sizing='one'][data-screen='upright'] {
+    --name-size: 6.1rem;
+    --role-size: 2.45rem;
+    --intro-size: 1.5rem;
+  }
+
+  /* Phones fit the frame's 42rem width, so the scale is the screen's width over 672px: 0.54 on a
+     360px screen and 0.65 on a 440px one. These are set for 360: the intro at 14px, the name four
+     times that, the description at 12.4px, the hint at 13px and the slips' text at 12px. The
+     slips are drawn at 0.7 of their finger target's height, as on the home page, so they sit
+     about 30px tall on a 360px screen while a finger still has 45px to hit. A wider
+     phone shows all of it bigger, in the same proportions. The work is drawn at 1.4 times its size
+     elsewhere (`work` in home-layout-one-scale.ts), so its heading and captions are too. */
+  :root[data-sizing='one'][data-screen='phone'] {
+    --name-size: 6.4rem;
+    --role-size: 2.5rem;
+    --intro-size: 1.65rem;
+    --area-heading-size: 3rem;
+    --work-title-size: 1.75rem;
+    --work-meta-size: 1.45rem;
+    --slip-scale: 0.7;
+    --slip-size: 1.4rem;
+    --slip-target: 5.2rem;
+    --hint-size: 1.5rem;
   }
 }

@@ -1,0 +1,37 @@
+---
+// Goes in the page's head.
+//
+// The paper tile is a url() inside the stylesheet, so the browser would only find it once the CSS
+// had been read. The preload starts it alongside the CSS and the fonts.
+//
+// On a cold load the paper tile, the fonts and the ink all arrive at different moments, and a
+// sheet this big paints its texture in patches as the tile decodes. So the sheet waits under a
+// cover of plain paper, put up by the script here before anything is painted, and LiftCover.astro
+// lifts it in one fade once everything is in. Coming back from a case study or opening a work by
+// its link there is no cover, since the browser's own transition needs the prints visible.
+import paperTile from '../../../assets/textures/paper-recycled.webp?url';
+---
+
+<link rel="preload" as="image" href={paperTile} fetchpriority="high" />
+<script is:inline define:vars={{ tile: paperTile }}>
+  (function () {
+    if (location.hash && location.hash !== '#main') return;
+    var activation = window.navigation && navigation.activation;
+    var from = (activation && activation.from && activation.from.url) || document.referrer;
+    var entry = performance.getEntriesByType('navigation')[0];
+    if (from && !(entry && entry.type === 'reload')) {
+      var url = new URL(from, location.href);
+      if (url.origin === location.origin && /^\/work\//.test(url.pathname)) return;
+    }
+    var root = document.documentElement;
+    root.classList.add('is-covered', 'is-paper-pending');
+    // The sheet leaves the texture off until the whole tile has decoded. Otherwise, if the cover
+    // has to lift first on a slow connection, the half-downloaded tile paints in strips.
+    var img = new Image();
+    img.src = tile;
+    window.sheetTile = img.decode().then(
+      function () { root.classList.remove('is-paper-pending'); },
+      function () { root.classList.remove('is-paper-pending'); },
+    );
+  })();
+</script>

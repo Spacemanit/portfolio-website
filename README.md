@@ -16,7 +16,7 @@ npm run preview   # serve dist/ locally
 npm run check     # token check, then type-check .astro and .ts files
 ```
 
-`npm run check` fails if a component has a raw hex colour or if the theme colour in `src/config/site.ts` doesn't match `--paper` in `tokens.css`.
+`npm run check` fails if a component has a raw hex colour or if the theme colour in `src/config/theme.ts` doesn't match `--paper` in `tokens.css`.
 
 ## Branches and deploying
 
@@ -33,6 +33,10 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
 .
 ├── .github/workflows/
 │   └── check.yml                  Check and build on pushes to dev and on pull requests
+├── .claude/skills/                Project skills: building the 3D desk objects, and the UI review
+├── designs/                       Eklavya's raw Figma exports, converted into src/assets/ for the site
+├── notes/                         DESIGN.md (how the site looks and moves) and idea-board.md (the plan)
+├── scratch/stills/                The tool that remakes the 3D objects' still pictures
 ├── .node-version                  The Node version Cloudflare builds with
 ├── wrangler.jsonc                 Cloudflare config: serve dist/ as static files
 ├── astro.config.mjs               Astro config, MDX and the fonts API
@@ -40,39 +44,54 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
 ├── scripts/check-tokens.mjs       The token check in npm run check
 ├── public/
 │   ├── Eklavya-Nathani-Resume.pdf The résumé download
+│   ├── _headers, _redirects       Cloudflare caching rules and old-address redirects
 │   ├── favicon.svg
-│   └── textures/                  Paper textures the /test page compares
+│   └── textures/                  Paper textures kept from the old /test tuner
 └── src/
     ├── assets/
+    │   ├── fonts/                 The Homemade Apple subset
+    │   ├── objects/               Art for the 3D objects, and stills/ (their saved opening pictures)
     │   ├── projects/              Project images, one folder per project, optimised at build time
     │   ├── resume/                The résumé's pages as SVGs, made from the PDF
-    │   └── textures/              The canvas paper tile
+    │   └── textures/              The canvas paper tile and the deckle edge
     ├── components/
-    │   ├── canvas/                WorkArea, WorkCard, WorkViewer (the full-screen view), ResumeSheet, ResumeView
+    │   ├── canvas/                Home (the whole home sheet, shared with /test), HomePointers, HomeActions,
+    │   │                          WorkArea, WorkCard, WorkViewer (the full-screen view), ResumeSheet, ResumeView,
+    │   │                          InkFilters (the ink's SVG filters), DeskObjects (the 3D objects' stills and canvases)
+    │   │   └── opening/           The home page's inline scripts: the paper cover and its lift, the composition
+    │   │                          for the screen, the sheet fit, and the return to the visitor's spot
     │   └── shared/                RoleText (the "UI/UX Designer" line), WorkHead (the top of an opened work)
-    ├── config/
-    │   ├── canvas.ts              Canvas behaviour: the 80% scale, the touch zoom limit, momentum, card lift and springs
-    │   ├── canvas-layout.ts       The work sections, the rows of prints and their sizes
+    ├── config/                    Behaviour numbers that aren't design tokens
+    │   ├── canvas.ts              Scale, touch zoom, momentum, the opening, card lift and springs
+    │   ├── canvas-layout.ts       The work sections, the rows of prints, and the desk objects' places on /test/desk
     │   ├── home-layout.ts         The home page's composition for each type of screen
-    │   └── site.ts                The theme colour
+    │   ├── handling.ts            How a dragged or thrown thing tilts and leans
+    │   ├── desk-objects.ts        Shared settings for the 3D objects
+    │   ├── id-card.ts, coffee-mug.ts, figma-badge.ts, music-player.ts   One file per 3D object
+    │   └── theme.ts               The browser bar colour
     ├── content.config.ts          The projects collection and its fields
     ├── content/projects/          One file per project. Case studies are .mdx
     ├── data/
     │   ├── site.ts                Name, role, email, links, work area headings, credits
-    │   ├── test-fonts.json        Fonts for the /test page
-    │   └── test-papers.json       Paper colours and textures for the /test page
+    │   ├── desk-stills.json       Where each still picture sits, written by the stills tool
+    │   ├── music.ts               The player's tracks (on /test/desk)
+    │   └── test-fonts.json, test-papers.json   Kept from the old /test tuner
     ├── layouts/
     │   ├── Base.astro             The HTML shell
     │   └── CaseStudy.astro        A plain reading page for case studies, until the new layout
     ├── pages/
     │   ├── index.astro            The canvas
-    │   ├── test.astro             The tuning page for fonts, paper and ink. It ships with the site
-    │   ├── test/desk.astro        Tuning page for the résumé and the Figma badge
+    │   ├── test/index.astro       The home page plus whatever is being tried before it goes there. It ships with the site
+    │   ├── test/desk.astro        Tuning page for the desk objects, including the music player
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
-    │   ├── interactive/           canvas.ts (panning, keys, pinch), cards.ts (drag and drop),
-    │   │                          spring.ts, viewer.ts (the full-screen view)
-    │   └── shared/                tokens.ts (read tokens in scripts)
+    │   ├── canvas/                The sheet and the work: panning, dragging prints, the opening, the ink,
+    │   │                          desk physics, the full-screen view, the résumé view, loading the 3D
+    │   │                          objects (desk-objects.ts) and the reload after a resize (recompose.ts)
+    │   ├── objects/               The 3D desk objects and their shared code (see "How the code is built" in
+    │   │                          notes/idea-board.md)
+    │   ├── sound/                 The audio context and the music player's playback
+    │   └── shared/                Reading tokens in scripts, print sizes, the résumé pages
     └── styles/
         ├── global.css             The cascade layer order, and the page turn into case studies
         ├── tokens.css             Every colour, font, size, space and duration
@@ -141,5 +160,5 @@ grep -rnE "\[[a-zA-Z][^]]*\]|lorem" src/content src/data src/components
 
 ## Credits
 
-- Paper textures from ambientCG, CC0: [Paper002](https://ambientcg.com/view?id=Paper002) (recycled board, on the canvas), and [Paper001](https://ambientcg.com/view?id=Paper001) (fine) and [Paper006](https://ambientcg.com/view?id=Paper006) (mottled) on `/test`.
+- Paper textures from ambientCG, CC0: [Paper002](https://ambientcg.com/view?id=Paper002) (recycled board, on the canvas), and [Paper001](https://ambientcg.com/view?id=Paper001) (fine) and [Paper006](https://ambientcg.com/view?id=Paper006) (mottled) kept from the old `/test` tuner.
 - Fonts: EB Garamond and DM Sans under the SIL Open Font License, and Homemade Apple under the Apache License 2.0. Astro's fonts API downloads them from Fontsource and serves them from the site.

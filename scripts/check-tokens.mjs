@@ -1,5 +1,5 @@
 // Part of `npm run check`. Fails when:
-//  - the theme colour in src/config/site.ts doesn't match --paper in tokens.css, or
+//  - the theme colour in src/config/theme.ts doesn't match --paper in tokens.css, or
 //  - a hex colour shows up in a component or page instead of coming from tokens.css.
 // The /test page is left out, because it is a tuning tool with colours of its own.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -9,13 +9,13 @@ const root = new URL('..', import.meta.url).pathname;
 const problems = [];
 
 const tokens = readFileSync(join(root, 'src/styles/tokens.css'), 'utf8');
-const site = readFileSync(join(root, 'src/config/site.ts'), 'utf8');
+const site = readFileSync(join(root, 'src/config/theme.ts'), 'utf8');
 const paper = /--paper:\s*(#[0-9a-f]{3,8})/i.exec(tokens)?.[1];
 const theme = /THEME_COLOR\s*=\s*'(#[0-9a-f]{3,8})'/i.exec(site)?.[1];
-if (!paper || !theme) problems.push('Could not read --paper from tokens.css or THEME_COLOR from config/site.ts.');
+if (!paper || !theme) problems.push('Could not read --paper from tokens.css or THEME_COLOR from config/theme.ts.');
 else if (paper.toLowerCase() !== theme.toLowerCase()) problems.push(`THEME_COLOR ${theme} doesn't match --paper ${paper}.`);
 
-const skip = new Set(['src/styles/tokens.css', 'src/pages/test.astro', 'src/config/site.ts']);
+const skip = new Set(['src/styles/tokens.css', 'src/pages/test/index.astro', 'src/config/theme.ts']);
 const walk = (dir) =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);

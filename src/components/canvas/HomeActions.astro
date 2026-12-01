@@ -1,0 +1,114 @@
+---
+// The Résumé and LinkedIn links under the intro. Each is a small slip of the résumé's warm white
+// paper lying on the sheet, a little askew, casting the same resting shadow as a print. On hover it
+// rises the way a print does when it's picked up, so it answers like everything else on the desk
+// without becoming a filled button.
+//
+// It sits outside the name block, because the block multiplies into the paper for the ink and
+// would turn white paper blue. The script after it keeps it just under the intro, whatever height
+// the intro wraps to.
+import { site } from '../../data/site';
+
+// Until Eklavya sends the profile address, the link goes nowhere.
+const linkedin = site.linkedin ?? '#linkedin';
+---
+
+<nav class="actions" aria-label="Résumé and LinkedIn" data-home-actions>
+  <!-- Without scripts this downloads the PDF. resume.ts opens the reading view instead. -->
+  <a class="slip slip-resume" href={site.resume} data-resume-link>Résumé</a>
+  <a class="slip slip-linkedin" href={linkedin} target="_blank" rel="noopener">LinkedIn</a>
+</nav>
+<script is:inline>
+  (function () {
+    var actions = document.currentScript.previousElementSibling;
+    var block = actions.parentElement.querySelector('[data-name-block]');
+    if (!block) return;
+    var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    var fit = function () {
+      actions.style.setProperty('--name-block-height', block.offsetHeight / rem);
+    };
+    fit();
+    // The intro rewraps when its font arrives and when the page is laid out again.
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(block);
+  })();
+</script>
+
+<style>
+  @layer components {
+    .actions {
+      position: absolute;
+      z-index: 2;
+      left: calc(var(--start-x) * 1rem);
+      top: calc((var(--name-y, var(--name-fallback-y)) + var(--name-block-height, 20) / 2) * 1rem + var(--actions-gap));
+      display: flex;
+      gap: var(--actions-spacing);
+      translate: -50% 0;
+      font-size: var(--slip-size);
+    }
+
+    /* Phones show the slips smaller (--slip-scale), but the area a finger can hit stays
+       --slip-target tall. */
+    .slip::before {
+      content: '';
+      position: absolute;
+      inset: calc(var(--slip-target) * (var(--slip-scale) - 1) / 2) 0;
+    }
+
+    .slip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      min-height: calc(var(--slip-target) * var(--slip-scale));
+      padding: var(--slip-padding);
+      border-radius: var(--radius-print);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-rest-print);
+      color: var(--color-link);
+      font-family: var(--font-ui);
+      font-weight: var(--slip-weight);
+      line-height: 1;
+      text-decoration: none;
+      white-space: nowrap;
+      rotate: var(--slip-turn);
+      transition: scale var(--duration-quick) var(--ease-out);
+      touch-action: manipulation;
+    }
+
+    .slip-resume {
+      --slip-turn: var(--slip-turn-resume);
+    }
+
+    .slip-linkedin {
+      --slip-turn: var(--slip-turn-linkedin);
+    }
+
+    /* The lifted shadow is drawn once and faded in, as on the prints, so nothing repaints a shadow. */
+    .slip::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      box-shadow: var(--shadow-lifted);
+      opacity: 0;
+      transition: opacity var(--duration-quick) var(--ease-out);
+      pointer-events: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .slip:hover {
+        scale: var(--card-lift-scale);
+      }
+
+      .slip:hover::after {
+        opacity: 1;
+      }
+    }
+
+    .slip:active {
+      scale: 1;
+    }
+
+    .slip:active::after {
+      opacity: 0;
+    }
+  }
+</style>

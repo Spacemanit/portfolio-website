@@ -1,0 +1,497 @@
+---
+// The home page: a sheet of paper you pan around, opening on the name, the role and a short text,
+// with the UI/UX work on one side and the branding work on the other. Each type of screen gets its
+// own fixed composition (src/config/home-layout.ts), and the sheet is cut to fit what's on it.
+// Every look value comes from src/styles/tokens.css.
+//
+// It's a component so /test can show exactly the same sheet. Things still being tried on /test are
+// switched on there by props, and the home page leaves them off until they're settled.
+import Base from '../../layouts/Base.astro';
+import RoleText from '../shared/RoleText.astro';
+import HomePointers from './HomePointers.astro';
+import HomeActions from './HomeActions.astro';
+import { site } from '../../data/site';
+import { CANVAS_AREAS, type AreaPlace } from '../../config/canvas-layout';
+import { HOME_LAYOUT, HOME_METRICS, HOME_START, type Axis } from '../../config/home-layout';
+import { HOME_LAYOUT_ONE_SCALE } from '../../config/home-layout-one-scale';
+import { CANVAS_SCALE } from '../../config/canvas';
+import WorkArea from './WorkArea.astro';
+import WorkViewer from './WorkViewer.astro';
+import ResumeSheet from './ResumeSheet.astro';
+import ResumeView from './ResumeView.astro';
+import InkFilters from './InkFilters.astro';
+import DeskObjects from './DeskObjects.astro';
+import PaperCover from './opening/PaperCover.astro';
+import ChooseComposition from './opening/ChooseComposition.astro';
+import LiftCover from './opening/LiftCover.astro';
+import FitSheet from './opening/FitSheet.astro';
+import ReturnSpot from './opening/ReturnSpot.astro';
+
+interface Props {
+  title?: string;
+  noindex?: boolean;
+  /** The hand-drawn arrows that point to the work either side. Only on /test so far. */
+  pointers?: boolean;
+  /** The Résumé and LinkedIn slips under the intro. Only on /test so far. */
+  actions?: boolean;
+  /**
+   * The intro printed into the paper's grain as live text, instead of baked ink. Only on /test
+   * so far, to compare.
+   */
+  printIntro?: boolean;
+  /**
+   * The one-scale trial: text has one size on the sheet per composition and scales with
+   * everything else, and phones fit the screen's width with bigger work. On the home page and /test since 2026-12-02.
+   */
+  oneScale?: boolean;
+}
+const { title = `${site.name}, ${site.role}`, noindex = false, pointers = false, actions = false, printIntro = false, oneScale = false } = Astro.props;
+
+const start = HOME_START;
+
+// Without the opening script, everything lies where the widest composition puts it on the screen
+// it was drawn for.
+const first = HOME_LAYOUT[0];
+const at = (a: Axis, half: number) => (typeof a === 'number' ? a : a.side * (half - a.inset));
+const fallback = (p: { x: Axis; y: Axis }) => ({ x: start.x + at(p.x, first.frame.w / 2), y: start.y + at(p.y, first.frame.h / 2) });
+const places = {
+  idCard: fallback(first.idCard),
+  coffeeMug: fallback(first.coffeeMug),
+  figmaBadge: fallback(first.figmaBadge),
+  resume: fallback(first.resume),
+};
+
+// The home page's sections, with every row on screen from the start and each row's top set by the
+// composition.
+const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
+  const c = first[a.id];
+  return { ...a, shift: undefined, laterRows: undefined, edge: start.x + at(c.edge, first.frame.w / 2), top: start.y + c.rows[0] - HOME_METRICS.headingToRow };
+});
+
+---
+
+<Base title={title} noindex={noindex}>
+  <PaperCover slot="head" />
+  <main id="main" class="viewport" data-viewport>
+    <InkFilters />
+    <div class="sheet-cover" aria-hidden="true"></div>
+    <ChooseComposition
+      start={start}
+      areas={areas.map((a) => ({ id: a.id, edge: a.edge, rows: a.rows.length }))}
+      layouts={oneScale ? HOME_LAYOUT_ONE_SCALE : HOME_LAYOUT}
+      sizing={oneScale ? 'one' : undefined}
+    />
+    <div class="sheet" data-sheet style={`--start-x: var(--opening-start-x, ${start.x}); --start-y: var(--opening-start-y, ${start.y}); --name-fallback-y: ${start.y + first.nameY}; --canvas-scale: var(--opening-scale, ${CANVAS_SCALE})`}>
+      <!-- The middle of the opening view. The canvas opens on it and Home comes back to it. -->
+      <div class="anchor" data-start aria-hidden="true"></div>
+      <div class="centre" data-name-block>
+        <h1 class="t t-name"><span class="fx" data-ink-text="name">{site.name}</span></h1>
+        <p class="t t-role"><span class="fx" data-ink-text="role"><RoleText /></span></p>
+        {
+          printIntro ? (
+            <p class="t t-intro is-print" data-print>
+              {site.shortText}
+            </p>
+          ) : (
+            <p class="t t-intro">
+              <span class="fx" data-ink-text="intro">
+                {site.shortText}
+              </span>
+            </p>
+          )
+        }
+      </div>
+      <LiftCover />
+      {actions && <HomeActions />}
+      {areas.map((area) => <WorkArea area={area} metrics={HOME_METRICS} rowVars more={false} />)}
+      {pointers && <HomePointers />}
+      <DeskObjects places={places} />
+      <ResumeSheet
+        x={`var(--resume-x, ${places.resume.x})`}
+        y={`var(--resume-y, ${places.resume.y})`}
+        rotate={`var(--resume-rotate, ${first.resume.rotate})`}
+        present
+      />
+      <div class="edge" aria-hidden="true"></div>
+      <FitSheet />
+    </div>
+  </main>
+  <ReturnSpot />
+  <WorkViewer />
+  <ResumeView />
+</Base>
+
+<script>
+  import { createCanvas } from '../../scripts/canvas/canvas';
+  import { createCards } from '../../scripts/canvas/cards';
+  import { createViewer } from '../../scripts/canvas/viewer';
+  import { createResumeView } from '../../scripts/canvas/resume';
+  import { createInk, tuneInkFilters } from '../../scripts/canvas/ink';
+  import { createPresentation } from '../../scripts/canvas/present';
+  import { createPrints } from '../../scripts/canvas/prints';
+  import { CANVAS_RESTORE_KEY, CANVAS_SCALE, DRAG_HINT_DISMISS } from '../../config/canvas';
+  import { HOME_LAYOUT, HOME_START } from '../../config/home-layout';
+  import printMask from '../../assets/textures/paper-recycled-print.webp?url';
+  import { setMugPlace } from '../../scripts/canvas/physics';
+  import { mountDeskObjects } from '../../scripts/canvas/desk-objects';
+  import { reloadOnResize } from '../../scripts/canvas/recompose';
+
+  const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
+  const sheet = document.querySelector<HTMLElement>('[data-sheet]')!;
+  const start = document.querySelector<HTMLElement>('[data-start]')!;
+  const nameBlock = document.querySelector<HTMLElement>('[data-name-block]')!;
+
+  // ChooseComposition has set the scale and the objects' places for this screen on the html
+  // element. Read them back here, so the sums live in one place.
+  const rootStyle = getComputedStyle(document.documentElement);
+  const cssNumber = (name: string) => parseFloat(rootStyle.getPropertyValue(name));
+  const placeOf = (name: string) => {
+    const x = cssNumber(`--${name}-x`);
+    const y = cssNumber(`--${name}-y`);
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: cssNumber('--opening-start-x') || HOME_START.x, y: cssNumber('--opening-start-y') || HOME_START.y };
+  };
+  const openScale = cssNumber('--opening-scale') || CANVAS_SCALE;
+  const places = {
+    idCard: placeOf('id-card'),
+    coffeeMug: placeOf('coffee-mug'),
+    figmaBadge: placeOf('figma-badge'),
+  };
+  setMugPlace(places.coffeeMug);
+
+  reloadOnResize(viewport);
+  tuneInkFilters();
+
+  // The sheet opens on the name, except coming back from a case study, where ReturnSpot has
+  // already put it back on the print and marked it.
+  // Things on the sheet that follow its pan, such as the ID card's canvas.
+  const onPan: (() => void)[] = [];
+  const canvas = createCanvas(viewport, sheet, {
+    start,
+    scale: openScale,
+    restoreKey: CANVAS_RESTORE_KEY,
+    restoreWhen: () => 'restore' in sheet.dataset,
+    onChange: () => onPan.forEach((f) => f()),
+  });
+  // The résumé's turn depends on the composition, and cards.ts reads a print's resting turn from
+  // data-rotate.
+  const resume = document.querySelector<HTMLElement>('[data-resume-open]');
+  if (resume) {
+    const turn = cssNumber('--resume-rotate');
+    resume.dataset.rotate = String(Number.isFinite(turn) ? turn : HOME_LAYOUT[0].resume.rotate);
+  }
+  const cards = createCards(sheet, canvas);
+  createViewer(cards);
+  createResumeView(cards);
+  const presentation = createPresentation({ viewport, sheet, start, setDown: cards.setDown });
+  // The prints' images are sized for the opening scale and get bigger files after a pinch. The
+  // row that starts off screen loads once the 3D objects have, so it doesn't hold them up.
+  const prints = createPrints(viewport, sheet, canvas.state);
+  onPan.push(prints.sharpen);
+  // Coming back from a case study can restore a pinch, which happened before this was listening.
+  prints.sharpen();
+
+  // The ink runs once into a picture rather than live on the text, which lagged the pan on phones.
+  const ink = createInk(nameBlock, () => canvas.state().scale);
+  onPan.push(ink.rescale);
+
+  // The printed intro (on /test so far) is masked by the paper's own tile, so the specks in its
+  // ink fall on the paper's own fibres. The tile repeats from the sheet's corner, so the mask is
+  // shifted back by the intro's place on the sheet. Its place only changes when the intro rewraps.
+  const print = document.querySelector<HTMLElement>('[data-print]');
+  if (print) {
+    const align = () => {
+      const p = print.getBoundingClientRect();
+      const s = sheet.getBoundingClientRect();
+      const k = s.width / sheet.offsetWidth || 1;
+      print.style.setProperty('--print-x', String((p.left - s.left) / k));
+      print.style.setProperty('--print-y', String((p.top - s.top) / k));
+    };
+    align();
+    document.fonts.ready.then(align);
+    new ResizeObserver(align).observe(nameBlock);
+    const mask = new Image();
+    mask.src = printMask;
+    mask.decode().then(() => print.classList.add('is-ready'), () => {});
+  }
+
+  mountDeskObjects(presentation, { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) }, places);
+
+  // The pen arrows (on /test so far) draw themselves once everything has been set down.
+  if (document.querySelector('[data-pointer]')) {
+    presentation.landed.then(() => {
+      const root = document.documentElement;
+      if (!root.classList.contains('is-pointing')) return;
+      root.classList.add('is-drawing');
+      void document.body.offsetWidth;
+      root.classList.remove('is-pointing');
+    });
+  }
+
+  // The phones' drag hint goes once the visitor has panned a little way from where the sheet sat
+  // when everything landed. Nothing is saved, so it comes back on every load.
+  const hint = document.querySelector('[data-pointer="hint"]');
+  if (hint) {
+    presentation.landed.then(() => {
+      const from = canvas.state();
+      let gone = false;
+      onPan.push(() => {
+        if (gone) return;
+        const now = canvas.state();
+        if (Math.hypot(now.x - from.x, now.y - from.y) < DRAG_HINT_DISMISS.distance) return;
+        gone = true;
+        document.documentElement.classList.add('has-panned');
+      });
+    });
+  }
+
+  prints.loadVisible();
+  presentation.begin();
+  presentation.objectsSettled.then(prints.loadRest);
+</script>
+
+<style>
+  @layer components {
+    :global(html),
+    :global(body) {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .viewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-edge);
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .viewport:global(.is-panning) {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    /* The recycled board texture multiplied into the paper colour, with a wash of paper on top
+       to soften it. It's all one background, painted once into the sheet's GPU layer. A separate
+       blended layer the size of the sheet made every repaint expensive. */
+    .sheet {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: var(--sheet-width);
+      height: var(--sheet-height);
+      background:
+        linear-gradient(var(--paper-wash), var(--paper-wash)),
+        var(--paper-tile) var(--color-page);
+      background-blend-mode: normal, multiply;
+      will-change: transform;
+      /* Open on the name from the very first frame. The canvas script takes over with the same
+         numbers once it loads, so nothing moves. Without this the sheet painted at its corner,
+         or wherever it last was, and then jumped. */
+      transform-origin: 0 0;
+      transform: translate3d(
+          calc(var(--view-width, 100vw) / 2 - var(--start-x) * 1rem * var(--canvas-scale)),
+          calc(var(--view-height, 100dvh) / 2 - var(--start-y) * 1rem * var(--canvas-scale)),
+          0
+        )
+        scale(var(--canvas-scale));
+    }
+
+    /* Plain paper colour until the tile has decoded (the script in the head). */
+    :global(html.is-paper-pending) .sheet {
+      background-image: none;
+    }
+
+    /* The feathered edge is an image, not a filter, so it costs nothing when the sheet repaints.
+       It sits under the prints, so a print dragged past the edge hangs over the black. */
+    .edge {
+      position: absolute;
+      z-index: 1;
+      inset: calc(var(--deckle-outset) * -1);
+      border: var(--deckle-width) solid transparent;
+      border-image: var(--deckle-image) 192 / var(--deckle-width) round;
+      pointer-events: none;
+    }
+
+    .anchor {
+      position: absolute;
+      left: calc(var(--start-x) * 1rem);
+      top: calc(var(--start-y) * 1rem);
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+    }
+
+    .centre {
+      position: absolute;
+      z-index: 2;
+      left: calc(var(--start-x) * 1rem);
+      top: calc(var(--name-y, var(--name-fallback-y)) * 1rem);
+      width: min(var(--intro-width), var(--opening-vw) * 90);
+      transform: translate(-50%, -50%);
+      text-align: var(--text-align);
+      /* Multiply with the paper underneath, so the ink looks soaked in rather than laid on top. */
+      mix-blend-mode: var(--ink-blend);
+    }
+
+    /* The tall composition has 20rem or so either side of the name, so its column is narrower. */
+    /* The block widens with the intro so the paragraph keeps its measure, but never past 90% of
+       the paper in view, which on the narrowest phones would run the words to the screen's edges.
+       The name stays in the narrow column, so it still stacks on two lines. The column widens to
+       fit the longer word when the name grows on phones, so "Nathani" isn't broken in two. */
+    :global([data-opening='tall']) .centre {
+      width: min(
+        max(var(--intro-width-tall), var(--intro-size) * var(--intro-measure-tall)),
+        var(--view-width, 100vw) / var(--opening-scale, 0.8) * 0.9
+      );
+    }
+
+    :global([data-opening='tall']) .t-name {
+      max-width: max(var(--intro-width-tall), var(--name-size) * var(--name-word-width));
+      margin-inline: auto;
+    }
+
+    .t {
+      margin: 0;
+      font-synthesis: none;
+      overflow-wrap: anywhere;
+    }
+
+    .t-name {
+      font-family: var(--font-display);
+      font-style: var(--name-style);
+      font-weight: var(--name-weight);
+      font-size: var(--name-size);
+      line-height: var(--name-leading);
+      letter-spacing: var(--name-tracking);
+      color: var(--color-name);
+    }
+
+    .t-role {
+      font-family: var(--font-hand);
+      font-style: var(--role-style);
+      font-weight: var(--role-weight);
+      font-size: var(--role-size);
+      line-height: var(--role-leading);
+      letter-spacing: var(--role-tracking);
+      color: var(--color-role);
+      margin-top: var(--role-gap);
+    }
+
+    .t-intro {
+      margin-top: var(--intro-gap);
+      font-family: var(--font-text);
+      font-style: var(--intro-style);
+      font-weight: var(--intro-weight);
+      font-size: var(--intro-size);
+      line-height: var(--intro-leading);
+      letter-spacing: var(--intro-tracking);
+      color: var(--color-intro);
+      cursor: text;
+      /* Keeps a single word from sitting alone on the last line. */
+      text-wrap: pretty;
+    }
+
+    /* The ink filter sits on an inline span. Vertical padding on an inline element doesn't change
+       the line height, so the span can reach past ascenders, descenders and italic overhangs
+       without moving anything, and the filter still covers the whole glyph. */
+    .fx {
+      padding: 0.2em 0.15em;
+      margin-inline: -0.15em;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    }
+
+    .t-name .fx {
+      filter: url('#ink-name');
+    }
+
+    .t-role .fx {
+      filter: url('#ink-role');
+    }
+
+    .t-intro .fx {
+      filter: url('#ink-intro');
+    }
+
+    /* The intro printed into the paper (on /test so far). Real ink at this size doesn't fray
+       visibly; what makes it belong to the paper is the paper's grain showing through it and an
+       edge a hair soft. So the text stays live, masked by a texture made from the paper tile and
+       lined up with the tile under it, and a faint shadow of its own colour softens the edge.
+       Masks and shadows are drawn on the GPU in every browser, so nothing is baked and nothing
+       goes soft after a zoom. An unloaded mask would hide the text, so the script only turns it
+       on once the mask has decoded. */
+    .t-intro.is-print {
+      text-shadow: 0 0 var(--intro-print-bleed) color-mix(in srgb, currentColor var(--intro-print-bleed-strength), transparent);
+    }
+
+    .t-intro.is-print.is-ready {
+      mask-image: var(--paper-print);
+      mask-mode: luminance;
+      mask-repeat: repeat;
+      mask-position: calc(var(--print-x, 0) * -1px) calc(var(--print-y, 0) * -1px);
+    }
+
+    /* Once ink.ts has drawn the ink into its picture, the live filters come off and the text goes
+       transparent. It stays in place for selecting and for screen readers. */
+    .centre:global(.is-inked) .fx {
+      filter: none;
+      color: transparent;
+    }
+
+    .centre :global(.ink-bake) {
+      position: absolute;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* While the page presents itself, only the paper and the name show (present.ts). If the
+       script never takes over, the work comes back on its own after --present-fallback. */
+    :global(html.is-presenting) :global([data-present]) {
+      visibility: hidden;
+      animation: present-fallback 0s var(--present-fallback) forwards;
+    }
+
+    /* The cover over the sheet on a cold load. It's paper colour without the texture, so lifting
+       it looks like the grain and the ink settling into the sheet. */
+    .sheet-cover {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      background: var(--color-sheet-cover);
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition:
+        opacity var(--duration-sheet-cover) var(--ease-out),
+        visibility 0s linear var(--duration-sheet-cover);
+    }
+
+    :global(html.is-covered) .sheet-cover {
+      opacity: 1;
+      visibility: visible;
+      transition: none;
+      animation: sheet-cover-fallback 0s var(--sheet-cover-fallback) forwards;
+    }
+
+    @keyframes sheet-cover-fallback {
+      to {
+        opacity: 0;
+        visibility: hidden;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sheet-cover {
+        transition: none;
+      }
+    }
+
+    @keyframes present-fallback {
+      to {
+        visibility: visible;
+      }
+    }
+
+  }
+</style>

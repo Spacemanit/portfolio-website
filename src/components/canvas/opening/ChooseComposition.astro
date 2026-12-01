@@ -1,0 +1,137 @@
+---
+// Inline scripts at the top of <main>, run before the sheet is read: one picks the composition and
+// places everything for this screen, the other hides the work for the entrance.
+import { HOME_LAYOUT, HOME_SCALE, type HomeComposition } from '../../../config/home-layout';
+import { OPENING_RELOAD_KEY } from '../../../config/canvas';
+
+interface Props {
+  /** The opening's middle on the sheet, in rem. */
+  start: { x: number; y: number };
+  /** Each work area's edge and how many rows it has. */
+  areas: { id: string; edge: number; rows: number }[];
+  /** The compositions to choose from. The home page passes the one-scale ones. */
+  layouts?: HomeComposition[];
+  /**
+   * `'one'` marks the html element `data-sizing="one"`, so tokens.css gives the text one size on
+   * the sheet per composition instead of a smallest size on screen.
+   */
+  sizing?: 'one';
+}
+const { start, areas, layouts = HOME_LAYOUT, sizing } = Astro.props;
+---
+
+<!--
+  Picks the composition for this screen's shape before the sheet is read, so the first paint
+  is already right, and sets the scale that fits its frame. Things near an edge are placed
+  from that edge (HOME_LAYOUT). Everything goes on the html element as custom properties.
+-->
+<script is:inline define:vars={{ layouts, bounds: HOME_SCALE, start, areas, sizing }}>
+  (function () {
+    var root = document.documentElement;
+    var main = document.currentScript.parentElement;
+    var w = main.clientWidth || innerWidth;
+    var h = main.clientHeight || innerHeight;
+    var rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+    var c = layouts[layouts.length - 1];
+    for (var i = 0; i < layouts.length; i++) {
+      if (w / h >= layouts[i].minAspect) { c = layouts[i]; break; }
+    }
+    var fit = c.fit === 'width' ? w / (c.frame.w * rem) : Math.min(w / (c.frame.w * rem), h / (c.frame.h * rem));
+    var scale = Math.min(bounds.max, Math.max(bounds.min, fit));
+    var halfX = w / (2 * rem * scale);
+    var halfY = h / (2 * rem * scale);
+    var round = function (v) { return Math.round(v * 100) / 100; };
+    var along = function (a, half) { return typeof a === 'number' ? a : a.side * (half - a.inset); };
+    var set = function (name, v) { root.style.setProperty('--' + name, round(v)); };
+    // The name block's height and the room the slips under it take, in rem. Until FitSheet
+    // measures them (`measure`), a phone stacks from a guess.
+    var text = { h: 32, below: 0 };
+    var measure = function () {
+      var block = document.querySelector('[data-name-block]');
+      if (!block) return;
+      var actions = document.querySelector('[data-home-actions]');
+      var below = actions ? actions.offsetHeight / rem + parseFloat(getComputedStyle(actions).getPropertyValue('--actions-gap')) : 0;
+      text = { h: block.offsetHeight / rem, below: below || 0 };
+    };
+    // Everything is placed from the opening's middle, which sits at `start` on the sheet. FitSheet
+    // calls this again once it knows how big the sheet must be.
+    var place = function (start) {
+      var put = function (name, p) {
+        set(name + '-x', start.x + along(p.x, halfX));
+        set(name + '-y', start.y + along(p.y, halfY));
+      };
+      put('id-card', c.idCard);
+      put('coffee-mug', c.coffeeMug);
+      put('figma-badge', c.figmaBadge);
+      put('resume', c.resume);
+      set('resume-rotate', c.resume.rotate);
+      // On a phone the text is stacked under the card, and the résumé and badge kept under it
+      // (`stack` in HOME_LAYOUT).
+      var nameY = start.y + c.nameY;
+      var k = c.stack;
+      if (k) {
+        nameY = Math.max(nameY, start.y - halfY + k.nameTop + text.h / 2);
+        var under = nameY + text.h / 2 + text.below;
+        set('resume-y', Math.max(start.y + along(c.resume.y, halfY), under + k.resumeGap));
+        set('figma-badge-y', Math.max(start.y + along(c.figmaBadge.y, halfY), under + k.badgeGap));
+      }
+      var shift = nameY - (start.y + c.nameY);
+      set('name-y', nameY);
+      areas.forEach(function (a) {
+        set(a.id + '-dx', start.x + along(c[a.id].edge, halfX) - a.edge);
+        for (var r = 0; r < a.rows; r++) set(a.id + '-row-' + r, start.y + c[a.id].rows[r] + shift);
+      });
+      if (k) set('hint-y', nameY + text.h / 2 + text.below + k.hint);
+      if (c.pointers) {
+        ['product', 'brand'].forEach(function (id) {
+          var p = c.pointers[id];
+          set('pointer-' + id + '-x', start.x + along(p.x, halfX));
+          set('pointer-' + id + '-y', start.y + p.y);
+          set('pointer-' + id + '-w', p.w);
+          set('pointer-' + id + '-turn', p.turn);
+        });
+      }
+      set('opening-start-x', start.x);
+      set('opening-start-y', start.y);
+    };
+    place(start);
+    window.homeOpening = { place: place, measure: measure, start: start, halfX: halfX, halfY: halfY, rem: rem, scale: scale };
+    set('opening-scale', scale);
+    set('work-scale', c.work || 1);
+    set('work-extra-gap', c.workGap || 0);
+    if (sizing) root.dataset.sizing = sizing;
+    root.style.setProperty('--view-width', w + 'px');
+    root.style.setProperty('--view-height', h + 'px');
+    root.dataset.opening = c.column;
+    root.dataset.composition = String(layouts.indexOf(c));
+    root.dataset.screen = c.name;
+  })();
+</script>
+<!--
+  A fresh visit opens on the name alone, and the work is set down once it has loaded
+  (src/scripts/canvas/present.ts). This runs before the sheet is read, so the work is
+  hidden from the very first paint. Coming back from a case study or after turning a phone, everything is already there,
+  under the same rules ReturnSpot uses. A link to a work (#wivme) skips it too,
+  since that work opens full screen straight away.
+-->
+<script is:inline define:vars={{ turned: OPENING_RELOAD_KEY }}>
+  (function () {
+    // Turning a phone reloads the page in the other composition. The entrance was seen already.
+    // The mark is cleared first, so a work open at the time can't leave it for a later visit.
+    var wasTurned = false;
+    try {
+      wasTurned = sessionStorage.getItem(turned) === '1';
+      sessionStorage.removeItem(turned);
+    } catch (e) {}
+    if (wasTurned) return;
+    if (location.hash && location.hash !== '#main') return;
+    var activation = window.navigation && navigation.activation;
+    var from = (activation && activation.from && activation.from.url) || document.referrer;
+    var entry = performance.getEntriesByType('navigation')[0];
+    if (from && !(entry && entry.type === 'reload')) {
+      var url = new URL(from, location.href);
+      if (url.origin === location.origin && /^\/work\//.test(url.pathname)) return;
+    }
+    document.documentElement.classList.add('is-presenting');
+  })();
+</script>
