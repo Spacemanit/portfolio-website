@@ -17,14 +17,15 @@
 import * as THREE from 'three';
 import { Spring } from '../canvas/spring';
 import { createDeskObject } from './desk-object';
+import { buildClip, cardStudio } from './id-card/parts';
+import { createStrap } from './id-card/strap';
 import { createViewBox } from './view-box';
 import { createDrag, hoverLean, land, stepSprings } from './drag';
 import { bounceOffEdges, capSpeed, mugCircles, sheetArea, within } from './glide';
-import { loadImage, onSheetResize, roundedRect, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, shadowRule, splitAlpha, TurningShadow, type Panel, type SheetView } from './desk';
+import { loadImage, onSheetResize, roundedRect, shadowTexture, sheetReady, sun as sunDirection, sunShadow, TurningShadow, wrap, type SheetView } from './desk';
 import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
 import { impact, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from '../canvas/physics';
 import { SHEET_PRESS_ORDER } from '../../config/canvas';
-import { STUDIO_SIZE } from '../../config/desk-objects';
 import {
   ID_CARD_ANTIALIAS_BELOW,
   ID_CARD_ASPECT,
@@ -59,9 +60,6 @@ import {
   ID_CARD_THROW_SPIN,
   ID_CARD_VIEW_BLOCK,
   ID_CARD_VIEW_SPARE,
-  LANYARD_EDGE_EASE,
-  LANYARD_EDGE_RADIUS,
-  LANYARD_EDGE_TILT,
   LANYARD_GRIP,
   LANYARD_ITERATIONS,
   LANYARD_KEEP,
@@ -69,7 +67,6 @@ import {
   LANYARD_MAX_TURN,
   LANYARD_POINTS,
   LANYARD_RESETTLE_STEPS,
-  LANYARD_ROUGHNESS,
   LANYARD_SETTLE_STEPS,
   LANYARD_SLACK,
   LANYARD_SPREAD,
@@ -92,29 +89,6 @@ interface Options {
 
 const rad = THREE.MathUtils.degToRad;
 const clamp = THREE.MathUtils.clamp;
-
-/**
- * What the card and the clip reflect. A flat card looking straight up sees the dark ceiling, so its
- * print reads clean. Lean it and a window slides across. Metal shows only what it reflects, and a
- * small clip lying flat looks straight up, so the metal's room has a bright ceiling light right
- * above and a lighter grey room round it, which is how nickel reads in a photo of a desk: bright,
- * with dark edges where it turns away.
- */
-function cardStudio(pmrem: THREE.PMREMGenerator, forMetal = false) {
-  const panels: Panel[] = [
-    // A tall window up and to the left, where the paper's light comes from. It sits just past what
-    // a flat card reflects, so a lean slides its soft edge onto the card.
-    { angle: 22, bearing: -40, w: 30, h: 70, power: 2.4, spin: 40 },
-    // A broad, faint glow nearer overhead: the soft sheen a laminated card shows on a desk.
-    { angle: 8, bearing: -35, w: 18, h: 24, power: 0.1, spin: 40 },
-    // A narrow strip on the right, so leaning the other way also catches something.
-    { angle: 24, bearing: 120, w: 9, h: 44, power: 1, spin: -30 },
-    // A dim floor bounce, for the edges and the metal.
-    { angle: 80, bearing: 180, w: 120, h: 50, power: 0.15 },
-  ];
-  if (forMetal) panels.unshift({ angle: 4, bearing: -40, w: 40, h: 40, power: 2.6 });
-  return studioEnvironment(pmrem, readValue(forMetal ? '--id-card-studio-metal' : '--id-card-studio'), panels, STUDIO_SIZE['id-card']);
-}
 
 export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const { view } = options;
@@ -267,9 +241,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const frontMesh = new THREE.Mesh(faceGeometry, frontMaterial);
   frontMesh.position.z = thick / 2 + 0.02;
 
-  // The clip: a steel split ring through the slot, and the crimp the strap's two ends are sewn
-  // into. The ring stands steeply through the slot, so half of it is under the card.
-  // Polished nickel, with its own brighter room to reflect.
+  // The clip (see id-card/parts.ts) is polished nickel, with its own brighter room to reflect.
   const metal = new THREE.MeshStandardMaterial({
     color: new THREE.Color(readValue('--id-card-metal')),
     metalness: 1,
@@ -278,38 +250,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   let metalStudio = cardStudio(pmrem, true);
   metal.envMap = metalStudio.texture;
   pmrem.dispose();
-  const ringR = slotW * 0.3;
-  const ringTube = Math.max(1.1, cardW * 0.0075);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, ringTube, 12, 48), metal);
-  ring.rotation.x = rad(72);
-  ring.position.set(0, slotY + slotH * 0.15, 0);
-  // The ring's top, where the crimp hangs from, as it looks from above.
-  const ringTop = ring.position.y + ringR * Math.cos(ring.rotation.x);
-
-  // The crimp: a pressed steel sleeve over the strap's ends, rounded over on every side, so its
-  // edges pick up the light the way stamped metal does.
-  const crimpW = ribbonW * 1.08;
-  const crimpH = ribbonW * 0.42;
-  const crimpDepth = ribbonW * 0.1;
-  const crimpRound = crimpDepth * 0.45;
-  const crimpShape = roundedRect(new THREE.Shape(), crimpW, crimpH, crimpH * 0.3) as THREE.Shape;
-  const crimpGeometry = new THREE.ExtrudeGeometry(crimpShape, {
-    depth: crimpDepth - crimpRound * 2,
-    bevelEnabled: true,
-    bevelThickness: crimpRound,
-    bevelSize: crimpH * 0.22,
-    bevelOffset: -crimpH * 0.22,
-    bevelSegments: 5,
-    curveSegments: 12,
-  });
-  crimpGeometry.translate(0, 0, crimpRound);
-  const crimp = new THREE.Mesh(crimpGeometry, metal);
-  // A small eye at the bottom of the crimp links it to the ring.
-  const eyeR = ringTube * 2.4;
-  const eye = new THREE.Mesh(new THREE.TorusGeometry(eyeR, ringTube * 0.8, 10, 24), metal);
-  const crimpY = ringTop + eyeR * 1.6 + crimpH / 2;
-  crimp.position.set(0, crimpY, thick / 2 + 0.4);
-  eye.position.set(0, crimpY - crimpH / 2 - eyeR * 0.6, thick / 2 + 1.2);
+  const { ring, crimp, eye, ringR, ringTube, crimpW, crimpH, crimpDepth, crimpY } = buildClip(metal, { slotW, slotY, slotH, cardW, ribbonW, thick });
 
   // Group order: position and turn on the paper, then the lean, then the card itself. The lean
   // pivots on the card's middle.
@@ -579,189 +520,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     }
   };
 
-  // The strap's print. Satin tape is smooth and glossy, so the print and the soft boxes it
-  // reflects are all it needs.
-  let printMap: THREE.Texture | null = null;
-  if (strapImage) {
-    printMap = imageTexture(strapImage);
-    printMap.wrapS = THREE.RepeatWrapping;
-  }
-  const tileRatio = strapImage ? strapImage.naturalWidth / strapImage.naturalHeight : 4;
-  const ribbonMaterial = new THREE.MeshStandardMaterial({
-    color: printMap ? 0xffffff : new THREE.Color(readValue('--lanyard-color')),
-    map: printMap,
-    roughness: LANYARD_ROUGHNESS,
-    side: THREE.DoubleSide,
-  });
-
-  // The strap mesh: three columns across, so the tape can cup very slightly, the way it never
-  // lies perfectly flat.
-  const columns = [0, 0.5, 1];
-  const cup = [-0.22, 0, 0.22];
-  const perSegment = 4;
-  const samples = (n - 1) * perSegment + 1;
-  const cols = columns.length;
-  const ribbonGeometry = new THREE.BufferGeometry();
-  const rPos = new Float32Array(samples * cols * 3);
-  const rNormal = new Float32Array(samples * cols * 3);
-  const rUv = new Float32Array(samples * cols * 2);
-  const index: number[] = [];
-  for (let s = 0; s < samples - 1; s++) {
-    for (let c = 0; c < cols - 1; c++) {
-      const a = s * cols + c;
-      const b = a + cols;
-      index.push(a, b, a + 1, a + 1, b, b + 1);
-    }
-  }
-  ribbonGeometry.setIndex(index);
-  ribbonGeometry.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
-  ribbonGeometry.setAttribute('normal', new THREE.BufferAttribute(rNormal, 3));
-  ribbonGeometry.setAttribute('uv', new THREE.BufferAttribute(rUv, 2));
-  const ribbon = new THREE.Mesh(ribbonGeometry, ribbonMaterial);
-  ribbon.frustumCulled = false;
-  scene.add(ribbon);
-
-  // The strap's own shade on the paper, the sheet's one shadow: a copy of the strap, widened by
-  // the shadow's blur so its edges are soft, moved away from the sun. How high it casts from
-  // changes along the strap. Lying flat it's --lanyard-height, and where it curves and tips onto
-  // its edge it stands as tall as it is wide, so there it casts a long shadow like a little wall.
-  const strapRule = shadowRule();
-  const strapHeight = readLength('--lanyard-height');
-  const strapShade = splitAlpha(strapRule(0).color);
-  const shadeAlpha = document.createElement('canvas');
-  shadeAlpha.width = 1;
-  shadeAlpha.height = 64;
-  {
-    const ctx = shadeAlpha.getContext('2d')!;
-    const g = ctx.createLinearGradient(0, 0, 0, 64);
-    g.addColorStop(0, 'black');
-    g.addColorStop(0.4, 'white');
-    g.addColorStop(0.6, 'white');
-    g.addColorStop(1, 'black');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 1, 64);
-  }
-  const shadeGeometry = new THREE.BufferGeometry();
-  const sPos = new Float32Array(samples * 2 * 3);
-  const sUv = new Float32Array(samples * 2 * 2);
-  const shadeIndex: number[] = [];
-  for (let s = 0; s < samples - 1; s++) {
-    const a = s * 2;
-    shadeIndex.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-    sUv.set([0, 1, 0, 0], s * 4);
-  }
-  sUv.set([0, 1, 0, 0], (samples - 1) * 4);
-  shadeGeometry.setIndex(shadeIndex);
-  shadeGeometry.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
-  shadeGeometry.setAttribute('uv', new THREE.BufferAttribute(sUv, 2));
-  const shade = new THREE.Mesh(
-    shadeGeometry,
-    new THREE.MeshBasicMaterial({
-      color: strapShade.color,
-      alphaMap: new THREE.CanvasTexture(shadeAlpha),
-      transparent: true,
-      opacity: strapShade.alpha,
-      depthWrite: false,
-      // Its triangles wind clockwise as seen from above, so a front-only material culled the
-      // whole shade and the strap cast nothing.
-      side: THREE.DoubleSide,
-    }),
-  );
-  shade.frustumCulled = false;
-  scene.add(shade);
-
-  const curvePoints = Array.from({ length: n }, () => new THREE.Vector3());
-  const curve = new THREE.CatmullRomCurve3(curvePoints, false, 'centripetal');
-  const sampleX = new Float32Array(samples);
-  const sampleY = new Float32Array(samples);
-  const p = new THREE.Vector3();
-  const tangent = new THREE.Vector3();
-
-  function updateRibbonMesh() {
-    // Near the crimp the strap rises to meet it, and follows the card up when it's lifted.
-    const endZ = restZ + lift.value + thick / 2 + crimpDepth / 2;
-    const rise = 2;
-    for (let i = 0; i < n; i++) {
-      const fromEnd = Math.min(i, n - 1 - i);
-      const k = fromEnd < rise ? 1 - fromEnd / rise : 0;
-      // Each point a hair higher than the last, so where the strap crosses itself one strand lies
-      // cleanly over the other.
-      const z = 0.4 + (i / n) * 1.2 + (endZ - 0.4) * k * k;
-      curvePoints[i].set(shownX[i], shownY[i], z);
-    }
-    let along = 0;
-    // How the tape tips onto its edge along its length, from how sharply it curves there.
-    const edgeCurve = 1 / (ribbonW * LANYARD_EDGE_RADIUS);
-    const edgeMost = rad(LANYARD_EDGE_TILT);
-    let roll = 0;
-    let lastAngle = NaN;
-    for (let s = 0; s < samples; s++) {
-      const t = s / (samples - 1);
-      curve.getPoint(t, p);
-      curve.getTangent(t, tangent);
-      const len = Math.hypot(tangent.x, tangent.y) || 1;
-      const tx = tangent.x / len;
-      const ty = tangent.y / len;
-      if (s > 0) along += Math.hypot(p.x - sampleX[s - 1], p.y - sampleY[s - 1]);
-      // Curvature: how far the heading turned since the last sample, per px along.
-      const heading = Math.atan2(ty, tx);
-      const ds = s > 0 ? Math.hypot(p.x - sampleX[s - 1], p.y - sampleY[s - 1]) : 0;
-      const bend = s > 0 && ds > 0 ? wrap(heading - lastAngle) / ds : 0;
-      lastAngle = heading;
-      // Tipped towards the inside of the curve, eased along the strap so it turns over gradually.
-      const want = Math.sign(bend) * Math.min(1, Math.abs(bend) / edgeCurve) * edgeMost;
-      roll += (want - roll) * LANYARD_EDGE_EASE;
-      const cr = Math.cos(roll);
-      const sr = Math.sin(roll);
-      sampleX[s] = p.x;
-      sampleY[s] = p.y;
-      // Across the strap, flat on the paper, then tipped up by the roll.
-      const ax = -ty;
-      const ay = tx;
-      const u = along / (ribbonW * tileRatio);
-      for (let c = 0; c < cols; c++) {
-        const off = (columns[c] - 0.5) * ribbonW;
-        const o = (s * cols + c) * 3;
-        rPos[o] = p.x + ax * off * cr;
-        rPos[o + 1] = p.y + ay * off * cr;
-        // The low edge stays down and the high edge lifts, kept to a hair: seen from above the
-        // narrowing and the light show the tilt, and a full-height edge would poke up through the card.
-        rPos[o + 2] = p.z + (off * sr + (ribbonW / 2) * Math.abs(sr)) / ribbonW;
-        // The roll and the slight cupping both tip the normal sideways.
-        const tip = roll + cup[c];
-        rNormal[o] = -ax * Math.sin(tip);
-        rNormal[o + 1] = -ay * Math.sin(tip);
-        rNormal[o + 2] = Math.cos(tip);
-        const q = (s * cols + c) * 2;
-        rUv[q] = u;
-        // The print's top edge runs along the strap's left side as it travels, so the lettering
-        // reads forwards.
-        rUv[q + 1] = columns[c];
-      }
-      // The shade. Down on screen is down in y here, so the CSS-style offset flips. Flat, the
-      // whole strap's shade moves by the offset. On its edge it's a wall from the paper up, so
-      // its shade runs from its foot out to where its top edge's shadow lands, and widens by
-      // however much of that runs across the strap.
-      const cast = strapRule(strapHeight + ribbonW * Math.abs(sr) + p.z);
-      const shift = { x: cast.x, y: -cast.y };
-      const reachAcross = Math.abs(shift.x * ax + shift.y * ay);
-      const carry = 0.5 + 0.5 * cr;
-      const sw = (ribbonW / 2) * cr + (reachAcross * (1 - cr)) / 2 + cast.blur / 2;
-      const scx = p.x + shift.x * carry;
-      const scy = p.y + shift.y * carry;
-      const so = s * 6;
-      sPos[so] = scx + ax * sw;
-      sPos[so + 1] = scy + ay * sw;
-      sPos[so + 2] = 0.05;
-      sPos[so + 3] = scx - ax * sw;
-      sPos[so + 4] = scy - ay * sw;
-      sPos[so + 5] = 0.05;
-    }
-    ribbonGeometry.attributes.position.needsUpdate = true;
-    ribbonGeometry.attributes.normal.needsUpdate = true;
-    ribbonGeometry.attributes.uv.needsUpdate = true;
-    shadeGeometry.attributes.position.needsUpdate = true;
-  }
+  const strap = createStrap(scene, { n, ribbonW, strapImage, texture: imageTexture });
+  const { samples, perSegment, sampleX, sampleY } = strap;
 
   // Interaction state
   // Both kinds keep where under the pointer they were picked up, so nothing jumps to centre on it.
@@ -890,8 +650,6 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     weights[0] = weights[1] = weights[n - 2] = weights[n - 1] = ends;
     if (held >= 0) weights[held] = 0;
   };
-  /** Turn an angle difference into the short way round, between -π and π. */
-  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
   /**
    * Hold the point (lx, ly) on the card, as it's drawn now, at (tx, ty). A card held off-centre
@@ -1148,7 +906,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     box.frame();
     // The strap only needs rebuilding when it moved, or when the card's lift moved its ends up or down.
     if (strapChanged() || lift.value !== ribbonLift) {
-      updateRibbonMesh();
+      strap.update(shownX, shownY, restZ + lift.value + thick / 2 + crimpDepth / 2);
       builtX.set(shownX);
       builtY.set(shownY);
       ribbonLift = lift.value;

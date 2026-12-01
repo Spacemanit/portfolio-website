@@ -333,3 +333,6 @@ export function onSheetResize(view: SheetView, resized: () => void) {
     resized();
   }).observe(view.sheet);
 }
+
+/** Turn an angle difference into the short way round, between -π and π. */
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
