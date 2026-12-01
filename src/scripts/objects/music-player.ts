@@ -17,15 +17,17 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Spring } from '../canvas/spring';
-import { impact, mugFootprint, mugSolid, pushCircleOffCircle } from '../canvas/physics';
+import { mugSolid, pushCircleOffCircle } from '../canvas/physics';
 import { createDeskObject } from './desk-object';
-import { DRAG_TILT_FADE, DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, HOVER_LEAN, THROW_WINDOW } from '../../config/handling';
-import { sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, TurningShadow, type SheetView } from './desk';
+import { createViewBox } from './view-box';
+import { createDrag, hoverLean, land, stepSprings } from './drag';
+import { bounceOffMug, glide, keepInside, mugCircles, sheetArea } from './glide';
+import { onSheetResize, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, TurningShadow, type SheetView } from './desk';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { unlockAudio, slotClick } from '../sound/audio';
 import { Deck, prepare } from '../sound/player';
 import type { Track } from '../../data/music';
-import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
+import { SHEET_PRESS_ORDER } from '../../config/canvas';
 import { ID_CARD_LIGHT } from '../../config/id-card';
 import { STUDIO_SIZE } from '../../config/desk-objects';
 import {
@@ -91,9 +93,6 @@ interface Options {
   /** A live region that says what's playing. */
   status: HTMLElement;
 }
-
-/** Presses on these belong to them, even where a disc lies underneath. */
-const NOT_OURS = `${CANVAS_NO_PAN}, [data-card], dialog`;
 
 const rad = THREE.MathUtils.degToRad;
 const clamp = THREE.MathUtils.clamp;
@@ -369,7 +368,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     maxRatioTouch: PLAYER_MAX_PIXEL_RATIO_TOUCH,
     maxBufferPixels: PLAYER_MAX_BUFFER_PIXELS,
     panQuiet: PLAYER_PAN_QUIET,
-    fit: (_ratio, { settled, force }) => frameView(settled, force),
+    fit: (_ratio, { settled, force }) => box.frame(settled, force),
     step: (dt, now) => step(dt, now),
     draw: () => renderer.render(scene, camera),
     restore: () => restoreStudios(),
@@ -377,7 +376,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     // The hovers and the carried disc follow the pointer, which a pan has just moved away from.
     onPan: () => {
       if (held) {
-        pointer = toPaper(client);
+        drag.follow();
         wake();
       } else if (hoverDisc || hoverPlayer) {
         hoverDisc = null;
@@ -507,17 +506,39 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   playerShadow.renderOrder = 1;
   scene.add(...playerShadow.meshes);
 
-  // Everything is built at the token sizes when the page opened. A later font size change scales
-  // the drawing by k instead of rebuilding it, the same as the ID card.
-  let k = 1;
-  let sheetW = view.sheet.offsetWidth;
-  let sheetH = view.sheet.offsetHeight;
-  const measureSheet = () => {
-    k = readLength('--player-width') / W || 1;
-    sheetW = view.sheet.offsetWidth / k;
-    sheetH = view.sheet.offsetHeight / k;
-  };
-  measureSheet();
+  // The canvas is a box on the sheet round the player and the discs, as with the ID card: panning
+  // moves it with the paper and draws nothing. It grows while things move and shrinks back once they
+  // settle. Everything it has to hold is worked out here, in one place, so it can be limited later
+  // when the player moves onto the canvas page and discs could be thrown far apart. Everything is
+  // built at the token sizes when the page opened, and the box scales it by k after a font size
+  // change.
+  const playerRoom = Math.hypot(W, L) / 2 + pad;
+  const discPad = R * Math.max(liftScale, 1) + pad;
+  const box = createViewBox({
+    canvas,
+    view,
+    obj,
+    camera,
+    fov: PLAYER_FOV,
+    depth: PLAYER_CAMERA_DEPTH,
+    block: PLAYER_VIEW_BLOCK,
+    spare: PLAYER_VIEW_SPARE,
+    token: '--player-width',
+    size: W,
+    content: () => {
+      let x0 = player.x - playerRoom;
+      let x1 = player.x + playerRoom;
+      let y0 = player.y - playerRoom;
+      let y1 = player.y + playerRoom;
+      for (const d of discs) {
+        x0 = Math.min(x0, d.x - discPad);
+        x1 = Math.max(x1, d.x + discPad);
+        y0 = Math.min(y0, d.y - discPad);
+        y1 = Math.max(y1, d.y + discPad);
+      }
+      return [x0, x1, y0, y1];
+    },
+  });
 
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const player = { x: options.place.x * rem, y: -options.place.y * rem, angle: rad(PLAYER_ANGLE) };
@@ -793,37 +814,18 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   }
 
   // Keeping discs on the sheet and off the player.
-  const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi));
   const discRoom = () => R * Math.max(1, liftScale);
-  function fitDisc(d: Disc) {
-    const m = discRoom();
-    d.x = within(d.x, m, sheetW - m);
-    d.y = within(d.y, -sheetH + m, -m);
-  }
+  const discArea = () => sheetArea(box.sheetW, box.sheetH, discRoom(), discRoom());
+  const fitDisc = (d: Disc) => keepInside(d, discArea());
 
-  // The coffee mug, as circles in this canvas's units. It never moves, so they're worked out once,
-  // at the font size the page opened with, like everything else here.
-  const mugCircles = mugFootprint().map((c) => ({ x: c.x * rem, y: -c.y * rem, r: c.r * rem }));
-
-  /** Push a disc out of the mug, which stays put, and bounce it off. Returns whether it hit. */
+  const mug = mugCircles(rem);
+  /** Push a disc out of the mug, which stays put, and bounce it off. */
   function pushOffMug(d: Disc) {
-    if (!mugSolid()) return false;
-    let hit = false;
-    for (const c of mugCircles) {
+    if (!mugSolid()) return;
+    for (const c of mug) {
       const p = pushCircleOffCircle(d.x, d.y, R, c);
-      if (!p) continue;
-      d.x += p.nx * p.depth;
-      d.y += p.ny * p.depth;
-      const into = d.vx * p.nx + d.vy * p.ny;
-      if (into < 0) {
-        d.vx -= (1 + DISC_MUG_BOUNCE) * into * p.nx;
-        d.vy -= (1 + DISC_MUG_BOUNCE) * into * p.ny;
-        // Back in sheet rem, y down, for the mug: where it touched and how fast it came in.
-        impact(view.sheet, (c.x + p.nx * c.r) / rem, -(c.y + p.ny * c.r) / rem, -into / rem);
-      }
-      hit = true;
+      if (p) bounceOffMug(view.sheet, rem, d, p, c, DISC_MUG_BOUNCE);
     }
-    return hit;
   }
 
   /** Push a loose disc out of the player, as a circle against the player's rounded outline. Returns whether it hit. */
@@ -871,129 +873,28 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   }
 
   /** A thrown disc slides on, slowing, bouncing off the sheet's edges and the player. Returns its speed. */
+  const discGlide = { friction: DISC_FRICTION, maxSpeed: DISC_MAX_SPEED, edgeBounce: DISC_EDGE_BOUNCE, sleepSpeed: DISC_SLEEP_SPEED };
   function slide(d: Disc, dt: number) {
-    if (obj.reduced()) d.vx = d.vy = 0;
-    const speed = Math.hypot(d.vx, d.vy);
-    if (speed > DISC_MAX_SPEED) {
-      d.vx *= DISC_MAX_SPEED / speed;
-      d.vy *= DISC_MAX_SPEED / speed;
-    }
-    d.x += d.vx * dt;
-    d.y += d.vy * dt;
-    const slow = Math.exp(-DISC_FRICTION * dt);
-    d.vx *= slow;
-    d.vy *= slow;
-    const m = discRoom();
-    if (d.x < m || d.x > sheetW - m) {
-      d.x = within(d.x, m, sheetW - m);
-      d.vx = (d.x < sheetW / 2 ? 1 : -1) * Math.abs(d.vx) * DISC_EDGE_BOUNCE;
-    }
-    if (d.y < -sheetH + m || d.y > -m) {
-      d.y = within(d.y, -sheetH + m, -m);
-      d.vy = (d.y < -sheetH / 2 ? 1 : -1) * Math.abs(d.vy) * DISC_EDGE_BOUNCE;
-    }
-    pushOffPlayer(d);
-    pushOffMug(d);
-    const now = Math.hypot(d.vx, d.vy);
-    if (now < DISC_SLEEP_SPEED) d.vx = d.vy = 0;
-    return now;
-  }
-
-  // The canvas is a box on the sheet round the player and the discs, as with the ID card: panning
-  // moves it with the paper and draws nothing. It grows while things move and shrinks back once they
-  // settle. Everything it has to hold is worked out here, in one place, so it can be limited later
-  // when the player moves onto the canvas page and discs could be thrown far apart.
-  const playerRoom = Math.hypot(W, L) / 2 + pad;
-  const discPad = R * Math.max(liftScale, 1) + pad;
-  const content = () => {
-    let x0 = player.x - playerRoom;
-    let x1 = player.x + playerRoom;
-    let y0 = player.y - playerRoom;
-    let y1 = player.y + playerRoom;
-    for (const d of discs) {
-      x0 = Math.min(x0, d.x - discPad);
-      x1 = Math.max(x1, d.x + discPad);
-      y0 = Math.min(y0, d.y - discPad);
-      y1 = Math.max(y1, d.y + discPad);
-    }
-    return [x0, x1, y0, y1];
-  };
-
-  let viewX = 0;
-  let viewY = 0;
-  let viewW = 0;
-  let viewH = 0;
-  let drawn = { left: NaN, top: NaN, w: 0, h: 0, ratio: 0 };
-  /** Lay the canvas over everything it holds. Returns whether anything changed. */
-  function frameView(settled = false, force = false) {
-    const ratio = obj.ratio();
-    const scale = view.state().scale;
-    if (!scale) return false;
-    const [x0, x1, y0, y1] = content();
-    const block = PLAYER_VIEW_BLOCK;
-    const fit = (v: number) => Math.ceil((v * k * (1 + PLAYER_VIEW_SPARE)) / block) * block;
-    let w = drawn.w;
-    let h = drawn.h;
-    if (settled || force || !w || (x1 - x0) * k > w || (y1 - y0) * k > h) {
-      w = settled || !w ? fit(x1 - x0) : Math.max(w, fit(x1 - x0));
-      h = settled || !h ? fit(y1 - y0) : Math.max(h, fit(y1 - y0));
-    }
-    const inside = x0 * k >= drawn.left && x1 * k <= drawn.left + w && -y1 * k >= drawn.top && -y0 * k <= drawn.top + h;
-    const sized = w === drawn.w && h === drawn.h && ratio === drawn.ratio;
-    if (inside && sized && !settled && !force) return false;
-    // On whole device pixels, so the browser never resamples the drawing.
-    const step = devicePixelRatio * scale;
-    const snap = (v: number) => Math.round(v * step) / step;
-    const left = snap(((x0 + x1) / 2) * k - w / 2);
-    const top = snap((-(y0 + y1) / 2) * k - h / 2);
-    if (left === drawn.left && top === drawn.top && sized && !force) return false;
-    if (!sized) {
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      const r = Math.min(ratio, obj.maxBuffer / Math.max(w, h), Math.sqrt(obj.maxBufferPixels / (w * h)));
-      renderer.setPixelRatio(1);
-      renderer.setSize(Math.round(w * r), Math.round(h * r), false);
-    }
-    canvas.style.transform = `translate(${left}px, ${top}px)`;
-    drawn = { left, top, w, h, ratio };
-    obj.resetBox();
-    viewW = w / k;
-    viewH = h / k;
-    viewX = left / k + viewW / 2;
-    viewY = -(top / k + viewH / 2);
-    camera.aspect = viewW / viewH;
-    const distance = viewH / 2 / Math.tan(rad(PLAYER_FOV / 2));
-    camera.position.set(viewX, viewY, distance);
-    camera.near = distance - PLAYER_CAMERA_DEPTH;
-    camera.far = distance + PLAYER_CAMERA_DEPTH;
-    camera.updateProjectionMatrix();
-    return true;
+    const collide = () => {
+      pushOffPlayer(d);
+      pushOffMug(d);
+    };
+    if (!obj.reduced()) return glide(d, dt, discGlide, discArea(), collide);
+    // Reduced motion stops a sliding disc where it is, still on the sheet and off the player and mug.
+    d.vx = d.vy = 0;
+    fitDisc(d);
+    collide();
+    return 0;
   }
 
   // Pointer handling, caught on the viewport on the way down like the ID card's, so the canvas
   // itself takes no clicks and everything under it still works.
   type Target = { kind: 'disc'; disc: Disc; dx: number; dy: number } | { kind: 'eject'; disc: Disc } | { kind: 'button' };
+  const drag = createDrag(view, obj, box, DISC_DRAG_SMOOTHING);
   let pending: { x: number; y: number; target: Target } | null = null;
   let held: { disc: Disc; dx: number; dy: number } | null = null;
   let hoverDisc: Disc | null = null;
   let hoverPlayer = false;
-  let pointer = { x: 0, y: 0 };
-  let lastMove = { x: 0, y: 0, t: 0 };
-  let dragSpeed = { x: 0, y: 0 };
-  const trail: { x: number; y: number; t: number }[] = [];
-  let pressed = -1;
-  let client = { clientX: 0, clientY: 0 };
-  const setCursor = sheetCursor(view.viewport);
-  const others = new Set<number>();
-
-  const toPaper = (e: { clientX: number; clientY: number }) => {
-    client = { clientX: e.clientX, clientY: e.clientY };
-    const r = obj.box();
-    return {
-      x: viewX - viewW / 2 + ((e.clientX - r.left) / r.width) * viewW,
-      y: viewY + viewH / 2 - ((e.clientY - r.top) / r.height) * viewH,
-    };
-  };
 
   const onPlayer = (x: number, y: number, margin = 0) => {
     const l = toPlayer(x, y);
@@ -1017,37 +918,19 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   }
 
   obj.press(SHEET_PRESS_ORDER.musicPlayer, (e) => {
-    // A press the other object on the sheet has already taken is left to it.
-    const free = e.button === 0 && !e.defaultPrevented && pressed < 0 && others.size === 0;
-    const pt = toPaper(e);
-    const target = free && !(e.target as Element).closest(NOT_OURS) ? hitTest(pt.x, pt.y) : null;
-    if (!target) {
-      if (e.pointerType === 'touch' && e.pointerId !== pressed) others.add(e.pointerId);
-      return;
-    }
-    try {
-      view.viewport.setPointerCapture(e.pointerId);
-    } catch {
-      return;
-    }
-    e.preventDefault();
+    const target = drag.take(e, (pt) => hitTest(pt.x, pt.y));
+    if (!target) return;
     // Audio unlocks only inside a press, so it's woken here, before any slide plays.
     unlockAudio();
     if (target.kind === 'disc') prepare(target.disc.track).catch(() => {});
-    pressed = e.pointerId;
     pending = { x: e.clientX, y: e.clientY, target };
-    pointer = pt;
-    lastMove = { x: pt.x, y: pt.y, t: performance.now() };
-    trail.length = 0;
     if (target.kind === 'button') press.target = 1;
   });
 
   obj.pointer.on('move', (e) => {
-    if (pressed >= 0 && e.pointerId !== pressed) return;
-    if (pressed < 0 && !view.viewport.contains(e.target as Node)) return;
-    const pt = toPaper(e);
-    pointer = pt;
-    if (pending?.target.kind === 'disc' && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) >= CARD_DRAG_THRESHOLD) {
+    const pt = drag.move(e);
+    if (!pt) return;
+    if (pending?.target.kind === 'disc' && drag.moved(e, pending)) {
       const { disc, dx, dy } = pending.target;
       pending = null;
       held = { disc, dx, dy };
@@ -1058,46 +941,26 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       disc.lift.target = liftHeight;
       disc.scale.target = liftScale;
       hoverDisc = null;
-      setCursor('grabbing');
+      drag.setCursor('grabbing');
     }
     if (held) {
-      const now = performance.now();
-      const dt = Math.max(1, now - lastMove.t);
-      dragSpeed.x = dragSpeed.x * DISC_DRAG_SMOOTHING + ((pt.x - lastMove.x) / dt) * (1 - DISC_DRAG_SMOOTHING);
-      dragSpeed.y = dragSpeed.y * DISC_DRAG_SMOOTHING + ((pt.y - lastMove.y) / dt) * (1 - DISC_DRAG_SMOOTHING);
-      lastMove = { x: pt.x, y: pt.y, t: now };
-      trail.push(lastMove);
-      while (trail.length > 2 && now - trail[0].t > THROW_WINDOW) trail.shift();
+      drag.track();
     } else if (!pending) {
-      // Another object, or the sheet, has a button held down: leave it alone.
-      if (obj.quiet() || e.buttons) return;
+      if (!drag.canHover(e)) return;
       const wasDisc = hoverDisc;
       const wasPlayer = hoverPlayer;
-      const free = !(e.target as Element).closest(NOT_OURS);
+      const free = drag.free(e);
       const hit = free ? hitTest(pt.x, pt.y) : null;
       hoverDisc = hit?.kind === 'disc' ? hit.disc : null;
       hoverPlayer = free && !hoverDisc && onPlayer(pt.x, pt.y);
-      setCursor(hit ? (hit.kind === 'disc' ? 'grab' : 'pointer') : null);
+      drag.setCursor(hit ? (hit.kind === 'disc' ? 'grab' : 'pointer') : null);
       if (!wasDisc && !hoverDisc && !wasPlayer && !hoverPlayer) return;
     }
     wake();
   });
 
-  const throwSpeed = () => {
-    const now = performance.now();
-    const a = trail[0];
-    const b = trail[trail.length - 1];
-    if (!a || !b || a === b || now - b.t > THROW_WINDOW / 2) return { x: 0, y: 0 };
-    const dt = Math.max(b.t - a.t, 1) / 1000;
-    const v = { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
-    return Number.isFinite(v.x) && Number.isFinite(v.y) ? v : { x: 0, y: 0 };
-  };
-
-  const release = (e: PointerEvent) => {
-    others.delete(e.pointerId);
-    if (e.pointerId !== pressed) return;
-    pressed = -1;
-    if (view.viewport.hasPointerCapture(e.pointerId)) view.viewport.releasePointerCapture(e.pointerId);
+  drag.onRelease((e) => {
+    if (!drag.release(e)) return;
     const cancelled = e.type !== 'pointerup';
     // Phones count only the end of a tap as the gesture that may start sound, so audio is woken
     // here as well as on the press.
@@ -1112,8 +975,8 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     }
     if (held) {
       const d = held.disc;
-      d.x = pointer.x + held.dx;
-      d.y = pointer.y + held.dy;
+      d.x = drag.pointer.x + held.dx;
+      d.y = drag.pointer.y + held.dy;
       fitDisc(d);
       pushOffMug(d);
       d.lift.target = 0;
@@ -1123,24 +986,18 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
       if (!cancelled && onPlayer(d.x, d.y, R * DISC_DROP_MARGIN) && !busy()) {
         insert(d);
       } else {
-        const v = obj.reduced() ? { x: 0, y: 0 } : throwSpeed();
-        const speed = Math.hypot(v.x, v.y);
-        const cap = speed > DISC_MAX_SPEED ? DISC_MAX_SPEED / speed : 1;
-        d.vx = v.x * cap;
-        d.vy = v.y * cap;
+        const v = obj.reduced() ? { x: 0, y: 0 } : drag.throwSpeed(e, DISC_MAX_SPEED);
+        d.vx = v.x;
+        d.vy = v.y;
         // Let go half over the player without a throw, it would never slide, so nothing would push
         // it out of the metal.
         pushOffPlayer(d);
       }
     }
     pending = null;
-    dragSpeed = { x: 0, y: 0 };
-    setCursor(null);
+    drag.end();
     wake();
-  };
-  obj.pointer.on('up', release);
-  obj.pointer.on('cancel', release);
-  view.viewport.addEventListener('lostpointercapture', release);
+  });
   view.viewport.addEventListener('pointerleave', () => {
     if (held || (!hoverDisc && !hoverPlayer)) return;
     hoverDisc = null;
@@ -1164,9 +1021,9 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   /** Lay each button over its object. Done only once things settle, not every frame. */
   function placeControls() {
     const place = (el: HTMLElement, x: number, y: number, size: number) => {
-      el.style.left = `${(x - size / 2) * k}px`;
-      el.style.top = `${(-y - size / 2) * k}px`;
-      el.style.width = el.style.height = `${size * k}px`;
+      el.style.left = `${(x - size / 2) * box.k}px`;
+      el.style.top = `${(-y - size / 2) * box.k}px`;
+      el.style.width = el.style.height = `${size * box.k}px`;
     };
     for (const d of discs) place(d.button, d.x, d.y, D);
     const c = fromPlayer(0, ringY);
@@ -1250,46 +1107,28 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     discMesh.instanceMatrix.needsUpdate = true;
   }
 
-  function stepSprings(dt: number) {
-    let tx = 0;
-    let ty = 0;
+  function springs(dt: number) {
+    const { pointer } = drag;
+    let lean = { x: 0, y: 0 };
     if (hoverPlayer && !held) {
       const l = toPlayer(pointer.x, pointer.y);
-      tx = -clamp(l.y / (L / 2), -1, 1) * HOVER_LEAN;
-      ty = clamp(l.x / (W / 2), -1, 1) * HOVER_LEAN;
+      lean = hoverLean(l.x, l.y, W / 2, L / 2);
     }
-    leanX.target = rad(tx);
-    leanY.target = rad(ty);
-    const springs: Spring[] = [leanX, leanY, press, glow];
+    leanX.target = rad(lean.x);
+    leanY.target = rad(lean.y);
+    const all: Spring[] = [leanX, leanY, press, glow];
     for (const d of discs) {
-      let dx = 0;
-      let dy = 0;
-      if (held?.disc === d) {
-        const fade = Math.exp((-dt * 1000) / DRAG_TILT_FADE);
-        dragSpeed.x *= fade;
-        dragSpeed.y *= fade;
-        dy = clamp(dragSpeed.x * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
-        dx = clamp(-dragSpeed.y * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
-      } else if (hoverDisc === d) {
-        dx = -clamp((pointer.y - d.y) / R, -1, 1) * HOVER_LEAN;
-        dy = clamp((pointer.x - d.x) / R, -1, 1) * HOVER_LEAN;
-      }
-      d.leanX.target = rad(dx);
-      d.leanY.target = rad(dy);
+      let tilt = { x: 0, y: 0 };
+      if (held?.disc === d) tilt = drag.lean(dt);
+      else if (hoverDisc === d) tilt = hoverLean(pointer.x - d.x, pointer.y - d.y, R, R);
+      d.leanX.target = rad(tilt.x);
+      d.leanY.target = rad(tilt.y);
       const own = d.tween?.phase === 'approach' ? [d.leanX, d.leanY, d.scale] : [d.lift, d.leanX, d.leanY, d.scale];
-      springs.push(...own);
+      all.push(...own);
     }
-    for (const s of springs) {
-      if (obj.reduced()) s.snap();
-      else s.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
-    }
-    for (const d of discs) {
-      if (d.lift.value < 0 && !d.tween) {
-        d.lift.value = 0;
-        d.lift.velocity = -d.lift.velocity * DISC_BOUNCE;
-      }
-    }
-    return springs.some((s) => !s.settled);
+    const moving = stepSprings(all, dt, obj.reduced());
+    for (const d of discs) if (!d.tween) land(d.lift, DISC_BOUNCE);
+    return moving;
   }
 
   function placePlayer() {
@@ -1308,8 +1147,8 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
         tweenStep(d, now);
         moving = true;
       } else if (d.state === 'held' && held) {
-        d.x = pointer.x + held.dx;
-        d.y = pointer.y + held.dy;
+        d.x = drag.pointer.x + held.dx;
+        d.y = drag.pointer.y + held.dy;
         fitDisc(d);
         // A held disc is carried below the mug's rim, so it stops against the mug's side.
         pushOffMug(d);
@@ -1317,34 +1156,30 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
         if (slide(d, dt) > 0) moving = true;
       }
     }
-    const springing = stepSprings(dt);
+    const springing = springs(dt);
     placePlayer();
     placeDiscs();
-    frameView();
+    box.frame();
     if (!moving && !springing) {
-      frameView(true);
+      box.frame(true);
       placeControls();
     }
     return moving || springing;
   }
 
   // A font size change resizes the sheet. Discs past its new edges are brought back inside.
-  let sheetSize = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
-  new ResizeObserver(() => {
-    const size = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
-    if (size === sheetSize) return;
-    sheetSize = size;
-    measureSheet();
+  onSheetResize(view, () => {
+    box.measure();
     for (const d of discs) {
       if (d.state !== 'free') continue;
       fitDisc(d);
       pushOffPlayer(d);
       pushOffMug(d);
     }
-    frameView(true, true);
+    box.frame(true, true);
     placeControls();
     wake();
-  }).observe(view.sheet);
+  });
 
   // A lost graphics context comes back with the studio reflection blank, so it's drawn again.
   const restoreStudios = () => {
@@ -1363,7 +1198,7 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
   });
   placePlayer();
   placeDiscs();
-  frameView(true, true);
+  box.frame(true, true);
   placeControls();
   // Where the still picture shows the discs. A lost graphics context only puts the picture back
   // while every disc is still there and none is in the player.

@@ -23,12 +23,14 @@ import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import logoSource from '../../assets/objects/figma-logo.svg?raw';
 import { Spring } from '../canvas/spring';
-import { impact, mugFootprint, mugSolid, pushBoxOffCircle } from '../canvas/physics';
+import { mugSolid, pushBoxOffCircle } from '../canvas/physics';
 import { createDeskObject } from './desk-object';
-import { blurredFill, sheetCursor, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
+import { blurredFill, onSheetResize, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
+import { createViewBox } from './view-box';
+import { createDrag, hoverLean, land, stepSprings } from './drag';
+import { bounceOffMug, glide, keepInside, mugCircles, sheetArea } from './glide';
 import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
-import { DRAG_TILT_FADE, DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, HOVER_LEAN, THROW_WINDOW } from '../../config/handling';
-import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
+import { SHEET_PRESS_ORDER } from '../../config/canvas';
 import { ID_CARD_LIGHT } from '../../config/id-card';
 import { STUDIO_SIZE } from '../../config/desk-objects';
 import {
@@ -66,7 +68,6 @@ import {
   BADGE_WALL_SHADOW,
 } from '../../config/figma-badge';
 
-const NOT_OURS = `${CANVAS_NO_PAN}, [data-card], dialog`;
 const rad = THREE.MathUtils.degToRad;
 const clamp = THREE.MathUtils.clamp;
 
@@ -290,14 +291,14 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
     maxRatioTouch: BADGE_MAX_PIXEL_RATIO_TOUCH,
     maxBufferPixels: BADGE_MAX_BUFFER_PIXELS,
     panQuiet: BADGE_PAN_QUIET,
-    fit: (_ratio, { settled, force }) => frameView(settled, force),
+    fit: (_ratio, { settled, force }) => box.frame(settled, force),
     step: (dt) => step(dt),
     draw: () => renderer.render(scene, camera),
     restore: () => restoreStudio(),
     // A carried badge follows the pointer, which a pan has just moved; a hover lean is dropped.
     onPan: () => {
       if (held) {
-        pointer = toPaper(client);
+        drag.follow();
         wake();
       } else if (hover) {
         hover = false;
@@ -597,18 +598,6 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
   const contact = shadowLayer(sunShadow(raise + tipLift + T / 2));
   const lifted = shadowLayer(sunShadow(liftHeight));
 
-  // Everything is built at the token sizes the page opened with. A later font size change scales
-  // the drawing by k, the same as the other objects.
-  let k = 1;
-  let sheetW = view.sheet.offsetWidth;
-  let sheetH = view.sheet.offsetHeight;
-  const measureSheet = () => {
-    k = readLength('--badge-height') / H || 1;
-    sheetW = view.sheet.offsetWidth / k;
-    sheetH = view.sheet.offsetHeight / k;
-  };
-  measureSheet();
-
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const angle = rad(BADGE_ANGLE);
   const b = { x: options.place.x * rem, y: -options.place.y * rem, vx: 0, vy: 0 };
@@ -617,136 +606,46 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
   const leanX = new Spring(0);
   const leanY = new Spring(0);
 
+  // The canvas is a box on the sheet round the badge, like the other objects'. Everything is built
+  // at the token sizes the page opened with, and the box scales it by k after a font size change.
+  const room = (Math.hypot(W, H) / 2) * Math.max(1, liftScale) + pad;
+  const box = createViewBox({
+    canvas,
+    view,
+    obj,
+    camera,
+    fov: BADGE_FOV,
+    depth: BADGE_CAMERA_DEPTH,
+    block: BADGE_VIEW_BLOCK,
+    spare: BADGE_VIEW_SPARE,
+    token: '--badge-height',
+    size: H,
+    content: () => [b.x - room, b.x + room, b.y - room, b.y + room],
+  });
+
   // How far it reaches from its middle along the sheet's axes, at its largest.
   const reachX = ((Math.abs(Math.cos(angle)) * W + Math.abs(Math.sin(angle)) * H) / 2) * Math.max(1, liftScale);
   const reachY = ((Math.abs(Math.sin(angle)) * W + Math.abs(Math.cos(angle)) * H) / 2) * Math.max(1, liftScale);
-  const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi));
-  const fitBadge = () => {
-    b.x = within(b.x, reachX, sheetW - reachX);
-    b.y = within(b.y, -sheetH + reachY, -reachY);
-  };
+  const area = () => sheetArea(box.sheetW, box.sheetH, reachX, reachY);
 
-  // The mug, as circles in this canvas's units, worked out once. The badge meets it as a rounded
-  // box: the logo's ends are round, so the corner radius is the logo's own curve plus the border.
-  const mugCircles = mugFootprint().map((c) => ({ x: c.x * rem, y: -c.y * rem, r: c.r * rem }));
+  // The mug, which the badge meets as a rounded box: the logo's ends are round, so the corner
+  // radius is the logo's own curve plus the border.
+  const mug = mugCircles(rem);
   const cornerR = Math.min(W / 2, (logo.width / 4) * s + margin);
   function pushOffMug() {
     if (!mugSolid()) return;
-    for (const c of mugCircles) {
+    for (const c of mug) {
       const p = pushBoxOffCircle({ x: b.x, y: b.y, hw: W / 2, hh: H / 2, radius: cornerR, angle }, c);
-      if (!p) continue;
-      b.x += p.nx * p.depth;
-      b.y += p.ny * p.depth;
-      const into = b.vx * p.nx + b.vy * p.ny;
-      if (into < 0) {
-        b.vx -= (1 + BADGE_MUG_BOUNCE) * into * p.nx;
-        b.vy -= (1 + BADGE_MUG_BOUNCE) * into * p.ny;
-        // Back in sheet rem, y down, for the mug: the point of its rim the badge moved away from.
-        impact(view.sheet, (c.x + p.nx * c.r) / rem, -(c.y + p.ny * c.r) / rem, -into / rem);
-      }
+      if (p) bounceOffMug(view.sheet, rem, b, p, c, BADGE_MUG_BOUNCE);
     }
   }
+  const glideRules = { friction: BADGE_FRICTION, maxSpeed: BADGE_MAX_SPEED, edgeBounce: BADGE_EDGE_BOUNCE, sleepSpeed: BADGE_SLEEP_SPEED };
 
-  function slide(dt: number) {
-    if (obj.reduced()) b.vx = b.vy = 0;
-    const speed = Math.hypot(b.vx, b.vy);
-    if (speed > BADGE_MAX_SPEED) {
-      b.vx *= BADGE_MAX_SPEED / speed;
-      b.vy *= BADGE_MAX_SPEED / speed;
-    }
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    const slow = Math.exp(-BADGE_FRICTION * dt);
-    b.vx *= slow;
-    b.vy *= slow;
-    if (b.x < reachX || b.x > sheetW - reachX) {
-      b.x = within(b.x, reachX, sheetW - reachX);
-      b.vx = (b.x < sheetW / 2 ? 1 : -1) * Math.abs(b.vx) * BADGE_EDGE_BOUNCE;
-    }
-    if (b.y < -sheetH + reachY || b.y > -reachY) {
-      b.y = within(b.y, -sheetH + reachY, -reachY);
-      b.vy = (b.y < -sheetH / 2 ? 1 : -1) * Math.abs(b.vy) * BADGE_EDGE_BOUNCE;
-    }
-    pushOffMug();
-    const now = Math.hypot(b.vx, b.vy);
-    if (now < BADGE_SLEEP_SPEED) b.vx = b.vy = 0;
-    return now;
-  }
-
-  // The canvas is a box on the sheet round the badge, like the other objects': a pan moves it with
-  // the paper and draws nothing, and it grows while the badge moves and shrinks back once it rests.
-  const room = (Math.hypot(W, H) / 2) * Math.max(1, liftScale) + pad;
-  let viewX = 0;
-  let viewY = 0;
-  let viewW = 0;
-  let viewH = 0;
-  let drawn = { left: NaN, top: NaN, w: 0, h: 0, ratio: 0 };
-  function frameView(settled = false, force = false) {
-    const ratio = obj.ratio();
-    const scale = view.state().scale;
-    if (!scale) return false;
-    const [x0, x1, y0, y1] = [b.x - room, b.x + room, b.y - room, b.y + room];
-    const fit = (v: number) => Math.ceil((v * k * (1 + BADGE_VIEW_SPARE)) / BADGE_VIEW_BLOCK) * BADGE_VIEW_BLOCK;
-    let w = drawn.w;
-    let h = drawn.h;
-    if (settled || force || !w || (x1 - x0) * k > w || (y1 - y0) * k > h) {
-      w = settled || !w ? fit(x1 - x0) : Math.max(w, fit(x1 - x0));
-      h = settled || !h ? fit(y1 - y0) : Math.max(h, fit(y1 - y0));
-    }
-    const contained = x0 * k >= drawn.left && x1 * k <= drawn.left + w && -y1 * k >= drawn.top && -y0 * k <= drawn.top + h;
-    const sized = w === drawn.w && h === drawn.h && ratio === drawn.ratio;
-    if (contained && sized && !settled && !force) return false;
-    // On whole device pixels, so the browser never resamples the drawing.
-    const px = devicePixelRatio * scale;
-    const snap = (v: number) => Math.round(v * px) / px;
-    const left = snap(((x0 + x1) / 2) * k - w / 2);
-    const top = snap((-(y0 + y1) / 2) * k - h / 2);
-    if (left === drawn.left && top === drawn.top && sized && !force) return false;
-    if (!sized) {
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      const r = Math.min(ratio, obj.maxBuffer / Math.max(w, h), Math.sqrt(obj.maxBufferPixels / (w * h)));
-      renderer.setPixelRatio(1);
-      renderer.setSize(Math.round(w * r), Math.round(h * r), false);
-    }
-    canvas.style.transform = `translate(${left}px, ${top}px)`;
-    drawn = { left, top, w, h, ratio };
-    obj.resetBox();
-    viewW = w / k;
-    viewH = h / k;
-    viewX = left / k + viewW / 2;
-    viewY = -(top / k + viewH / 2);
-    camera.aspect = viewW / viewH;
-    const distance = viewH / 2 / Math.tan(rad(BADGE_FOV / 2));
-    camera.position.set(viewX, viewY, distance);
-    camera.near = distance - BADGE_CAMERA_DEPTH;
-    camera.far = distance + BADGE_CAMERA_DEPTH;
-    camera.updateProjectionMatrix();
-    return true;
-  }
-
-  // The pointer, caught on the viewport on the way down like the other objects', so the canvas
-  // takes no clicks itself.
+  // The pointer, caught on the viewport on the way down like the other objects'.
+  const drag = createDrag(view, obj, box, BADGE_DRAG_SMOOTHING);
   let pending: { x: number; y: number; dx: number; dy: number } | null = null;
   let held: { dx: number; dy: number } | null = null;
   let hover = false;
-  let pointer = { x: 0, y: 0 };
-  let lastMove = { x: 0, y: 0, t: 0 };
-  let dragSpeed = { x: 0, y: 0 };
-  const trail: { x: number; y: number; t: number }[] = [];
-  let pressed = -1;
-  let client = { clientX: 0, clientY: 0 };
-  const setCursor = sheetCursor(view.viewport);
-  const others = new Set<number>();
-
-  const toPaper = (e: { clientX: number; clientY: number }) => {
-    client = { clientX: e.clientX, clientY: e.clientY };
-    const r = obj.box();
-    return {
-      x: viewX - viewW / 2 + ((e.clientX - r.left) / r.width) * viewW,
-      y: viewY + viewH / 2 - ((e.clientY - r.top) / r.height) * viewH,
-    };
-  };
 
   /** Whether a point on the paper is on the badge, by its real outline. */
   const onBadge = (x: number, y: number) => {
@@ -758,130 +657,66 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
   };
 
   obj.press(SHEET_PRESS_ORDER.figmaBadge, (e) => {
-    // A press another object on the sheet has already taken is left to it.
-    const free = e.button === 0 && !e.defaultPrevented && pressed < 0 && others.size === 0;
-    const pt = toPaper(e);
-    const hit = free && !(e.target as Element).closest(NOT_OURS) && onBadge(pt.x, pt.y);
-    if (!hit) {
-      if (e.pointerType === 'touch' && e.pointerId !== pressed) others.add(e.pointerId);
-      return;
-    }
-    try {
-      view.viewport.setPointerCapture(e.pointerId);
-    } catch {
-      return;
-    }
-    e.preventDefault();
-    pressed = e.pointerId;
-    pending = { x: e.clientX, y: e.clientY, dx: b.x - pt.x, dy: b.y - pt.y };
-    pointer = pt;
-    lastMove = { x: pt.x, y: pt.y, t: performance.now() };
-    trail.length = 0;
+    const pt = drag.take(e, (pt) => onBadge(pt.x, pt.y) && pt);
+    if (pt) pending = { x: e.clientX, y: e.clientY, dx: b.x - pt.x, dy: b.y - pt.y };
   });
 
   obj.pointer.on('move', (e) => {
-    if (pressed >= 0 && e.pointerId !== pressed) return;
-    if (pressed < 0 && !view.viewport.contains(e.target as Node)) return;
-    const pt = toPaper(e);
-    pointer = pt;
-    if (pending && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) >= CARD_DRAG_THRESHOLD) {
+    const pt = drag.move(e);
+    if (!pt) return;
+    if (pending && drag.moved(e, pending)) {
       held = { dx: pending.dx, dy: pending.dy };
       pending = null;
       b.vx = b.vy = 0;
       lift.target = liftHeight;
       grow.target = liftScale;
       hover = false;
-      setCursor('grabbing');
+      drag.setCursor('grabbing');
     }
     if (held) {
-      const now = performance.now();
-      const dt = Math.max(1, now - lastMove.t);
-      dragSpeed.x = dragSpeed.x * BADGE_DRAG_SMOOTHING + ((pt.x - lastMove.x) / dt) * (1 - BADGE_DRAG_SMOOTHING);
-      dragSpeed.y = dragSpeed.y * BADGE_DRAG_SMOOTHING + ((pt.y - lastMove.y) / dt) * (1 - BADGE_DRAG_SMOOTHING);
-      lastMove = { x: pt.x, y: pt.y, t: now };
-      trail.push(lastMove);
-      while (trail.length > 2 && now - trail[0].t > THROW_WINDOW) trail.shift();
+      drag.track();
     } else if (!pending) {
-      // Another object, or the sheet, has a button held down: leave it alone.
-      if (obj.quiet() || e.buttons) return;
+      if (!drag.canHover(e)) return;
       const was = hover;
-      hover = !(e.target as Element).closest(NOT_OURS) && onBadge(pt.x, pt.y);
-      setCursor(hover ? 'grab' : null);
+      hover = drag.free(e) && onBadge(pt.x, pt.y);
+      drag.setCursor(hover ? 'grab' : null);
       if (!was && !hover) return;
     }
     wake();
   });
 
-  const throwSpeed = () => {
-    const now = performance.now();
-    const a = trail[0];
-    const z = trail[trail.length - 1];
-    if (!a || !z || a === z || now - z.t > THROW_WINDOW / 2) return { x: 0, y: 0 };
-    const dt = Math.max(z.t - a.t, 1) / 1000;
-    const v = { x: (z.x - a.x) / dt, y: (z.y - a.y) / dt };
-    return Number.isFinite(v.x) && Number.isFinite(v.y) ? v : { x: 0, y: 0 };
-  };
-
-  const release = (e: PointerEvent) => {
-    others.delete(e.pointerId);
-    if (e.pointerId !== pressed) return;
-    pressed = -1;
-    if (view.viewport.hasPointerCapture(e.pointerId)) view.viewport.releasePointerCapture(e.pointerId);
+  drag.onRelease((e) => {
+    if (!drag.release(e)) return;
     // A press that never became a drag does nothing: the badge opens nothing.
     if (held) {
-      b.x = pointer.x + held.dx;
-      b.y = pointer.y + held.dy;
-      fitBadge();
+      b.x = drag.pointer.x + held.dx;
+      b.y = drag.pointer.y + held.dy;
+      keepInside(b, area());
       pushOffMug();
       lift.target = 0;
       grow.target = 1;
       held = null;
-      const v = obj.reduced() || e.type !== 'pointerup' ? { x: 0, y: 0 } : throwSpeed();
-      const speed = Math.hypot(v.x, v.y);
-      const cap = speed > BADGE_MAX_SPEED ? BADGE_MAX_SPEED / speed : 1;
-      b.vx = v.x * cap;
-      b.vy = v.y * cap;
+      const v = obj.reduced() ? { x: 0, y: 0 } : drag.throwSpeed(e, BADGE_MAX_SPEED);
+      b.vx = v.x;
+      b.vy = v.y;
     }
     pending = null;
-    dragSpeed = { x: 0, y: 0 };
-    setCursor(null);
+    drag.end();
     wake();
-  };
-  obj.pointer.on('up', release);
-  obj.pointer.on('cancel', release);
-  view.viewport.addEventListener('lostpointercapture', release);
+  });
   view.viewport.addEventListener('pointerleave', () => {
     if (held || !hover) return;
     hover = false;
     wake();
   });
 
-  function stepSprings(dt: number) {
-    let tx = 0;
-    let ty = 0;
-    if (held) {
-      const fade = Math.exp((-dt * 1000) / DRAG_TILT_FADE);
-      dragSpeed.x *= fade;
-      dragSpeed.y *= fade;
-      ty = clamp(dragSpeed.x * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
-      tx = clamp(-dragSpeed.y * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
-    } else if (hover) {
-      tx = -clamp((pointer.y - b.y) / (H / 2), -1, 1) * HOVER_LEAN;
-      ty = clamp((pointer.x - b.x) / (W / 2), -1, 1) * HOVER_LEAN;
-    }
-    leanX.target = rad(tx);
-    leanY.target = rad(ty);
-    const springs = [lift, grow, leanX, leanY];
-    for (const sp of springs) {
-      if (obj.reduced()) sp.snap();
-      else sp.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
-    }
-    // Dropped, the paper stops it and it bounces back a little.
-    if (lift.value < 0) {
-      lift.value = 0;
-      lift.velocity = -lift.velocity * BADGE_BOUNCE;
-    }
-    return springs.some((sp) => !sp.settled);
+  function springs(dt: number) {
+    const lean = held ? drag.lean(dt) : hover ? hoverLean(drag.pointer.x - b.x, drag.pointer.y - b.y, W / 2, H / 2) : { x: 0, y: 0 };
+    leanX.target = rad(lean.x);
+    leanY.target = rad(lean.y);
+    const moving = stepSprings([lift, grow, leanX, leanY], dt, obj.reduced());
+    land(lift, BADGE_BOUNCE);
+    return moving;
   }
 
   function place() {
@@ -910,33 +745,34 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
   function step(dt: number) {
     let moving = !!held;
     if (held) {
-      b.x = pointer.x + held.dx;
-      b.y = pointer.y + held.dy;
-      fitBadge();
+      b.x = drag.pointer.x + held.dx;
+      b.y = drag.pointer.y + held.dy;
+      keepInside(b, area());
       // Carried low, it stops against the mug's side.
       pushOffMug();
-    } else if ((b.vx || b.vy) && slide(dt) > 0) {
+    } else if (obj.reduced() && (b.vx || b.vy)) {
+      // Reduced motion stops a sliding badge where it is, still on the sheet and off the mug.
+      b.vx = b.vy = 0;
+      keepInside(b, area());
+      pushOffMug();
+    } else if ((b.vx || b.vy) && glide(b, dt, glideRules, area(), pushOffMug) > 0) {
       moving = true;
     }
-    const springing = stepSprings(dt);
+    const springing = springs(dt);
     place();
-    frameView();
-    if (!moving && !springing) frameView(true);
+    box.frame();
+    if (!moving && !springing) box.frame(true);
     return moving || springing;
   }
 
   // A font size change resizes the sheet. A badge past its new edges comes back inside.
-  let sheetSize = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
-  new ResizeObserver(() => {
-    const size = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
-    if (size === sheetSize) return;
-    sheetSize = size;
-    measureSheet();
-    fitBadge();
+  onSheetResize(view, () => {
+    box.measure();
+    keepInside(b, area());
     pushOffMug();
-    frameView(true, true);
+    box.frame(true, true);
     wake();
-  }).observe(view.sheet);
+  });
 
   // A lost graphics context comes back with the studio reflection blank, so it's drawn again.
   const restoreStudio = () => {
@@ -945,10 +781,10 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
     scene.environment = studio.texture;
   };
 
-  fitBadge();
+  keepInside(b, area());
   pushOffMug();
   place();
-  frameView(true, true);
+  box.frame(true, true);
   await renderer.compileAsync(scene, camera);
   wake();
 

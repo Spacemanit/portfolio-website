@@ -1,6 +1,6 @@
-// Helpers shared by the 3D objects that lie on the paper: the club ID card and the music player.
-// Each object builds its own scene, but they draw shadows, rounded outlines and studio reflections
-// the same way, so they look like they sit on the same desk under the same light.
+// Helpers shared by the 3D objects that lie on the paper. Each object builds its own scene, but
+// they draw shadows, rounded outlines and studio reflections the same way, so they look like they
+// sit on the same desk under the same light.
 
 import * as THREE from 'three';
 import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
@@ -320,4 +320,16 @@ export function sheetCursor(viewport: HTMLElement) {
       viewport.style.cursor = s.rest;
     }
   };
+}
+
+/** Call `resized` when the sheet changes size, as it does with the browser's font size. */
+export function onSheetResize(view: SheetView, resized: () => void) {
+  let size = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
+  // The observer also reports once when it starts, which is skipped, since nothing has changed.
+  new ResizeObserver(() => {
+    const now = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
+    if (now === size) return;
+    size = now;
+    resized();
+  }).observe(view.sheet);
 }

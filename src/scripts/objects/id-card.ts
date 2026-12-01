@@ -8,7 +8,7 @@
 // Once everything has gone still it stops drawing.
 //
 // The card can go anywhere on the sheet, but a canvas the size of the sheet would be far too big
-// to draw. So the canvas is a box that travels with the card and strap (see frameView). The world is
+// to draw. So the canvas is a box that travels with the card and strap (see view-box.ts). The world is
 // the whole sheet: one world unit is one CSS px of the sheet at the size the page
 // opened at, the origin is the sheet's top-left corner, x runs right, y up (so the sheet lies at
 // negative y), z towards the viewer, and the paper is z = 0. The camera looks almost straight
@@ -17,11 +17,13 @@
 import * as THREE from 'three';
 import { Spring } from '../canvas/spring';
 import { createDeskObject } from './desk-object';
-import { DRAG_TILT_FADE, DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, HOVER_LEAN, THROW_WINDOW } from '../../config/handling';
-import { loadImage, roundedRect, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, shadowRule, splitAlpha, TurningShadow, type Panel, type SheetView } from './desk';
+import { createViewBox } from './view-box';
+import { createDrag, hoverLean, land, stepSprings } from './drag';
+import { bounceOffEdges, capSpeed, mugCircles, sheetArea, within } from './glide';
+import { loadImage, onSheetResize, roundedRect, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, shadowRule, splitAlpha, TurningShadow, type Panel, type SheetView } from './desk';
 import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
-import { impact, mugFootprint, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from '../canvas/physics';
-import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
+import { impact, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from '../canvas/physics';
+import { SHEET_PRESS_ORDER } from '../../config/canvas';
 import { STUDIO_SIZE } from '../../config/desk-objects';
 import {
   ID_CARD_ANTIALIAS_BELOW,
@@ -88,10 +90,6 @@ interface Options {
   angle?: number;
 }
 
-
-/** Presses on these belong to them, even where the card or strap lies underneath. */
-const NOT_THE_CARD = `${CANVAS_NO_PAN}, [data-card], dialog`;
-
 const rad = THREE.MathUtils.degToRad;
 const clamp = THREE.MathUtils.clamp;
 
@@ -150,7 +148,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     maxRatioTouch: ID_CARD_MAX_PIXEL_RATIO_TOUCH,
     maxBufferPixels: ID_CARD_MAX_BUFFER_PIXELS,
     panQuiet: ID_CARD_PAN_QUIET,
-    fit: (_ratio, { settled, force }) => frameView(settled, force),
+    fit: (_ratio, { settled, force }) => box.frame(settled, force),
     step: (dt, now) => advance(dt, now),
     draw,
     restore: () => restoreStudios(),
@@ -158,7 +156,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     onPan: () => {
       if (grab) {
         // A wheel pan slides the sheet from under a carried card, so it's moved back under the pointer.
-        pointer = toPaper(client);
+        drag.follow();
         wake();
       } else if (hover) {
         // The sheet moved away from under the pointer, so the card stops leaning towards it.
@@ -188,110 +186,37 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   sun.position.set(light.x, light.y, light.z);
   scene.add(sun);
 
-  // Everything is built at the card's size when the page opened. If the browser's font size
-  // changes afterwards, the sheet and the card token change with it, so the whole scene is drawn
-  // at that ratio, k, instead of being rebuilt.
-  let k = 1;
-  // The sheet's size in world units.
-  let sheetW = view.sheet.offsetWidth;
-  let sheetH = view.sheet.offsetHeight;
-  const measureSheet = () => {
-    k = readLength('--id-card-width') / cardW || 1;
-    sheetW = view.sheet.offsetWidth / k;
-    sheetH = view.sheet.offsetHeight / k;
-  };
-
   // The canvas is a box on the sheet round the card and strap, so panning moves it with the paper
-  // as a finished picture and draws nothing. It's kept a little larger than what it holds. While
-  // things move it slides along with them, and grows when they outgrow it, but it never shrinks
-  // mid-move, because every new size costs a new drawing buffer. Once everything settles it shrinks
-  // back round them. A resting card and loop needs a box far smaller than the screen.
-  // The box in world units: its middle and its size.
-  let viewX = 0;
-  let viewY = 0;
-  let viewW = 0;
-  let viewH = 0;
-  let drawn = { left: NaN, top: NaN, w: 0, h: 0, ratio: 0 };
-  /** What the canvas has to hold, as drawn: [minX, maxX, minY, maxY] in world units. */
+  // as a finished picture and draws nothing. A resting card and loop needs a box far smaller than
+  // the screen. Everything is built at the card's size when the page opened, and the box scales it
+  // by k after a font size change.
   let cardRoom = 0;
   let strapRoom = 0;
-  const content = () => {
-    let x0 = shown.x - cardRoom;
-    let x1 = shown.x + cardRoom;
-    let y0 = shown.y - cardRoom;
-    let y1 = shown.y + cardRoom;
-    for (let i = 0; i < n; i++) {
-      x0 = Math.min(x0, shownX[i] - strapRoom);
-      x1 = Math.max(x1, shownX[i] + strapRoom);
-      y0 = Math.min(y0, shownY[i] - strapRoom);
-      y1 = Math.max(y1, shownY[i] + strapRoom);
-    }
-    return [x0, x1, y0, y1];
-  };
-
-  /**
-   * Lay the canvas over the card and strap, and point the camera at it. `settled` lets the box
-   * shrink to fit, and `force` redoes it even if nothing seems to have changed. Returns whether
-   * anything changed, so nothing is drawn for nothing.
-   */
-  function frameView(settled = false, force = false) {
-    const ratio = obj.ratio();
-    const scale = view.state().scale;
-    if (!scale) return false;
-    const [x0, x1, y0, y1] = content();
-    const cw = x1 - x0;
-    const ch = y1 - y0;
-    // Sizes in sheet px, rounded up to a whole block so small changes don't each need a new buffer.
-    const block = ID_CARD_VIEW_BLOCK;
-    const fit = (v: number) => Math.ceil((v * k * (1 + ID_CARD_VIEW_SPARE)) / block) * block;
-    let w = drawn.w;
-    let h = drawn.h;
-    const tooSmall = cw * k > w || ch * k > h;
-    if (settled || tooSmall || force || !w) {
-      w = settled || !w ? fit(cw) : Math.max(w, fit(cw));
-      h = settled || !h ? fit(ch) : Math.max(h, fit(ch));
-    }
-    // Only move the box when what it holds is near its edge, or it's being refitted.
-    const inside =
-      x0 * k >= drawn.left && x1 * k <= drawn.left + w && -y1 * k >= drawn.top && -y0 * k <= drawn.top + h;
-    const sized = w === drawn.w && h === drawn.h && ratio === drawn.ratio;
-    if (inside && sized && !settled && !force) return false;
-    // The sheet sits on whole device pixels, so the canvas is placed on whole device pixels within
-    // it. Anywhere between them, the browser would resample the card and soften it.
-    const step = devicePixelRatio * scale;
-    const snap = (v: number) => Math.round(v * step) / step;
-    const left = snap(((x0 + x1) / 2) * k - w / 2);
-    const top = snap((-(y0 + y1) / 2) * k - h / 2);
-    if (left === drawn.left && top === drawn.top && sized && !force) return false;
-    if (!sized) {
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      // Never past what the GPU can hold, in width or in total memory. A bigger box draws a little
-      // softer instead.
-      const r = Math.min(ratio, obj.maxBuffer / Math.max(w, h), Math.sqrt(obj.maxBufferPixels / (w * h)));
-      // The buffer is sized in device pixels here, rounded to the nearest, because three.js would
-      // round down and leave it a fraction smaller than the canvas, which the browser then resamples.
-      // The canvas's CSS size is set just above.
-      renderer.setPixelRatio(1);
-      renderer.setSize(Math.round(w * r), Math.round(h * r), false);
-    }
-    canvas.style.transform = `translate(${left}px, ${top}px)`;
-    drawn = { left, top, w, h, ratio };
-    obj.resetBox();
-    viewW = w / k;
-    viewH = h / k;
-    viewX = left / k + viewW / 2;
-    viewY = -(top / k + viewH / 2);
-    camera.aspect = viewW / viewH;
-    // Far enough back that the paper fills the canvas at one world unit per CSS px.
-    const distance = viewH / 2 / Math.tan(rad(ID_CARD_FOV / 2));
-    camera.position.set(viewX, viewY, distance);
-    camera.near = distance - ID_CARD_CAMERA_DEPTH;
-    camera.far = distance + ID_CARD_CAMERA_DEPTH;
-    camera.updateProjectionMatrix();
-    return true;
-  }
-  measureSheet();
+  const box = createViewBox({
+    canvas,
+    view,
+    obj,
+    camera,
+    fov: ID_CARD_FOV,
+    depth: ID_CARD_CAMERA_DEPTH,
+    block: ID_CARD_VIEW_BLOCK,
+    spare: ID_CARD_VIEW_SPARE,
+    token: '--id-card-width',
+    size: cardW,
+    content: () => {
+      let x0 = shown.x - cardRoom;
+      let x1 = shown.x + cardRoom;
+      let y0 = shown.y - cardRoom;
+      let y1 = shown.y + cardRoom;
+      for (let i = 0; i < n; i++) {
+        x0 = Math.min(x0, shownX[i] - strapRoom);
+        x1 = Math.max(x1, shownX[i] + strapRoom);
+        y0 = Math.min(y0, shownY[i] - strapRoom);
+        y1 = Math.max(y1, shownY[i] + strapRoom);
+      }
+      return [x0, x1, y0, y1];
+    },
+  });
 
   // The card. The body is a rounded slab with a hairline bevel and the slot punched through it,
   // in plain white PVC. The print sits on its own flat face just above it, so it never smears
@@ -437,9 +362,6 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // The card lies on top of the strap where they cross.
   const restZ = shadowZ + 0.6 + thick / 2;
 
-  /** Clamp v between lo and hi, or take the middle if they've crossed. */
-  const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi));
-
   // The crimp stands out past the card's top, so it counts as part of the card here.
   const fitH = 2 * Math.max(cardH / 2, crimpY + crimpH / 2 + ringTube);
   /** The card's turned half size, clip included, for keeping it on the sheet. */
@@ -452,14 +374,12 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   /** Put the card's middle at (x, y), or as near as it can go with all of it on the sheet. */
   const fitCard = (x: number, y: number) => {
     const { fx, fy } = halfExtent();
-    card.x = within(x, fx, sheetW - fx);
-    card.y = within(y, -sheetH + fy, -fy);
+    card.x = within(x, fx, box.sheetW - fx);
+    card.y = within(y, -box.sheetH + fy, -fy);
   };
   fitCard(card.x, card.y);
 
-  // The coffee mug, as circles in this canvas's units. It never moves, so they're worked out once,
-  // at the font size the page opened with, like everything else here.
-  const mugCircles = mugFootprint().map((c) => ({ x: c.x * rem, y: -c.y * rem, r: c.r * rem }));
+  const mug = mugCircles(rem);
   /**
    * Push the card out of the mug, wherever it's being worked out or drawn (`at`). The mug is
    * taller than a lifted card, so even a card in the hand stops against its side. With `bounce`,
@@ -468,7 +388,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const pushCardOffMug = (at: { x: number; y: number; angle: number }, bounce: boolean) => {
     if (!mugSolid()) return;
     const grown = Math.max(scale.value, 1);
-    for (const m of mugCircles) {
+    for (const m of mug) {
       const box = { x: at.x, y: at.y, hw: (cardW / 2) * grown, hh: (fitH / 2) * grown, radius: corner, angle: at.angle };
       const p = pushBoxOffCircle(box, m);
       if (!p) continue;
@@ -576,8 +496,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   /** Keep a point of strap on the sheet, so it's never cut off at its edge. */
   const keepOnSheet = (i: number) => {
     const m = ribbonW * 0.6;
-    px[i] = within(px[i], m, sheetW - m);
-    py[i] = within(py[i], -sheetH + m, -m);
+    px[i] = within(px[i], m, box.sheetW - m);
+    py[i] = within(py[i], -box.sheetH + m, -m);
   };
 
   /**
@@ -585,7 +505,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
    * turn into speed and set the strap trembling against the mug.
    */
   const keepOffMug = (i: number) => {
-    for (const m of mugCircles) {
+    for (const m of mug) {
       const p = pushCircleOffCircle(px[i], py[i], ribbonW / 2, m);
       if (!p) continue;
       px[i] += p.nx * p.depth;
@@ -642,8 +562,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       const lx = grab.dx * scale.value;
       const ly = grab.dy * scale.value;
       const { fx, fy } = halfExtent();
-      shown.x = within(pointer.x - (lx * c - ly * s), fx, sheetW - fx);
-      shown.y = within(pointer.y - (lx * s + ly * c), -sheetH + fy, -fy);
+      shown.x = within(drag.pointer.x - (lx * c - ly * s), fx, box.sheetW - fx);
+      shown.y = within(drag.pointer.y - (lx * s + ly * c), -box.sheetH + fy, -fy);
       // Drawn under the pointer, it still can't go into the mug.
       pushCardOffMug(shown, false);
     }
@@ -848,26 +768,10 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   // For the card, (dx, dy) is the point held, on the card. For the strap, it's the offset from the
   // point of strap held to the pointer.
   type Grab = { kind: 'card' | 'ribbon'; index: number; dx: number; dy: number };
+  const drag = createDrag(view, obj, box, ID_CARD_DRAG_SMOOTHING);
   let grab: Grab | null = null;
   let pending: { x: number; y: number; target: Grab } | null = null;
   let hover: { x: number; y: number } | null = null;
-  let pointer = { x: 0, y: 0 };
-  let lastMove = { x: 0, y: 0, t: 0 };
-  let dragSpeed = { x: 0, y: 0 };
-  // The pointer's recent path, for how hard it threw what it let go.
-  const trail: { x: number; y: number; t: number }[] = [];
-
-  // The last place a pointer was on screen, so a wheel pan, which sends no moves, can still work
-  // out where on the sheet the pointer now is.
-  let client = { clientX: 0, clientY: 0 };
-  const toPaper = (e: { clientX: number; clientY: number }) => {
-    client = { clientX: e.clientX, clientY: e.clientY };
-    const r = obj.box();
-    // The canvas sits inside a scaled sheet, so measure against its drawn size.
-    const x = viewX - viewW / 2 + ((e.clientX - r.left) / r.width) * viewW;
-    const y = viewY + viewH / 2 - ((e.clientY - r.top) / r.height) * viewH;
-    return { x, y };
-  };
 
   /**
    * The point on the card under (x, y), in the card's own units at its resting size, or null. It's
@@ -900,52 +804,15 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     return i >= 0 ? { kind: 'ribbon', index: i, dx: shownX[i] - x, dy: shownY[i] - y } : null;
   }
 
-  // The canvas takes no clicks, so everything under it still works.
-  // Presses are caught on the viewport on their way down instead, and the card takes only the
-  // ones that land on it or the strap. Prints, links and buttons keep theirs, even where the card
-  // lies underneath them.
-  let pressed = -1;
-  // While the sheet pans under a resting pointer, the browser sends it moves. The card sliding
-  // under it shouldn't lean and draw every frame of the pan, so hover ignores moves until the pan
-  // has been still a moment.
-  const setCursor = sheetCursor(view.viewport);
-  // Pointers already down on the sheet and not holding the card. A second finger joining a pan is
-  // the start of a pinch, so the card leaves it to the sheet even when it lands on the card.
-  const others = new Set<number>();
   obj.press(SHEET_PRESS_ORDER.idCard, (e) => {
-    // A press the other object on the sheet has already taken is left to it.
-    const free = e.button === 0 && !e.defaultPrevented && pressed < 0 && others.size === 0;
-    const pt = toPaper(e);
-    const target = free && !(e.target as Element).closest(NOT_THE_CARD) ? hitTest(pt.x, pt.y) : null;
-    if (!target) {
-      // Only fingers can pinch. A mouse press that opens a context menu may never send its
-      // release, and would leave the card refusing every later press.
-      if (e.pointerType === 'touch' && e.pointerId !== pressed) others.add(e.pointerId);
-      return;
-    }
-    try {
-      view.viewport.setPointerCapture(e.pointerId);
-    } catch {
-      // The pointer is already gone, so its release may never arrive. Leave it to the sheet.
-      return;
-    }
-    // Cancelling the press tells the sheet underneath not to pan. It isn't stopped, so the sheet
-    // still halts its glide.
-    e.preventDefault();
-    pressed = e.pointerId;
-    pending = { x: e.clientX, y: e.clientY, target };
-    pointer = pt;
-    lastMove = { x: pt.x, y: pt.y, t: performance.now() };
-    trail.length = 0;
+    const target = drag.take(e, (pt) => hitTest(pt.x, pt.y));
+    if (target) pending = { x: e.clientX, y: e.clientY, target };
   });
 
   obj.pointer.on('move', (e) => {
-    // Only the pointer holding the card moves it. Any other just leans the card on hover.
-    if (pressed >= 0 && e.pointerId !== pressed) return;
-    if (pressed < 0 && !view.viewport.contains(e.target as Node)) return;
-    const pt = toPaper(e);
-    pointer = pt;
-    if (pending && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) >= CARD_DRAG_THRESHOLD) {
+    const pt = drag.move(e);
+    if (!pt) return;
+    if (pending && drag.moved(e, pending)) {
       grab = pending.target;
       pending = null;
       hover = null;
@@ -953,63 +820,38 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
         lift.target = liftHeight;
         scale.target = liftScale;
       }
-      setCursor('grabbing');
+      drag.setCursor('grabbing');
     }
     if (grab) {
-      const now = performance.now();
-      const dt = Math.max(1, now - lastMove.t);
-      // Smooth the speed a little so one jittery event doesn't flick the card.
-      dragSpeed.x = dragSpeed.x * ID_CARD_DRAG_SMOOTHING + ((pt.x - lastMove.x) / dt) * (1 - ID_CARD_DRAG_SMOOTHING);
-      dragSpeed.y = dragSpeed.y * ID_CARD_DRAG_SMOOTHING + ((pt.y - lastMove.y) / dt) * (1 - ID_CARD_DRAG_SMOOTHING);
-      lastMove = { x: pt.x, y: pt.y, t: now };
-      trail.push(lastMove);
-      while (trail.length > 2 && now - trail[0].t > THROW_WINDOW) trail.shift();
+      drag.track();
     } else if (!pending) {
-      // Another object, or the sheet, has a button held down: leave it alone.
-      if (obj.quiet() || e.buttons) return;
+      if (!drag.canHover(e)) return;
       const was = hover;
-      const free = !(e.target as Element).closest(NOT_THE_CARD);
+      const free = drag.free(e);
       hover = free ? onCard(pt.x, pt.y) : null;
-      setCursor(hover || (free && onRibbon(pt.x, pt.y) >= 0) ? 'grab' : null);
+      drag.setCursor(hover || (free && onRibbon(pt.x, pt.y) >= 0) ? 'grab' : null);
       // Moving about the rest of the sheet draws nothing.
       if (!was && !hover) return;
     }
     wake();
   });
 
-  /** How fast the pointer was moving when it let go, in px a second. Held still first, it threw nothing. */
-  const throwSpeed = () => {
-    const now = performance.now();
-    const a = trail[0];
-    const b = trail[trail.length - 1];
-    if (!a || !b || a === b || now - b.t > THROW_WINDOW / 2) return { x: 0, y: 0 };
-    // Two moves can share a timestamp, so the time between them is never taken as less than a ms.
-    const dt = Math.max(b.t - a.t, 1) / 1000;
-    const v = { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
-    return Number.isFinite(v.x) && Number.isFinite(v.y) ? v : { x: 0, y: 0 };
-  };
-
-  const release = (e: PointerEvent) => {
-    others.delete(e.pointerId);
-    if (e.pointerId !== pressed) return;
-    pressed = -1;
-    if (view.viewport.hasPointerCapture(e.pointerId)) view.viewport.releasePointerCapture(e.pointerId);
+  drag.onRelease((e) => {
+    if (!drag.release(e)) return;
     if (grab?.kind === 'card') {
       // The physics runs a step behind the pointer, so the card is first put where it was let go.
       const c = Math.cos(card.angle);
       const s = Math.sin(card.angle);
       const lx = grab.dx * scale.value;
       const ly = grab.dy * scale.value;
-      fitCard(pointer.x - (lx * c - ly * s), pointer.y - (lx * s + ly * c));
+      fitCard(drag.pointer.x - (lx * c - ly * s), drag.pointer.y - (lx * s + ly * c));
       pushCardOffMug(card, false);
       // That's a jump, not a move, so it isn't drawn part way.
       remember();
       // The card flies on at the speed it was thrown and slides to a stop.
-      const v = throwSpeed();
-      const speed = Math.hypot(v.x, v.y);
-      const cap = speed > ID_CARD_MAX_SPEED ? ID_CARD_MAX_SPEED / speed : 1;
-      card.vx = v.x * cap;
-      card.vy = v.y * cap;
+      const v = drag.throwSpeed(e, ID_CARD_MAX_SPEED);
+      card.vx = v.x;
+      card.vy = v.y;
       lift.target = 0;
       scale.target = 1;
     }
@@ -1022,14 +864,9 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     releasedAt = performance.now();
     grab = null;
     pending = null;
-    dragSpeed = { x: 0, y: 0 };
-    setCursor(null);
+    drag.end();
     wake();
-  };
-  obj.pointer.on('up', release);
-  obj.pointer.on('cancel', release);
-  // A release outside the window may never arrive, but losing the capture always does.
-  view.viewport.addEventListener('lostpointercapture', release);
+  });
   view.viewport.addEventListener('pointerleave', () => {
     if (grab || !hover) return;
     hover = null;
@@ -1074,8 +911,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     // The sheet's edge is measured with the card at its new angle.
     card.angle = angle;
     const { fx, fy } = halfExtent();
-    const x = within(tx - (lx * c - ly * s), fx, sheetW - fx);
-    const y = within(ty - (lx * s + ly * c), -sheetH + fy, -fy);
+    const x = within(tx - (lx * c - ly * s), fx, box.sheetW - fx);
+    const y = within(ty - (lx * s + ly * c), -box.sheetH + fy, -fy);
     const smooth = ID_CARD_HELD_SPIN_SMOOTHING;
     card.spin = card.spin * smooth + (wrap(angle - was) / STEP) * (1 - smooth);
     card.vx = (x - card.x) / STEP;
@@ -1089,11 +926,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
   const slideCard = () => {
     if (obj.reduced()) card.vx = card.vy = card.spin = 0;
     if (!card.vx && !card.vy && !card.spin) return 0;
-    const speed = Math.hypot(card.vx, card.vy);
-    if (speed > ID_CARD_MAX_SPEED) {
-      card.vx *= ID_CARD_MAX_SPEED / speed;
-      card.vy *= ID_CARD_MAX_SPEED / speed;
-    }
+    capSpeed(card, ID_CARD_MAX_SPEED);
     card.spin = clamp(card.spin, -maxSpin, maxSpin);
     const x0 = card.x;
     const y0 = card.y;
@@ -1105,14 +938,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     card.vy *= slow;
     card.spin *= Math.exp(-ID_CARD_SPIN_FRICTION * STEP);
     const { fx, fy } = halfExtent();
-    if (card.x < fx || card.x > sheetW - fx) {
-      card.x = within(card.x, fx, sheetW - fx);
-      card.vx = (card.x < sheetW / 2 ? 1 : -1) * Math.abs(card.vx) * ID_CARD_EDGE_BOUNCE;
-    }
-    if (card.y < -sheetH + fy || card.y > -fy) {
-      card.y = within(card.y, -sheetH + fy, -fy);
-      card.vy = (card.y < -sheetH / 2 ? 1 : -1) * Math.abs(card.vy) * ID_CARD_EDGE_BOUNCE;
-    }
+    bounceOffEdges(card, sheetArea(box.sheetW, box.sheetH, fx, fy), ID_CARD_EDGE_BOUNCE);
     pushCardOffMug(card, true);
     const moved = Math.hypot(card.x - x0, card.y - y0) + Math.abs(card.spin * STEP) * cardH;
     if (moved < ID_CARD_SLEEP_SPEED) card.vx = card.vy = card.spin = 0;
@@ -1128,7 +954,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
         const x0 = card.x;
         const y0 = card.y;
         // The held point grows with the lifted card, so it stays under the pointer as it lifts.
-        holdCard(grab.dx * scale.value, grab.dy * scale.value, pointer.x, pointer.y);
+        holdCard(grab.dx * scale.value, grab.dy * scale.value, drag.pointer.x, drag.pointer.y);
         moved = Math.hypot(card.x - x0, card.y - y0);
       } else if (held < 0) moved = slideCard();
     }
@@ -1147,8 +973,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
       py[i] += vy;
     }
     if (held > 0) {
-      px[held] = ox[held] = pointer.x + grab!.dx;
-      py[held] = oy[held] = pointer.y + grab!.dy;
+      px[held] = ox[held] = drag.pointer.x + grab!.dx;
+      py[held] = oy[held] = drag.pointer.y + grab!.dy;
     }
     // A held strap can drag its ends, and the card with them. Otherwise the card leads them.
     setWeights(held, held > 0 ? 0.5 : 0);
@@ -1278,41 +1104,20 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     remember();
   };
 
-  function stepSprings(dt: number) {
+  function springs(dt: number) {
     // Lean: with the drag speed while carried, towards the pointer while hovered, flat otherwise.
-    let tx = 0;
-    let ty = 0;
-    if (grab?.kind === 'card') {
-      // The speed fades with time, so a card held still settles flat even with no new pointer moves.
-      const fade = Math.exp((-dt * 1000) / DRAG_TILT_FADE);
-      dragSpeed.x *= fade;
-      dragSpeed.y *= fade;
-      // The speed is across the screen, but the lean turns with the card, so turn it into the card's own axes.
-      const c = Math.cos(-card.angle);
-      const s = Math.sin(-card.angle);
-      const vx = dragSpeed.x * c - dragSpeed.y * s;
-      const vy = dragSpeed.x * s + dragSpeed.y * c;
-      // The same lean as a dragged print at the opening zoom.
-      ty = clamp(vx * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
-      tx = clamp(-vy * DRAG_TILT_PER_SPEED, -DRAG_TILT_MAX, DRAG_TILT_MAX);
-    } else if (hover && !grab) {
-      const l = toCard(pointer.x, pointer.y, shown);
-      tx = -clamp(l.y / (cardH / 2), -1, 1) * HOVER_LEAN;
-      ty = clamp(l.x / (cardW / 2), -1, 1) * HOVER_LEAN;
+    // The lean turns with the card, so it's worked out in the card's own axes.
+    let lean = { x: 0, y: 0 };
+    if (grab?.kind === 'card') lean = drag.lean(dt, card.angle);
+    else if (hover && !grab) {
+      const l = toCard(drag.pointer.x, drag.pointer.y, shown);
+      lean = hoverLean(l.x, l.y, cardW / 2, cardH / 2);
     }
-    leanX.target = rad(tx);
-    leanY.target = rad(ty);
-    const springs = [lift, scale, leanX, leanY];
-    for (const s of springs) {
-      if (obj.reduced()) s.snap();
-      else s.step(dt, CARD_SPRING.stiffness, CARD_SPRING.damping);
-    }
-    // The paper stops a dropped card, which bounces back up a little.
-    if (lift.value < 0) {
-      lift.value = 0;
-      lift.velocity = -lift.velocity * ID_CARD_BOUNCE;
-    }
-    return springs.some((s) => !s.settled);
+    leanX.target = rad(lean.x);
+    leanY.target = rad(lean.y);
+    const moving = stepSprings([lift, scale, leanX, leanY], dt, obj.reduced());
+    land(lift, ID_CARD_BOUNCE);
+    return moving;
   }
 
   // The strap and lift the strap mesh was last built at.
@@ -1340,7 +1145,7 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     contactShadow.visible = up < 0.999;
     liftedShadow.visible = up > 0.001;
     // The canvas follows the card and strap.
-    frameView();
+    box.frame();
     // The strap only needs rebuilding when it moved, or when the card's lift moved its ends up or down.
     if (strapChanged() || lift.value !== ribbonLift) {
       updateRibbonMesh();
@@ -1371,32 +1176,26 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     const asleep = !grab && (stillFor > ID_CARD_SLEEP_AFTER || now - releasedAt > ID_CARD_SLEEP_LIMIT);
     if (asleep) sleep();
     const moving = !asleep || !!grab;
-    const springing = stepSprings(dt);
+    const springing = springs(dt);
     place();
     // Everything has stopped, so the canvas shrinks back round it.
-    if (!moving && !springing) frameView(true);
+    if (!moving && !springing) box.frame(true);
     return moving || springing;
   }
 
   // A font size change resizes the sheet, which is sized in rem, and can leave the card and strap
   // past its new edges, so they're brought back inside. The strap then settles round the moved card.
-  // The observer also reports once when it starts, and the strap has already settled by then.
-  let sheetSize = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
-  const refit = () => {
-    const size = `${view.sheet.offsetWidth}x${view.sheet.offsetHeight}`;
-    if (size === sheetSize) return;
-    sheetSize = size;
-    measureSheet();
+  onSheetResize(view, () => {
+    box.measure();
     fitCard(card.x, card.y);
     pinEnds();
     for (let i = 2; i < n - 2; i++) keepOnSheet(i);
     for (let i = 0; i < LANYARD_RESETTLE_STEPS; i++) step(true);
     sleep();
     place();
-    frameView(true, true);
+    box.frame(true, true);
     wake();
-  };
-  new ResizeObserver(refit).observe(view.sheet);
+  });
 
   // A lost graphics context comes back with the two reflection maps blank, so they're drawn again.
   const restoreStudios = () => {
