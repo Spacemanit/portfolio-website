@@ -188,11 +188,8 @@ export const PLAYER_VIEW_SPARE = 0.25;
 /** How long in ms the sheet must be still before a pinch remakes the buffer, and before hover works again after a pan. */
 export const PLAYER_PAN_QUIET = 150;
 
-/** The level everything plays at, before the mute. */
+/** The level everything plays at. */
 export const SOUND_MASTER_GAIN = 0.8;
-
-/** Where the sound toggle keeps the visitor's choice between visits. */
-export const SOUND_MUTED_KEY = 'sound-muted';
 
 /** The slot's click: a short tick of filtered noise and a low knock, lengths in seconds. */
 export const SOUND_SLOT_CLICK = {
