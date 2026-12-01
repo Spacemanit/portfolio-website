@@ -614,4 +614,49 @@
     --slip-scale: 0.7;
     --slip-size: calc(0.8125rem / var(--opening-scale, 0.5));
   }
+
+  /* The one-scale trial (/test/layout, data-sizing="one"). Every size on the sheet is one rem value
+     per composition, with no smallest size on screen, so the whole opening scales as one picture
+     and each screen of a type keeps the same proportions. The smallest sizes on screen are kept by
+     the layout check (scratch/layout-check) instead, at the smallest screen of each type.
+     On laptops, tablets and narrow windows only the name, role and intro change, to about what a
+     1920px screen shows on the home page. The slips, the arrows' notes and the captions keep the
+     home page's sizes there: set on the sheet, they came out larger on screen than on the home
+     page, and they read as interface, which holds one size on screen. */
+  :root[data-sizing='one'] {
+    --name-size: 7.6rem;
+    --role-size: 2.6rem;
+    --intro-size: 1.435rem;
+    /* How far in from the name's side a caption longer than its print starts (WorkCard.astro). */
+    --work-caption-clear: 1rem;
+  }
+
+  /* Upright tablets and narrow windows open at about 0.7 with the tall intro column, which the
+     laptop name doesn't fit: "Nathani" broke onto a third line. These are what a 768px tablet
+     shows on the home page. */
+  :root[data-sizing='one'][data-screen='upright'] {
+    --name-size: 6.1rem;
+    --role-size: 2.45rem;
+    --intro-size: 1.5rem;
+  }
+
+  /* Phones fit the frame's 42rem width, so the scale is the screen's width over 672px: 0.54 on a
+     360px screen and 0.65 on a 440px one. These are set for 360: the intro at 14px, the name four
+     times that, the description at 12.4px, the hint at 13px and the slips' text at 12px. The
+     slips are drawn at 0.7 of their finger target's height, as on the home page, so they sit
+     about 30px tall on a 360px screen while a finger still has 45px to hit. A wider
+     phone shows all of it bigger, in the same proportions. The work is drawn at 1.4 times its size
+     elsewhere (`work` in home-layout-one-scale.ts), so its heading and captions are too. */
+  :root[data-sizing='one'][data-screen='phone'] {
+    --name-size: 6.4rem;
+    --role-size: 2.5rem;
+    --intro-size: 1.65rem;
+    --area-heading-size: 3rem;
+    --work-title-size: 1.75rem;
+    --work-meta-size: 1.45rem;
+    --slip-scale: 0.7;
+    --slip-size: 1.4rem;
+    --slip-target: 5.2rem;
+    --hint-size: 1.5rem;
+  }
 }

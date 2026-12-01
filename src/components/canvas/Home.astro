@@ -13,6 +13,7 @@ import HomeActions from './HomeActions.astro';
 import { site } from '../../data/site';
 import { CANVAS_AREAS, type AreaPlace } from '../../config/canvas-layout';
 import { HOME_LAYOUT, HOME_METRICS, HOME_START, type Axis } from '../../config/home-layout';
+import { HOME_LAYOUT_ONE_SCALE } from '../../config/home-layout-one-scale';
 import { CANVAS_SCALE } from '../../config/canvas';
 import WorkArea from './WorkArea.astro';
 import WorkViewer from './WorkViewer.astro';
@@ -38,8 +39,13 @@ interface Props {
    * so far, to compare.
    */
   printIntro?: boolean;
+  /**
+   * The one-scale trial: text has one size on the sheet per composition and scales with
+   * everything else, and phones fit the screen's width with bigger work. Only on /test/layout.
+   */
+  oneScale?: boolean;
 }
-const { title = `${site.name}, ${site.role}`, noindex = false, pointers = false, actions = false, printIntro = false } = Astro.props;
+const { title = `${site.name}, ${site.role}`, noindex = false, pointers = false, actions = false, printIntro = false, oneScale = false } = Astro.props;
 
 const start = HOME_START;
 
@@ -69,7 +75,12 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
   <main id="main" class="viewport" data-viewport>
     <InkFilters />
     <div class="sheet-cover" aria-hidden="true"></div>
-    <ChooseComposition start={start} areas={areas.map((a) => ({ id: a.id, edge: a.edge, rows: a.rows.length }))} />
+    <ChooseComposition
+      start={start}
+      areas={areas.map((a) => ({ id: a.id, edge: a.edge, rows: a.rows.length }))}
+      layouts={oneScale ? HOME_LAYOUT_ONE_SCALE : HOME_LAYOUT}
+      sizing={oneScale ? 'one' : undefined}
+    />
     <div class="sheet" data-sheet style={`--start-x: var(--opening-start-x, ${start.x}); --start-y: var(--opening-start-y, ${start.y}); --name-fallback-y: ${start.y + first.nameY}; --canvas-scale: var(--opening-scale, ${CANVAS_SCALE})`}>
       <!-- The middle of the opening view. The canvas opens on it and Home comes back to it. -->
       <div class="anchor" data-start aria-hidden="true"></div>

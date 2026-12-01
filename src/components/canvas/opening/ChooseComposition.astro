@@ -1,7 +1,7 @@
 ---
 // Inline scripts at the top of <main>, run before the sheet is read: one picks the composition and
 // places everything for this screen, the other hides the work for the entrance.
-import { HOME_LAYOUT, HOME_SCALE } from '../../../config/home-layout';
+import { HOME_LAYOUT, HOME_SCALE, type HomeComposition } from '../../../config/home-layout';
 import { OPENING_RELOAD_KEY } from '../../../config/canvas';
 
 interface Props {
@@ -9,8 +9,15 @@ interface Props {
   start: { x: number; y: number };
   /** Each work area's edge and how many rows it has. */
   areas: { id: string; edge: number; rows: number }[];
+  /** The compositions to choose from. /test/layout passes the one-scale trial's. */
+  layouts?: HomeComposition[];
+  /**
+   * `'one'` marks the html element `data-sizing="one"`, so tokens.css gives the text one size on
+   * the sheet per composition instead of a smallest size on screen.
+   */
+  sizing?: 'one';
 }
-const { start, areas } = Astro.props;
+const { start, areas, layouts = HOME_LAYOUT, sizing } = Astro.props;
 ---
 
 <!--
@@ -18,7 +25,7 @@ const { start, areas } = Astro.props;
   is already right, and sets the scale that fits its frame. Things near an edge are placed
   from that edge (HOME_LAYOUT). Everything goes on the html element as custom properties.
 -->
-<script is:inline define:vars={{ layouts: HOME_LAYOUT, bounds: HOME_SCALE, start, areas }}>
+<script is:inline define:vars={{ layouts, bounds: HOME_SCALE, start, areas, sizing }}>
   (function () {
     var root = document.documentElement;
     var main = document.currentScript.parentElement;
@@ -29,7 +36,7 @@ const { start, areas } = Astro.props;
     for (var i = 0; i < layouts.length; i++) {
       if (w / h >= layouts[i].minAspect) { c = layouts[i]; break; }
     }
-    var fit = Math.min(w / (c.frame.w * rem), h / (c.frame.h * rem));
+    var fit = c.fit === 'width' ? w / (c.frame.w * rem) : Math.min(w / (c.frame.w * rem), h / (c.frame.h * rem));
     var scale = Math.min(bounds.max, Math.max(bounds.min, fit));
     var halfX = w / (2 * rem * scale);
     var halfY = h / (2 * rem * scale);
@@ -90,6 +97,9 @@ const { start, areas } = Astro.props;
     place(start);
     window.homeOpening = { place: place, measure: measure, start: start, halfX: halfX, halfY: halfY, rem: rem, scale: scale };
     set('opening-scale', scale);
+    set('work-scale', c.work || 1);
+    set('work-extra-gap', c.workGap || 0);
+    if (sizing) root.dataset.sizing = sizing;
     root.style.setProperty('--view-width', w + 'px');
     root.style.setProperty('--view-height', h + 'px');
     root.dataset.opening = c.column;

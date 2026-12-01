@@ -77,6 +77,19 @@ export interface HomeComposition {
   minAspect: number;
   /** The patch of sheet, in rem, the composition was drawn for. The opening scale fits it on the screen. */
   frame: { w: number; h: number };
+  /**
+   * `'width'` fits only the frame's width, so every screen of this type shows the same picture
+   * at its own size, and a short screen shows less at the bottom instead of shrinking everything.
+   * Left out, the frame fits both ways.
+   */
+  fit?: 'width';
+  /**
+   * How much bigger the work sections are drawn than HOME_METRICS: prints, gaps, headings and the
+   * room between rows. Left out, 1. Rows in `product` and `brand` are spaced for it.
+   */
+  work?: number;
+  /** Extra room between neighbouring prints in a row, in rem, on top of the scaled gap. */
+  workGap?: number;
   /** The name block's middle, above the screen's middle. */
   nameY: number;
   /** Which intro column it uses: the wide one or the narrow one for portrait screens. */
@@ -203,24 +216,29 @@ export const HOME_LAYOUT: HomeComposition[] = [
 // The edges must face the name from either side, too.
 const HOME_BESIDE = { reach: 6, captionDepth: 5 };
 
-for (const c of HOME_LAYOUT) {
-  const where = `home-layout: the composition for minAspect ${c.minAspect}`;
-  for (const id of ['product', 'brand'] as const) {
-    const { rows } = c[id];
-    rows.forEach((top, i) => {
-      if (i > 0 && Math.abs(top - rows[i - 1] - HOME_METRICS.rowPitch) > 0.5) {
-        throw new Error(`${where} spreads the ${id} rows ${top - rows[i - 1]}rem apart. They must sit one row (${HOME_METRICS.rowPitch}rem) apart, beside the name.`);
+export function checkBeside(layouts: HomeComposition[]) {
+  for (const c of layouts) {
+    const where = `home-layout: the composition for minAspect ${c.minAspect}`;
+    const k = c.work ?? 1;
+    for (const id of ['product', 'brand'] as const) {
+      const { rows } = c[id];
+      rows.forEach((top, i) => {
+        if (i > 0 && Math.abs(top - rows[i - 1] - HOME_METRICS.rowPitch * k) > 0.5) {
+          throw new Error(`${where} spreads the ${id} rows ${top - rows[i - 1]}rem apart. They must sit one row (${HOME_METRICS.rowPitch * k}rem) apart, beside the name.`);
+        }
+      });
+      const top = rows[0] - HOME_METRICS.headingToRow * k;
+      const bottom = rows[rows.length - 1] + (HOME_METRICS.printHeight + HOME_BESIDE.captionDepth) * k;
+      const off = (top + bottom) / 2 - c.nameY;
+      if (Math.abs(off) > HOME_BESIDE.reach) {
+        throw new Error(`${where} puts the ${id} section ${off.toFixed(1)}rem from the name's level. It must sit beside the name, within ${HOME_BESIDE.reach}rem.`);
       }
-    });
-    const top = rows[0] - HOME_METRICS.headingToRow;
-    const bottom = rows[rows.length - 1] + HOME_METRICS.printHeight + HOME_BESIDE.captionDepth;
-    const off = (top + bottom) / 2 - c.nameY;
-    if (Math.abs(off) > HOME_BESIDE.reach) {
-      throw new Error(`${where} puts the ${id} section ${off.toFixed(1)}rem from the name's level. It must sit beside the name, within ${HOME_BESIDE.reach}rem.`);
+    }
+    const side = (a: Axis) => (typeof a === 'number' ? Math.sign(a) : a.side);
+    if (side(c.product.edge) !== -1 || side(c.brand.edge) !== 1) {
+      throw new Error(`${where} must put UI/UX to the left of the name and Branding to the right.`);
     }
   }
-  const side = (a: Axis) => (typeof a === 'number' ? Math.sign(a) : a.side);
-  if (side(c.product.edge) !== -1 || side(c.brand.edge) !== 1) {
-    throw new Error(`${where} must put UI/UX to the left of the name and Branding to the right.`);
-  }
 }
+
+checkBeside(HOME_LAYOUT);

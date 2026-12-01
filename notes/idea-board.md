@@ -6,11 +6,13 @@ Points marked "(guideline)" come from Vercel's Web Interface Guidelines.
 
 ## Where it stands
 
-Last updated 2026-12-01.
+Last updated 2026-12-02.
 
 - The site is the canvas at `/` and the case studies. Simple view was removed on 2026-11-26.
 - On the canvas: the paper sheet, the inked name block, the intro, panning with momentum, arrow keys, Home, touch pinch and position restore. The two work sections with Eklavya's images, picking up and dropping, the full-screen view for works that aren't case studies, and the view transition into and out of case studies. The ID card, the coffee mug, the Figma badge, the résumé, the Résumé and LinkedIn slips, and the pen arrows to the work.
 - Since 2026-11-26 each type of screen has its own composition (`home-layout.ts`), and the sheet is cut to its content. The music player and its discs left the home page and stay on `/test/desk`.
+- `/test/layout` tries one scale for everything (since 2026-12-01, `home-layout-one-scale.ts`, `data-sizing="one"` in `tokens.css`). The home page gives text a smallest size on screen, so on phones the text stayed the same size while everything around it grew or shrank, and each phone looked different. On `/test/layout` a phone fits the frame's width, the text and work scale with the sheet, prints are about two thirds of the screen wide, and captions stay on one line. Laptops and tablets keep the home page's slips, notes and captions, and show less of the edge prints. It moves to `/` when Eklavya asks.
+- `npm run check:layout` measures `/test/layout` (or `PAGE=/test`) at seven phone sizes and four larger screens. It fails on text under its smallest size, captions that wrap, a name that isn't two lines, overlaps, the text column running off screen, and phones whose sizes differ in proportion. Run it before committing layout changes.
 - Drafted from the résumé on 2026-11-19, for Eklavya to check: the intro, the section sub-lines, the works' covers lines and the search description.
 
 ### Next
@@ -205,7 +207,7 @@ So they don't come back by accident:
 ### Picking things up and opening work
 
 - A press that moves less than a small threshold is a click. A bigger move is a drag.
-- `cards.ts` picks up, drags and drops the work cards, on the springs in `spring.ts`. A mouse or pen lifts a card after moving `CARD_DRAG_THRESHOLD` px with the button down. A finger lifts it after holding still for `CARD_HOLD_DELAY`. A finger that moves first pans the sheet: `canvas.ts` lets a touch that starts on a card pan, and only captures the pointer once it passes `TOUCH_SLOP`, so a tap still reaches the card. A dropped card stays put for the visit (`sessionStorage`), and the last card touched is on top.
+- `cards.ts` picks up, drags and drops the work cards, on the springs in `spring.ts`. A mouse or pen lifts a card after moving `CARD_DRAG_THRESHOLD` px with the button down. A finger lifts it after moving `TOUCH_SLOP` px, with no hold (since 2026-12-02), and `canvas.ts` never pans from a press on a card. Less movement is a tap, which opens the card. A dropped card stays put for the visit (`sessionStorage`), and the last card touched is on top.
 - Works open on Enter, so they don't pick up on Enter. Moving a work by keyboard isn't built: dragging only rearranges the sheet, and every work opens without it.
 - A dragged card isn't made `inert`, against the guideline, because `inert` stops its pointer events and would end the drag.
 - Case studies use cross-document view transitions (`@view-transition` in `base.css`). A click names the print's image `work-<project>`, the same name as the case study cover. On the way back, an inline script in `opening/ReturnSpot.astro` names the print on `pagereveal`, because a deferred module can register too late. The names come off when the transition ends.

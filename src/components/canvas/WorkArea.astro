@@ -52,27 +52,31 @@ const rows = area.rows.map((row) =>
 const pack = (place: AreaPlace) => {
   let widest = 0;
   let middle = 0;
+  let middleSteps = 0;
   const xs = rows.map((items, r) => {
     const total = items.reduce((sum, it) => sum + it.width, 0) + m.gap * (items.length - 1);
     const back = place.shift?.[r] ?? 0;
     let x = place.side === 'left' ? place.edge - back - total : place.edge + back;
-    if (total > widest) (widest = total), (middle = round(x + total / 2));
+    if (total > widest) (widest = total), (middle = round(x + total / 2)), (middleSteps = ((place.side === 'left' ? -1 : 1) * (items.length - 1)) / 2);
     return items.map((it) => {
       const at = round(x);
       x += it.width + m.gap;
       return at;
     });
   });
-  return { xs, middle };
+  return { xs, middle, middleSteps };
 };
 const desk = pack(area);
 const rowTop = (r: number) => round(area.top + m.headingToRow + r * m.rowPitch);
-const headingTop = rowVars ? `calc(var(--${area.id}-row-0, ${rowTop(0)}) - ${m.headingToRow})` : area.top;
+const headingTop = rowVars ? `calc(var(--${area.id}-row-0, ${rowTop(0)}) - ${m.headingToRow} * var(--work-scale, 1))` : area.top;
 
 const prints = rows.flatMap((items, r) =>
   items.map((it, i) => ({
     ...it,
     x: desk.xs[r][i],
+    // How many gaps lie between this print and the edge, signed by the side it's packed towards,
+    // for the extra room a composition can add between prints (`workGap`).
+    steps: area.side === 'left' ? -(items.length - 1 - i) : i,
     y: rowVars ? `var(--${area.id}-row-${r}, ${rowTop(r)})` : rowTop(r),
     later: area.laterRows?.includes(r) ?? false,
   })),
@@ -84,19 +88,19 @@ const prints = rows.flatMap((items, r) =>
   stay the same distance from the screen's edge. ChooseComposition.astro sets
   --product-dx and --brand-dx from HOME_LAYOUT in home-layout.ts.
 -->
-<section class="area" aria-labelledby={headingId} style={`--dx: var(--${area.id}-dx, 0)`}>
-  <header class="head" data-present style={`--x: ${desk.middle}; --y: ${headingTop}`}>
+<section class="area" aria-labelledby={headingId} style={`--dx: var(--${area.id}-dx, 0); --edge: ${area.edge}`}>
+  <header class="head" data-present style={`--x: ${desk.middle}; --y: ${headingTop}; --steps: ${desk.middleSteps}`}>
     <h2 id={headingId} class="heading">{words.heading}</h2>
     <p class="line">{words.line}</p>
   </header>
-  {prints.map((p) => <WorkCard project={p.project} print={p.print} image={p.image} x={p.x} y={p.y} width={p.width} rotate={p.rotate} later={p.later} more={more} align={mirrorCaptions && area.side === 'left' ? 'end' : 'start'} />)}
+  {prints.map((p) => <WorkCard project={p.project} print={p.print} image={p.image} x={p.x} y={p.y} steps={p.steps} side={area.side} width={p.width} rotate={p.rotate} later={p.later} more={more} align={mirrorCaptions && area.side === 'left' ? 'end' : 'start'} />)}
 </section>
 
 <style>
   @layer components {
     .head {
       position: absolute;
-      left: calc((var(--x) + var(--dx)) * 1rem);
+      left: calc((var(--edge) + (var(--x) - var(--edge)) * var(--work-scale, 1) + var(--steps) * var(--work-extra-gap, 0) + var(--dx)) * 1rem);
       top: calc(var(--y) * 1rem);
       z-index: 2;
       white-space: nowrap;

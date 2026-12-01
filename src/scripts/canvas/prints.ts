@@ -26,11 +26,13 @@ export function createPrints(viewport: HTMLElement, sheet: HTMLElement, state: (
   let timer = 0;
   const sharpenNow = () => {
     if (state().scale <= PRINT_SHARPEN.scale) return;
+    // A composition can draw its prints bigger than their laid-out width (--work-scale).
+    const work = Number(getComputedStyle(document.documentElement).getPropertyValue('--work-scale')) || 1;
     for (const img of images) {
       if ('sharp' in img.dataset || !near(img, PRINT_SHARPEN.margin)) continue;
       img.dataset.sharp = '';
       // The browser keeps showing the smaller file until the bigger one has arrived.
-      img.sizes = printSizes(Number(img.dataset.printWidth), CANVAS_TOUCH_MAX_SCALE, { dense: false });
+      img.sizes = printSizes(Number(img.dataset.printWidth) * work, CANVAS_TOUCH_MAX_SCALE, { dense: false });
       load(img);
     }
   };
