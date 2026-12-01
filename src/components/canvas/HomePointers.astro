@@ -9,7 +9,6 @@
 // HOME_LAYOUT. On a fresh visit they draw themselves once the work has landed (the script in
 // Home.astro).
 
-import { DRAG_HINT_DISMISS } from '../../config/canvas';
 
 type Point = [number, number];
 
@@ -77,13 +76,10 @@ const swipe = 'M480 -860Q392 -860 311.0 -829.0Q230 -798 164 -740H250Q263 -740 27
 ---
 
 <!-- On a fresh visit the arrows wait to be drawn. This runs before they're read, so they never show
-     first. A visitor who has already panned this visit doesn't get the phone hint again. -->
-<script is:inline define:vars={{ hintKey: DRAG_HINT_DISMISS.key }}>
+     first. -->
+<script is:inline>
   var root = document.documentElement;
   if (root.classList.contains('is-presenting')) root.classList.add('is-pointing');
-  try {
-    if (sessionStorage.getItem(hintKey)) root.classList.add('has-panned');
-  } catch (e) {}
 </script>
 {
   (['product', 'brand'] as const).map((side) => (
@@ -190,7 +186,7 @@ const swipe = 'M480 -860Q392 -860 311.0 -829.0Q230 -798 164 -740H250Q263 -740 27
       align-items: center;
       gap: 0.4em;
       margin: 0;
-      translate: -50% -50%;
+      translate: -50% 0;
       rotate: -1.5deg;
       color: var(--color-role);
       font-family: var(--font-hand);

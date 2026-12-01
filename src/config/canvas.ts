@@ -12,10 +12,9 @@ export const CANVAS_RESTORE_KEY = 'canvas-position';
 
 /**
  * The phones' "drag with your finger" line goes once the visitor has panned the sheet `distance`
- * CSS px from where it opened. The sessionStorage `key` keeps it gone for the rest of the visit,
- * coming back from a case study included.
+ * CSS px from where it opened. It isn't remembered, so it shows again on every load.
  */
-export const DRAG_HINT_DISMISS = { distance: 40, key: 'drag-hint-seen' };
+export const DRAG_HINT_DISMISS = { distance: 40 };
 
 /** How quickly a flick slows down. Closer to 1 glides further. */
 export const CANVAS_MOMENTUM_DECAY = 0.92;

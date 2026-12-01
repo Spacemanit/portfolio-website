@@ -217,9 +217,9 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
   }
 
   // The phones' drag hint goes once the visitor has panned a little way from where the sheet sat
-  // when everything landed, and stays gone for the rest of the visit.
+  // when everything landed. Nothing is saved, so it comes back on every load.
   const hint = document.querySelector('[data-pointer="hint"]');
-  if (hint && !document.documentElement.classList.contains('has-panned')) {
+  if (hint) {
     presentation.landed.then(() => {
       const from = canvas.state();
       let gone = false;
@@ -229,11 +229,6 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
         if (Math.hypot(now.x - from.x, now.y - from.y) < DRAG_HINT_DISMISS.distance) return;
         gone = true;
         document.documentElement.classList.add('has-panned');
-        try {
-          sessionStorage.setItem(DRAG_HINT_DISMISS.key, '1');
-        } catch {
-          // Storage can be blocked. The hint just shows again on the next page load.
-        }
       });
     });
   }

@@ -104,7 +104,7 @@ export interface HomeComposition {
    * around it. With `stack`, the page measures the name block (and the slips under it, where
    * they're shown) and stacks from that instead. The block's top is at least `nameTop` below the
    * screen's top edge, under the card, and lower on taller phones, where `nameY` puts it. The drag
-   * hint's middle sits `hint` below the slips, in the gap above the résumé and badge. The résumé's top and the badge's middle are never higher than `resumeGap`
+   * hint's top sits `hint` below the slips, in the gap above the résumé and badge. The résumé's top and the badge's middle are never higher than `resumeGap`
    * and `badgeGap` below the text, however short the screen. The work rows move with the name.
    */
   stack?: { nameTop: number; hint: number; resumeGap: number; badgeGap: number };
@@ -191,7 +191,7 @@ export const HOME_LAYOUT: HomeComposition[] = [
     resume: { x: -18, y: { side: 1, inset: 9 }, rotate: -4 },
     product: { edge: { side: -1, inset: 0.5 }, rows: [-22, -1.6] },
     brand: { edge: { side: 1, inset: 0.5 }, rows: [-13, 7.4] },
-    stack: { nameTop: 24, hint: 3, resumeGap: 6.5, badgeGap: 11.5 },
+    stack: { nameTop: 24, hint: 6.25, resumeGap: 10.75, badgeGap: 15.75 },
   },
 ];
 
