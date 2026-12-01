@@ -62,7 +62,7 @@ interface Options {
   /** Where the mug's middle stands, in rem from the sheet's top-left corner. */
   place: { x: number; y: number };
   /**
-   * The coffee's surface, baked by scratch/texture-tools/make_latte_banded.py: its own colour, unlit, with
+   * The coffee's surface, baked ahead of time: its own colour, unlit, with
    * how white the foam is in the alpha, from 0.5 (none) to 1.
    */
   latte: string;

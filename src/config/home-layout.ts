@@ -201,7 +201,7 @@ export const HOME_LAYOUT: HomeComposition[] = [
 // again. Each section's rows must be one row apart, and the section, from its heading to the end
 // of its last caption, must have its middle within `HOME_BESIDE.reach` rem of the name's middle.
 // The edges must face the name from either side, too.
-export const HOME_BESIDE = { reach: 6, captionDepth: 5 };
+const HOME_BESIDE = { reach: 6, captionDepth: 5 };
 
 for (const c of HOME_LAYOUT) {
   const where = `home-layout: the composition for minAspect ${c.minAspect}`;

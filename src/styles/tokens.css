@@ -173,7 +173,6 @@
     --black: #000000;
 
     /* Real pencil grades and inks, so every colour can be checked against something that exists. */
-    --graphite-hb: #5c5c5c;
     --graphite-mid: #4b4b4b;
     --graphite-6b: #2e2e2e;
     --ink-warm-black: #2b2a26;
@@ -184,12 +183,11 @@
     --rule-blue: rgb(153 193 241 / 0.4);
 
     /* Real objects on the sheet: the white core of a plastic card, nickel-plated clip metal, and
-       the CodeChef VIT lanyard's orange and print. The orange is a little brighter than the artwork's
+       the CodeChef VIT lanyard's orange. The orange is a little brighter than the artwork's
        #ce5132, the way dyed polyester glows next to the same colour on screen. */
     --pvc-white: #f2f1ec;
     --nickel: #c8c8c4;
     --codechef-orange: #ee5a24;
-    --codechef-print: #000000;
 
     /* The music player and its discs. Anodised aluminium in the bright cyan blue of the reference shuffle, white ABS for the
        ring, black glass over the screen, and black vinyl. The disc centres are
@@ -227,7 +225,6 @@
     --step-intro: clamp(1.45rem, 1.15rem + 0.85 * var(--opening-vw), 1.75rem);
     --step-title: clamp(2.75rem, 1.75rem + 3vw, 4.5rem);
     --step-card-title: 1.75rem;
-    --step-card-title-feature: 2.25rem;
     --step-body: 1.125rem;
     --step-small: 0.9375rem;
 
@@ -255,23 +252,16 @@
     --font-ui: var(--font-dm-sans);
 
     --margin-x: clamp(1rem, 6vw, 5.5rem);
-    --space-section: calc(var(--line) * 3);
-    --space-gutter: 2rem;
-    /* The gap between items on one line, such as the contact links and a card's type, role and year. */
-    --space-inline: 1.25rem;
-    --page-width: 60rem;
     --heading-weight: 500;
     --underline-offset: 0.1875rem;
     /* Links are underlined with a hairline that thickens on hover. */
     --underline-thickness: 1px;
     --underline-thickness-hover: 2px;
-    --underline-offset-title: 0.375rem;
     --measure: 62ch;
     --target-min: 2.75rem;
     --radius-patch: 0.75rem;
     /* Work images are prints, so their corners are square everywhere: canvas,
        the full-screen view and case studies. */
-    --radius-card: 0;
     --radius-print: 0;
     --color-placeholder: color-mix(in srgb, var(--color-text) 8%, var(--color-page));
     /* Grey stand-ins for work images on the canvas. Darker than --color-placeholder, which
@@ -302,11 +292,7 @@
     --deckle-image: url('../assets/textures/paper-deckle.webp');
     --deckle-width: 6rem;
     --deckle-outset: calc(var(--deckle-width) * 0.72);
-    --paper-folds: none;
-    --paper-age: none;
-    --rules: off;
     --rule: var(--color-rule);
-    --rule-width: 1px;
 
     /* The name block, at about 0.82 of the size tuned on /test on 2026-11-18. The role line sits
        close under the name like a signature, and the intro is a clear step below it. Leading is a
@@ -365,8 +351,6 @@
     --ink-mottle: 0.22;
     /* The text block multiplies into the paper. The paper texture isn't laid back over the ink. */
     --ink-blend: multiply;
-    --ink-lift: 0;
-    --ink-under: on;
 
     /* The canvas sheet, in rem. The home page cuts it to what's on it once the page has laid out
        (HOME_MARGIN in src/config/home-layout.ts), so this size only holds without its scripts. */
@@ -480,7 +464,6 @@
     --id-card-metal: var(--nickel);
     --lanyard-width: 1.6rem;
     --lanyard-color: var(--codechef-orange);
-    --lanyard-print: var(--codechef-print);
     /* How high the strap's shade is cast from. It lies on the paper, but it's never quite flat,
        and its loops stand up a little, so it casts like something a few px up. */
     --lanyard-height: 0.5rem;
@@ -602,9 +585,7 @@
     --duration-sheet-cover: 420ms;
     --sheet-cover-fallback: 3s;
 
-    /* The buttons fixed in the screen's corners, such as Close. Their height is the
-       minimum touch target. */
-    --switcher-height: var(--target-min);
+    /* The buttons fixed in the screen's corners, such as Close. */
     --switcher-size: 1.0625rem;
     --switcher-inset: 1rem;
     --switcher-padding: 1rem;

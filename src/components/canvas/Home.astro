@@ -578,8 +578,8 @@ const still = (name: keyof typeof stills) => {
   // or if a script fails to load, the canvas is hidden and the still stays.
   const view = { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) };
   const stillOf = (name: string) => document.querySelector<HTMLImageElement>(`[data-still="${name}"]`);
-  const failed = (...els: (HTMLElement | null)[]) => () => {
-    els.forEach((el) => el && (el.hidden = true));
+  const failed = (scene: HTMLCanvasElement) => () => {
+    scene.hidden = true;
     return false;
   };
 
@@ -600,7 +600,6 @@ const still = (name: keyof typeof stills) => {
             angle: HOME_CARD_ANGLE,
           }),
         ),
-      also: [],
     },
     {
       name: 'figma-badge',
@@ -608,7 +607,6 @@ const still = (name: keyof typeof stills) => {
       canvas: document.querySelector<HTMLCanvasElement>('[data-figma-badge]'),
       load: (canvas: HTMLCanvasElement) =>
         import('../../scripts/objects/figma-badge').then(({ mountFigmaBadge }) => mountFigmaBadge(canvas, { view, place: places.figmaBadge })),
-      also: [],
     },
     {
       name: 'coffee-mug',
@@ -618,11 +616,10 @@ const still = (name: keyof typeof stills) => {
         import('../../scripts/objects/coffee-mug').then(({ mountCoffeeMug }) =>
           mountCoffeeMug(canvas, { view, place: places.coffeeMug, latte: canvas.dataset.latte ?? '' }),
         ),
-      also: [],
     },
   ];
-  for (const { name, arrive, canvas, load, also } of objects) {
-    if (canvas) presentation.addObject(stillOf(name), canvas, () => load(canvas).then(() => true, failed(canvas, ...also)), arrive);
+  for (const { name, arrive, canvas, load } of objects) {
+    if (canvas) presentation.addObject(stillOf(name), canvas, () => load(canvas).then(() => true, failed(canvas)), arrive);
   }
 
   // The pen arrows (on /test so far) draw themselves once everything has been set down.

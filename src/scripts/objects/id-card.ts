@@ -33,6 +33,7 @@ import {
   ID_CARD_MUG_BOUNCE,
   ID_CARD_MUG_SPIN,
   ID_CARD_EDGE_ROUGHNESS,
+  ID_CARD_CAMERA_DEPTH,
   ID_CARD_FOV,
   ID_CARD_FRICTION,
   ID_CARD_HELD_SPIN_SMOOTHING,
@@ -285,8 +286,8 @@ export async function mountIdCard(canvas: HTMLCanvasElement, options: Options) {
     // Far enough back that the paper fills the canvas at one world unit per CSS px.
     const distance = viewH / 2 / Math.tan(rad(ID_CARD_FOV / 2));
     camera.position.set(viewX, viewY, distance);
-    camera.near = distance - 400;
-    camera.far = distance + 400;
+    camera.near = distance - ID_CARD_CAMERA_DEPTH;
+    camera.far = distance + ID_CARD_CAMERA_DEPTH;
     camera.updateProjectionMatrix();
     return true;
   }

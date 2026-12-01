@@ -11,9 +11,8 @@ Components use the role tokens in the right column, never raw values.
 | Raw value | Hex | Role token | Use |
 |---|---|---|---|
 | `--paper` | `#dde6ee` | `--color-page` | Every page. Airmail blue, picked on 2026-11-19. It's cool, so the warm work images and the orange lanyard stand out against it, and it keeps the page away from the cream-and-serif AI look. On the canvas it tints the texture through `multiply`. |
-| `--ink-warm-black` | `#2b2a26` | `--color-text`, `--color-heading` | Reading text and every heading. |
+| `--ink-warm-black` | `#2b2a26` | `--color-text`, `--color-heading`, `--color-name`, `--color-role` | Reading text, every heading, the name, the role line and case study titles. |
 | `--graphite-6b` | `#2e2e2e` | `--color-intro`, `--color-link` | The short intro under the name, and links. |
-| `--graphite-hb` | `#5c5c5c` | `--color-name`, `--color-role` | The name, the role line and case study titles. |
 | `--graphite-mid` | `#4b4b4b` | `--color-muted` | Small secondary text: card meta, credits. |
 | `--paper-slip` | `#fffaf0` | `--color-surface` | Paper objects laid on the canvas, such as the résumé sheet. |
 | `--black` | `#000000` | `--color-edge` | What shows past the edge of the canvas sheet. |
@@ -69,7 +68,7 @@ Components use the role tokens in the right column, never raw values.
 - Prints cast a faint resting shadow like everything else (`--shadow-rest-print`), which fades out as the print rises. Everything that is picked up, a print, a disc or the card, rises to the same height, `--lift-height`, and casts the shadow for it. A picked-up print also grows to `--card-lift-scale` (1.04), and settles back on drop. The 3D objects grow by themselves as they rise, because they're drawn through a perspective camera.
 - Every shadow is drawn once into a picture. Only its position and opacity change, so there's no live shadow pass.
 - Any other border, glow or lighting needs a reason. Separate objects with colour and paper, not outlines.
-- Corners: work images are prints, so they're square everywhere (`--radius-print`, `--radius-card`, both 0). Only the Close patches are rounded (`--radius-patch`).
+- Corners: work images are prints, so they're square everywhere (`--radius-print`, 0). Only the Close patches are rounded (`--radius-patch`).
 
 
 ## Handling
@@ -107,7 +106,7 @@ One hand moves everything on the desk, so things share how the hand moves and di
 - The player is a small portrait player in bright cyan-blue aluminium, twice as long as it is wide, with square-cut ends. Its screen sits in a black glass bezel near the top, above a chunky white ring. Only the ring's centre button works, and it plays or pauses. The screen shows the song name and artist and nothing else, off when the player is empty and dimmed while paused.
 - The discs are four small black records with grooves and no labels, each with a different muted centre colour, and each is one song. A disc slides into the slot in the player's top end with a click and its song plays. A new disc pushes out the one inside. A loaded disc's edge shows above the player, and clicking it ejects it. Discs are thrown around the sheet like the ID card and bounce off the player.
 - The player never moves. It leans a little towards the pointer so the light moves across the metal. Test tunes are made in code and titles are placeholders until Eklavya sends the songs.
-- Eklavya's coffee mug stands on the top-left corner of the opening view (`COFFEE_MUG_PLACE`). Its stain is a muted dried-coffee brown, never rust. It never moves, and it's solid: discs, the ID card and its strap, and prints on the paper stop against its side and the handle. A print carried over it rises `--mug-carry-clearance` above the rim. Let go with its middle `PRINT_RIM_MARGIN` inside the rim, it rests on the mug, bigger and with the rim shadow. Let go partly over the mug with less than that inside, it rests on the rim and tips off outwards, speeding up (`PRINT_TIP_*`), then drops to the paper once none of it is over the mug. Prints slide on after a flick and stop. A pointer or tap sloshes the coffee, and so does a disc, the ID card or a print hitting the side or coming down on the rim, harder the faster it came in (`MUG_IMPACT`, since 2026-11-22), ripples follow the pointer, and drawing round it stirs the latte art. The latte art is the banded bake (`scratch/texture-tools/make_latte_banded.py`): soft-edged tones with small light bubbles from a CC0 photo, and the white at 90%. Its shape is still traced from a watermarked stock photo, so it needs Eklavya's own latte photo before it ships (since 2026-11-20).
+- Eklavya's coffee mug stands on the top-left corner of the opening view (`COFFEE_MUG_PLACE`). Its stain is a muted dried-coffee brown, never rust. It never moves, and it's solid: discs, the ID card and its strap, and prints on the paper stop against its side and the handle. A print carried over it rises `--mug-carry-clearance` above the rim. Let go with its middle `PRINT_RIM_MARGIN` inside the rim, it rests on the mug, bigger and with the rim shadow. Let go partly over the mug with less than that inside, it rests on the rim and tips off outwards, speeding up (`PRINT_TIP_*`), then drops to the paper once none of it is over the mug. Prints slide on after a flick and stop. A pointer or tap sloshes the coffee, and so does a disc, the ID card or a print hitting the side or coming down on the rim, harder the faster it came in (`MUG_IMPACT`, since 2026-11-22), ripples follow the pointer, and drawing round it stirs the latte art. The latte art is a banded bake, made outside the repo: soft-edged tones with small light bubbles from a CC0 photo, and the white at 90%. Its shape is still traced from a watermarked stock photo, so it needs Eklavya's own latte photo before it ships (since 2026-11-20).
 - Hackathon wins show only exact, confirmed names, never a count. How they're shown is open.
 - Cursors say what a thing does: `pointer` on things that open (the prints, the player's body), `grab` on things that only move (the discs, the ID card, and the sheet itself), and the plain arrow on things that do neither (the mug). Touch screens keep the system cursor.
 - Nothing generic: no sticky notes, doodles, paperclips, torn scraps, masking tape, polaroids or ticket stubs. The one handwritten exception is the pen arrows to the work, which Eklavya asked for on 2026-11-26 (below).
@@ -133,7 +132,7 @@ One hand moves everything on the desk, so things share how the hand moves and di
 
 - Sizes are in `rem`, so everything follows the browser font size. `px` is only for hairlines.
 - Headings, the name and page margins (`--margin-x`, `clamp(1rem, 6vw, 5.5rem)`) grow with the screen through `clamp()`. Body text stays the same size.
-- Spacing is built from `--line` (`2rem`). Gaps between items on one line use `--space-inline`.
+- Spacing is built from `--line` (`2rem`).
 - Components use container queries. Page media queries are rare and use the `@custom-media` breakpoints in `tokens.css`.
 - Touch targets are at least `--target-min` (`2.75rem`). Hover-only effects sit behind `@media (hover: hover) and (pointer: fine)`.
 - Fixed things stay clear of notches with `env(safe-area-inset-*)`. Use `dvh`, not `vh`.

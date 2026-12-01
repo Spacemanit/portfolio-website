@@ -52,6 +52,7 @@ import {
   PLAYER_BUTTON_TRAVEL,
   PLAYER_CORNER,
   PLAYER_DARK_STUDIO,
+  PLAYER_CAMERA_DEPTH,
   PLAYER_FOV,
   PLAYER_GLASS_ROUGHNESS,
   PLAYER_MAX_BUFFER_PIXELS,
@@ -963,8 +964,8 @@ export async function mountMusicPlayer(canvas: HTMLCanvasElement, options: Optio
     camera.aspect = viewW / viewH;
     const distance = viewH / 2 / Math.tan(rad(PLAYER_FOV / 2));
     camera.position.set(viewX, viewY, distance);
-    camera.near = distance - 400;
-    camera.far = distance + 400;
+    camera.near = distance - PLAYER_CAMERA_DEPTH;
+    camera.far = distance + PLAYER_CAMERA_DEPTH;
     camera.updateProjectionMatrix();
     return true;
   }

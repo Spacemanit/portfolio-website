@@ -7,6 +7,9 @@ import type { Panel } from '../scripts/objects/desk';
 /** The camera's field of view in degrees, narrow like the ID card's, so the sheet looks flat. */
 export const PLAYER_FOV = 10;
 
+/** How far in front of and behind the player the camera sees, in sheet px, room for it lifted and leaning. */
+export const PLAYER_CAMERA_DEPTH = 400;
+
 /** The player lies a few degrees off straight, like something put down by hand. */
 export const PLAYER_ANGLE = -3;
 

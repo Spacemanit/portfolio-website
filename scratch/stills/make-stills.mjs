@@ -4,7 +4,7 @@
 // It starts `astro dev`, opens / in headless Chrome with a real GPU, waits for every object to
 // settle, then calls the dev-only hooks from src/scripts/objects/still.ts. It writes
 // src/assets/objects/stills/<name>.png and the boxes in src/data/desk-stills.json.
-// For another page, set STILLS_PATH (e.g. /test/overhaul) with STILLS_OUT and STILLS_JSON.
+// For another page, set STILLS_PATH (e.g. /test/desk) with STILLS_OUT and STILLS_JSON.
 import { spawn, execFileSync } from 'node:child_process';
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 
