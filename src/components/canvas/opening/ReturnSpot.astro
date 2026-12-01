@@ -1,0 +1,66 @@
+---
+// Coming back from a case study: the sheet goes back to the spot the visitor left, and the print
+// they opened is named for the browser's transition. Both run inline, as the page is read.
+import { CANVAS_RESTORE_KEY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE } from '../../../config/canvas';
+---
+
+<!--
+  Coming back from a case study, the sheet goes back to where the visitor was. This runs inline,
+  as the page is read, so the first frame already shows that spot. The canvas script runs later
+  and would otherwise paint the name first and then jump. It leaves a mark on the sheet so the
+  canvas script knows to keep the spot. Every other visit, reloads included, opens on the name,
+  which the sheet's CSS does on its own.
+-->
+<script is:inline define:vars={{ scale: CANVAS_SCALE, maxScale: CANVAS_TOUCH_MAX_SCALE, key: CANVAS_RESTORE_KEY }}>
+  (function () {
+    // The screen's own opening scale, set by ChooseComposition. The page's own
+    // `scale` is a const, so it goes in a new name.
+    var open = Number(getComputedStyle(document.documentElement).getPropertyValue('--opening-scale')) || scale;
+    var activation = window.navigation && navigation.activation;
+    var from = (activation && activation.from && activation.from.url) || document.referrer;
+    var entry = performance.getEntriesByType('navigation')[0];
+    if (!from || (entry && entry.type === 'reload')) return;
+    var url = new URL(from, location.href);
+    // The same test as PaperCover and ChooseComposition, so a link from another site's /work/
+    // page can't put the sheet back while the entrance plays.
+    if (url.origin !== location.origin || !/^\/work\//.test(url.pathname)) return;
+    var saved = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+    } catch (e) {}
+    if (!saved || !isFinite(saved.x) || !isFinite(saved.y)) return;
+    // A pinch is kept, as long as it's one this screen allows. canvas.ts uses the same rule.
+    var at = isFinite(saved.scale) ? Math.min(maxScale, Math.max(open, saved.scale)) : open;
+    var main = document.querySelector('[data-viewport]');
+    var sheet = document.querySelector('[data-sheet]');
+    // The spot is kept from the opening's middle, because the sheet is cut differently on each
+    // screen and the middle moves with it.
+    var css = getComputedStyle(document.documentElement);
+    var rem = parseFloat(css.fontSize) || 16;
+    saved.x += (Number(css.getPropertyValue('--opening-start-x')) || 0) * rem;
+    saved.y += (Number(css.getPropertyValue('--opening-start-y')) || 0) * rem;
+    sheet.dataset.restore = '';
+    sheet.style.transform =
+      'translate3d(' + (main.clientWidth / 2 - saved.x * at) + 'px, ' + (main.clientHeight / 2 - saved.y * at) + 'px, 0) scale(' + at + ')';
+  })();
+</script>
+<!--
+  Coming back from a case study, the browser shrinks its cover into the print it came from. That
+  needs the print named before the page first paints, which a deferred script can miss, so this
+  small script runs inline as the page is read. The name comes off when the transition ends,
+  because two prints with one name would cancel the next transition.
+-->
+<script is:inline>
+  addEventListener('pagereveal', (e) => {
+    const from = window.navigation?.activation?.from?.url;
+    const url = from && new URL(from);
+    const slug = url && url.origin === location.origin && url.pathname.match(/^\/work\/([^/]+)/)?.[1];
+    const named = [...document.querySelectorAll('[data-card-art] .image')].filter((i) => i.style.viewTransitionName);
+    if (!e.viewTransition) return named.forEach((i) => (i.style.viewTransitionName = ''));
+    if (slug && !named.length) {
+      const image = document.querySelector(`[data-card="${CSS.escape(slug)}"] [data-card-art] .image`);
+      if (image) named.push(image), (image.style.viewTransitionName = `work-${slug}`);
+    }
+    e.viewTransition.finished.finally(() => named.forEach((i) => (i.style.viewTransitionName = '')));
+  });
+</script>

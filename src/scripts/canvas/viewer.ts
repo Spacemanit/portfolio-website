@@ -220,7 +220,7 @@ export function createViewer(cards: CardLookup) {
 
   // Case studies are their own pages. The print that was clicked gets a view-transition name, so
   // the browser grows it into the case study's cover (which has the same name). Coming back is
-  // handled by the inline script at the end of index.astro, which has to run before first paint.
+  // handled by the inline script in ReturnSpot.astro, which has to run before first paint.
   const name = (slug: string) => `work-${slug}`;
   // The print a case study is opening from, from the click until the page is left or comes back.
   let leaving: HTMLAnchorElement | null = null;

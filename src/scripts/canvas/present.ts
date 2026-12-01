@@ -9,7 +9,7 @@
 // first frame by the time it lands slides in live. One that hasn't slides in as its still picture
 // (still.ts), and the live canvas fades in over it once it's ready. Without WebGL the picture stays.
 //
-// An inline script in index.astro decides whether this runs, before anything is painted: it adds
+// An inline script in ChooseComposition.astro decides whether this runs, before anything is painted: it adds
 // .is-presenting to <html>, which hides everything marked [data-present]. Coming back from a case
 // study it doesn't, so everything is already there, the objects as pictures until they've loaded.
 // Without JavaScript nothing is hidden, and if this script never runs, a CSS fallback shows the
@@ -313,7 +313,7 @@ export function createPresentation({ viewport, sheet, start, setDown }: Options)
         objects.forEach((obj) => mounts.push(mountObject(obj)));
         allMounted();
       };
-      // The prints wait for the paper cover too (index.astro), so they're set down on a finished
+      // The prints wait for the paper cover too (PaperCover.astro and LiftCover.astro), so they're set down on a finished
       // sheet rather than under the cover. It lifts well inside PRESENT_MAX_WAIT.
       const sheetShown = (window as Window & { sheetShown?: Promise<void> }).sheetShown;
       const cap = setTimeout(go, PRESENT_MAX_WAIT - performance.now());

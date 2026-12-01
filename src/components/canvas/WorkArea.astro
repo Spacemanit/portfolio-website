@@ -81,8 +81,8 @@ const prints = rows.flatMap((items, r) =>
 
 <!--
   On screens other than the one the layout was composed for, the whole section slides sideways to
-  stay the same distance from the screen's edge. The script at the top of <main> in index.astro
-  sets --product-dx and --brand-dx from HOME_LAYOUT in home-layout.ts.
+  stay the same distance from the screen's edge. ChooseComposition.astro sets
+  --product-dx and --brand-dx from HOME_LAYOUT in home-layout.ts.
 -->
 <section class="area" aria-labelledby={headingId} style={`--dx: var(--${area.id}-dx, 0)`}>
   <header class="head" data-present style={`--x: ${desk.middle}; --y: ${headingTop}`}>

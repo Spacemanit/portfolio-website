@@ -11,7 +11,31 @@
 // filter on a canvas keep the live filters.
 
 import { INK_BAKE_PAD, INK_MAX_PIXEL_RATIO, INK_REDRAW_DELAY } from '../../config/canvas';
-import { onTokensChange } from '../shared/tokens';
+import { onTokensChange, readNumber } from '../shared/tokens';
+
+/**
+ * SVG filter attributes can't read CSS variables, so the ink numbers are copied over from the
+ * tokens once at load. Strength runs 0 to 1 and texture size 1 to 10. Strength scales how far
+ * the edge is shoved and frayed and how thick the dark rim is. Texture size sets the fibre's grain.
+ */
+export function tuneInkFilters() {
+  const rim = readNumber('--ink-rim');
+  const mottle = readNumber('--ink-mottle');
+  for (const filter of document.querySelectorAll<SVGFilterElement>('[data-ink]')) {
+    const key = filter.dataset.ink!;
+    const s = readNumber(`--${key}-ink-strength`);
+    const size = readNumber(`--${key}-ink-size`);
+    const part = (name: string) => filter.querySelector(`[data-part="${name}"]`)!;
+    part('fibre').setAttribute('baseFrequency', (2.4 / size).toFixed(3));
+    part('rough').setAttribute('scale', (2.2 * s).toFixed(2));
+    part('spread').setAttribute('stdDeviation', (0.35 + 0.55 * s).toFixed(2));
+    part('fray').setAttribute('k3', (0.7 * s).toFixed(2));
+    part('fray').setAttribute('k4', (-0.35 * s).toFixed(2));
+    part('mottle').setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${(-2 * mottle).toFixed(2)} 0 0 0 ${(1 + 0.6 * mottle).toFixed(2)}`);
+    part('core').setAttribute('radius', (0.9 * s).toFixed(2));
+    part('rim').setAttribute('values', `0.45 0 0 0 0  0 0.45 0 0 0  0 0 0.45 0 0  0 0 0 ${rim.toFixed(2)} 0`);
+  }
+}
 
 /** Whether this browser can do everything the baking needs. */
 function canBake() {

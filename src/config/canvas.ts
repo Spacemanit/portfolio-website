@@ -63,7 +63,7 @@ export const CARD_SPRING = { stiffness: 420, damping: 24 };
 
 /**
  * On a cold load the sheet waits under a cover of plain paper until the paper tile has decoded
- * and the name, role and intro fonts have arrived, so it never shows half painted (index.astro).
+ * and the name, role and intro fonts have arrived, so it never shows half painted (LiftCover.astro).
  *   SHEET_COVER_MAX_WAIT   ms to wait at most, counted from when the page opened. On a slow
  *                          connection the cover lifts anyway, and the texture goes on once the
  *                          tile has decoded.
@@ -113,7 +113,7 @@ export const PRINT_TIP_ACCEL = 70;
 
 /**
  * Which 3D object on the sheet gets a press where they overlap, highest first. It follows the
- * drawing order in index.astro: the ID card's canvas comes after the music player's, so it lies on top.
+ * drawing order in DeskObjects.astro: the ID card's canvas comes after the music player's, so it lies on top.
  * The mug comes last because it never takes a press: a tap only sloshes it, and the sheet still pans.
  * The Figma badge lies under the card and over the player.
  */

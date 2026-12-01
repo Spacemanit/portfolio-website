@@ -93,7 +93,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   };
 
   // The sheet stays on its own GPU layer for good, through will-change in the CSS of each page
-  // that uses this (index.astro and test/index.astro), so panning only moves a picture that was drawn
+  // that uses this (Home.astro), so panning only moves a picture that was drawn
   // once. Switching the layer off between pans, as this used to,
   // made the browser redraw the whole sheet at the start of every pan, which is what stuttered.
   // The one time it must be redrawn is after a pinch changes the scale, or the text stays blurry
@@ -366,7 +366,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     try {
       const saved = options.restoreWhen && !options.restoreWhen() ? null : JSON.parse(sessionStorage.getItem(key) ?? 'null');
       if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-        // The inline restore script in index.astro clamps the pinch the same way, so nothing moves when this takes over.
+        // ReturnSpot.astro clamps the pinch the same way, so nothing moves when this takes over.
         if (Number.isFinite(saved.scale)) scale = Math.min(CANVAS_TOUCH_MAX_SCALE, Math.max(openScale, saved.scale));
         const o = origin();
         centreOn(saved.x + o.x, saved.y + o.y);

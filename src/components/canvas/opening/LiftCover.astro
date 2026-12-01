@@ -1,0 +1,46 @@
+---
+// Goes after the name block, since it reads the block to know which fonts to wait for.
+import { SHEET_COVER_MAX_WAIT } from '../../../config/canvas';
+---
+
+<!--
+  Lifts the cover put up in the head once the tile has decoded and the name block's three
+  faces have loaded, or after SHEET_COVER_MAX_WAIT. If that happens before the first paint, it
+  just goes, so a warm reload never shows it. Otherwise the sheet gets two frames to paint under it and
+  the cover fades. window.sheetShown settles when it's gone, and present.ts waits on it.
+-->
+<script is:inline define:vars={{ maxWait: SHEET_COVER_MAX_WAIT }}>
+  (function () {
+    var root = document.documentElement;
+    var shown;
+    window.sheetShown = new Promise(function (resolve) { shown = resolve; });
+    if (!root.classList.contains('is-covered')) return shown();
+    var painted = false;
+    requestAnimationFrame(function () { painted = true; });
+    var block = document.querySelector('[data-name-block]');
+    var fonts = Array.prototype.map.call(block.querySelectorAll('.t'), function (el) {
+      var cs = getComputedStyle(el);
+      return document.fonts.load(cs.fontStyle + ' ' + cs.fontWeight + ' 1em ' + cs.fontFamily, el.textContent.trim());
+    });
+    var done = false;
+    var lift = function () {
+      if (done) return;
+      done = true;
+      if (!painted) {
+        root.classList.remove('is-covered');
+        return shown();
+      }
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          root.classList.remove('is-covered');
+          // Read after the class is off, since the cover has no transition while it's up.
+          var cover = document.querySelector('.sheet-cover');
+          var duration = parseFloat(getComputedStyle(cover).transitionDuration) * 1000 || 0;
+          setTimeout(shown, duration);
+        });
+      });
+    };
+    setTimeout(lift, Math.max(0, maxWait - performance.now()));
+    Promise.all(fonts.concat(window.sheetTile)).then(lift, lift);
+  })();
+</script>
