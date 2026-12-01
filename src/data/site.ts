@@ -13,8 +13,8 @@ export const site = {
   linkedin: null as string | null, // full profile URL, e.g. https://www.linkedin.com/in/...
   // The two groups of work on the canvas. Where they sit is in src/config/canvas-layout.ts.
   areas: {
-    product: { heading: 'UI/UX', line: 'Apps and websites, designed screen by screen in Figma' },
-    brand: { heading: 'Branding', line: 'Logos, labels and identities for a drink and a pizza shop' },
+    product: { heading: 'UI/UX Design', line: 'Apps and websites, designed screen by screen in Figma' },
+    brand: { heading: 'Brand Design', line: 'Logos, labels and identities for a drink and a pizza shop' },
   },
   credits: [
     { label: 'Paper texture: Paper002 from ambientCG, CC0', href: 'https://ambientcg.com/view?id=Paper002' },

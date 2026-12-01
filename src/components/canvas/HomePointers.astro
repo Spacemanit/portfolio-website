@@ -65,8 +65,8 @@ const drawings = Object.fromEntries(
 
 // Homemade Apple's capital I joins the U, so "UI" in a note gets the role line's fix (RoleText.astro).
 const notes = {
-  product: { before: 'drag for U', after: ' work' },
-  brand: { before: 'drag for branding', after: '' },
+  product: { before: 'U', after: ' Design' },
+  brand: { before: 'Brand Design', after: '' },
 };
 
 // Material Symbols Rounded "swipe" (weight 400, outline), taken from the font as a path so the page
@@ -167,6 +167,7 @@ const swipe = 'M480 -860Q392 -860 311.0 -829.0Q230 -798 164 -740H250Q263 -740 27
       font-size: var(--pointer-note-size);
       line-height: 1;
       white-space: nowrap;
+      word-spacing: var(--pointer-note-word-space);
       -webkit-text-stroke: var(--pointer-note-thicken) currentColor;
       paint-order: stroke fill;
       filter: url('#ink-note');

@@ -404,6 +404,8 @@
        the paper's grain without turning bold. */
     --pointer-note-size: max(1.375rem, calc(1.1875rem / var(--opening-scale, 0.8)));
     --pointer-note-thicken: 0.012em;
+    /* Homemade Apple's word space is so narrow that "Brand Design" read as one word. */
+    --pointer-note-word-space: 0.25em;
     /* The phones' "drag with your finger" line, which stands in for the arrows there. 16px on screen. */
     --hint-size: calc(1rem / var(--opening-scale, 0.5));
     --duration-pointer-stroke: 650ms;
