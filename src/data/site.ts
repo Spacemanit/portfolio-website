@@ -4,9 +4,9 @@ export const site = {
   name: 'Eklavya Nathani',
   role: 'UI/UX Designer',
   description: 'Eklavya Nathani is a UI/UX designer in Kolkata who designs apps, websites and brand identities.',
-  // Drafted from the résumé on 2026-11-19, with the Kolkata and AI lines Eklavya asked for.
+  // Eklavya's wording from 2026-12-01.
   shortText:
-    "I'm based in Kolkata and study computer science at VIT Vellore. I design apps, websites and brand identities, and I love turning those designs into real components using AI.",
+    'A Computer Science Engineering student who loves designing intentional and intuitive experiences and bringing them to life with AI tools.',
   about: '[about me]',
   email: 'eklavya.nathani@gmail.com',
   resume: '/Eklavya-Nathani-Resume.pdf',
