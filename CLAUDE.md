@@ -26,7 +26,11 @@ Eklavya designs this site by hand. If it reads as an AI-generated website, it fa
 - Never add real facts (roles, dates, wins, numbers, project details). Use `[placeholders]` and lorem ipsum until Eklavya provides them. Eklavya writes the case studies.
 - Never hardcode design values in components. Colours, fonts, sizes, spacing, radii, shadows and durations live in `src/styles/tokens.css`. Behaviour numbers such as the canvas scale live in `src/config/`.
 - Build everything responsive: `rem` for sizes, `clamp()` for headings and margins, container queries for components, `px` only for hairlines.
-- The 3D objects (ID card, music player, mug, Figma badge) first show as saved still pictures, and the live 3D version fades in over them. The pictures don't update by themselves. Whenever an object's size, colour, position or disc layout changes, remake its picture in the same session, or the opening shows the old look and then jumps to the new one. The tool that remakes them is in the local-only `scratch/` folder.
+- The 3D objects (ID card, music player, mug, Figma badge) first show as saved still pictures, and the live 3D version fades in over them. The pictures don't update by themselves. Whenever an object's size, colour, position or disc layout changes, remake its picture in the same session, or the opening shows the old look and then jumps to the new one. The tool that remakes them is `scratch/stills/make-stills.mjs`.
+- Before building any designed thing, such as an object's print, a screen, a label or a logo, ask Eklavya for the artwork as an image or SVG. Never redraw a design by hand in code. Artwork goes in `designs/<object>/`.
+- Build new canvas objects and features on a test page such as `/test/desk`. Move them onto the home page only when Eklavya asks.
+- Keep browser checks headless and to one run. Don't open visible browser windows on Eklavya's screen. Eklavya tests on an Android phone in Fennec, a Firefox fork, through the Cloudflare preview.
+- Check phone layouts at the heights a phone really shows under its browser bars, about 360 to 412 wide by 560 to 780 tall, not 390x844. Measure each item's box with `getBoundingClientRect` and say plainly if anything touches or overlaps. The dark pill in dev screenshots is Astro's dev toolbar and isn't on the live site.
 - `/test` is a permanent tuning page. Never delete it or its data files.
 - Write code comments like a person explaining why, in plain sentences. Skip comments that restate the code.
 - Never credit Claude, Anthropic or any AI tool anywhere: commits, PRs, code or docs. No Co-Authored-By lines.
@@ -38,5 +42,5 @@ Eklavya designs this site by hand. If it reads as an AI-generated website, it fa
 - Never commit or push to `prod`. Changes reach it only through a pull request from `dev`, merged when Eklavya asks.
 - One commit per meaningful change, such as a feature, a fix or a content update.
 - Commit messages: a short subject in sentence case and the imperative, such as "Add pan and zoom to the canvas", and a body only when the reason isn't obvious. No prefixes like "feat:" and no emoji.
-- Only the website build, `CLAUDE.md` and `README.md` go to GitHub. `notes/`, `scratch/`, `designs/` and `.claude/` stay local through `.gitignore`. Add anything new that isn't part of the build to `.gitignore`.
+- Everything goes to GitHub, including `notes/`, `scratch/`, `designs/` and the project skills in `.claude/skills/`, so Eklavya can clone the repo on another machine and carry on. Only build output, `node_modules/`, secrets and `.claude/settings.local.json` stay out through `.gitignore`. Keep single files under 50 MB.
 - Stage files by explicit path, never `git add -A` or `git add .`.
