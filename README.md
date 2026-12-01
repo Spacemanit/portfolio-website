@@ -56,7 +56,10 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
     │   └── textures/              The canvas paper tile and the deckle edge
     ├── components/
     │   ├── canvas/                Home (the whole home sheet, shared with /test), HomePointers, HomeActions,
-    │   │                          WorkArea, WorkCard, WorkViewer (the full-screen view), ResumeSheet, ResumeView
+    │   │                          WorkArea, WorkCard, WorkViewer (the full-screen view), ResumeSheet, ResumeView,
+    │   │                          InkFilters (the ink's SVG filters), DeskObjects (the 3D objects' stills and canvases)
+    │   │   └── opening/           The home page's inline scripts: the paper cover and its lift, the composition
+    │   │                          for the screen, the sheet fit, and the return to the visitor's spot
     │   └── shared/                RoleText (the "UI/UX Designer" line), WorkHead (the top of an opened work)
     ├── config/                    Behaviour numbers that aren't design tokens
     │   ├── canvas.ts              Scale, touch zoom, momentum, the opening, card lift and springs
@@ -83,8 +86,10 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
     │   ├── canvas/                The sheet and the work: panning, dragging prints, the opening, the ink,
-    │   │                          desk physics, the full-screen view and the résumé view
-    │   ├── objects/               The 3D desk objects, one file each, on a shared base (desk-object.ts)
+    │   │                          desk physics, the full-screen view, the résumé view, loading the 3D
+    │   │                          objects (desk-objects.ts) and the reload after a resize (recompose.ts)
+    │   ├── objects/               The 3D desk objects and their shared code (see "How the code is built" in
+    │   │                          notes/idea-board.md)
     │   ├── sound/                 The audio context and the music player's playback
     │   └── shared/                Reading tokens in scripts, print sizes, the résumé pages
     └── styles/

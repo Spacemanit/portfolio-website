@@ -8,7 +8,9 @@ description: Lessons from building the 3D objects that lie on the canvas paper (
 ## Start from the code
 
 - `src/scripts/objects/desk-object.ts` is the shared host. It owns the renderer, pixel ratio, buffer limits, frame loop, adaptive resolution, pinch handling, lost context and the still-picture hook. Use it. Don't write a second renderer setup.
-- `src/scripts/objects/desk.ts` has the helpers: `blurredFill`, `studioEnvironment`, the sun and its shadow, and `onSheetPress`, which decides who gets a press when objects overlap.
+- `src/scripts/objects/desk.ts` has the helpers: `blurredFill`, `studioEnvironment`, the sun and its shadow, `onSheetPress`, which decides who gets a press when objects overlap, `onSheetResize`, which runs a callback when the sheet changes size, and `wrap`, which wraps an angle to -π..π.
+- An object that can be thrown builds on three shared files: `view-box.ts` keeps the canvas a box round the object and maps pointers onto the paper, `drag.ts` picks up, carries and throws (`throwSpeed`, `lean`, `hoverLean`, `stepSprings`, `land`), and `glide.ts` slides it after a throw.
+- Put a new object's meshes and textures in its parts folder (the layout is in `notes/idea-board.md`) and keep the main file for behaviour.
 - Copy the closest existing object and change it. The ID card has the strap physics, the music player has metal and an instanced disc stack, the badge has enamel.
 
 ## Before writing code
@@ -35,7 +37,7 @@ description: Lessons from building the 3D objects that lie on the canvas paper (
 - A leaning object must rise by its lowest corner's depth (`clearance` in `figma-badge.ts` and `music-player.ts`), or the shadow floor cuts a hard line across it.
 - Keep the grab offset so the object doesn't jump to centre under the pointer. Take the throw speed from the pointer's last ~80 ms, not from the physics.
 - Held off-centre, turn the object a little each step towards trailing the hand. Snapping the angle made it twitch, and carrying the speed over made it whirl.
-- Straps (see `step()` in `id-card.ts`): the tape goes slack instead of pushing, bending is limited by angle at each joint, it springs back only while pulled, and it rolls onto its edge where it curves. The edge roll was Eklavya's idea and it's what made the strap look real. Physics engines add tens to hundreds of KB and none gave a good strap.
+- Straps (see `step()` in `id-card.ts`, and `id-card/strap.ts` for the ribbon mesh and its edge roll): the tape goes slack instead of pushing, bending is limited by angle at each joint, it springs back only while pulled, and it rolls onto its edge where it curves. The edge roll was Eklavya's idea and it's what made the strap look real. Physics engines add tens to hundreds of KB and none gave a good strap.
 - Reduced motion snaps the springs and drops lean, throw and strap momentum.
 
 ## Traps that already bit
