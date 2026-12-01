@@ -25,9 +25,10 @@ export function createPrints(viewport: HTMLElement, sheet: HTMLElement, state: (
   // Raising the hint only matters once the pinch has stopped, so this waits for the sheet to hold still.
   let timer = 0;
   const sharpenNow = () => {
-    if (state().scale <= PRINT_SHARPEN.scale) return;
-    // A composition can draw its prints bigger than their laid-out width (--work-scale).
+    // A composition can draw its prints bigger than their laid-out width (--work-scale), so they
+    // outgrow their file at a smaller pinch.
     const work = Number(getComputedStyle(document.documentElement).getPropertyValue('--work-scale')) || 1;
+    if (state().scale * work <= PRINT_SHARPEN.scale) return;
     for (const img of images) {
       if ('sharp' in img.dataset || !near(img, PRINT_SHARPEN.margin)) continue;
       img.dataset.sharp = '';

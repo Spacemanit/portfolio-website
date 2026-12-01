@@ -14,7 +14,7 @@
 // and when, across the phone sizes, the name, intro or prints don't keep the same share of the
 // screen's width (they may differ by at most SPREAD), which is what the old per-text floors broke.
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 
 const BASE = process.env.DEV_URL || 'http://localhost:4321';
 const PAGE = process.env.PAGE || '/';
@@ -26,7 +26,23 @@ const PHONES = [[360, 560], [360, 640], [375, 667], [390, 700], [412, 780], [412
 const OTHERS = [[768, 1024, true], [1024, 768, true], [1440, 900, false], [1920, 1080, false]];
 
 const port = 9300 + Math.floor(Math.random() * 400);
-const chrome = spawn('chromium', ['--headless=new', `--remote-debugging-port=${port}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--user-data-dir=/tmp/layout-check-${port}`, 'about:blank'], { stdio: 'ignore' });
+const profile = `/tmp/layout-check-${port}`;
+const chrome = spawn('chromium', ['--headless=new', `--remote-debugging-port=${port}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+// However the run ends, even on a crash, Chromium is stopped and its profile removed, so failed
+// runs don't leave browsers holding ports.
+process.on('exit', () => {
+  chrome.kill('SIGKILL');
+  // Chromium can still be writing to its profile for a moment after the kill.
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch {
+    // A leftover folder in /tmp does no harm.
+  }
+});
+process.on('uncaughtException', (err) => {
+  console.error(err);
+  process.exit(1);
+});
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws;
 for (let i = 0; i < 50 && !ws; i++) {
@@ -36,6 +52,10 @@ for (let i = 0; i < 50 && !ws; i++) {
   } catch {
     await sleep(200);
   }
+}
+if (!ws) {
+  console.error('Chromium did not start in time.');
+  process.exit(1);
 }
 await new Promise((r) => (ws.onopen = r));
 let id = 0;
@@ -131,7 +151,12 @@ for (const [w, h, touch = true] of [...PHONES.map((p) => [...p, true]), ...OTHER
     writeFileSync(`/tmp/layout-check-shots/${w}x${h}.png`, Buffer.from(shot.result.data, 'base64'));
   }
 }
-chrome.kill();
+// Wait for Chromium to stop before the exit handler removes its profile, or the folder is
+// still being written to.
+await new Promise((r) => {
+  chrome.once('exit', r);
+  chrome.kill();
+});
 
 const problems = [...problems0];
 const f = (n) => (n == null ? '-' : n.toFixed(1));

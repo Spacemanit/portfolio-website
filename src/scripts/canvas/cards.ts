@@ -34,6 +34,8 @@ import { Spring } from './spring';
 
 interface CanvasControl {
   state: () => { scale: number };
+  pointerCount: () => number;
+  dropPointer: (id: number) => void;
 }
 
 interface Card {
@@ -131,6 +133,9 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
   };
   measure();
   new ResizeObserver(measure).observe(sheet);
+  // The home page places its phone stack again once the fonts load, which moves prints without
+  // resizing the sheet (FitSheet.astro).
+  window.addEventListener('home-placed', measure);
 
   // A print's middle may not leave the sheet, so it can't be lost past the edge.
   const bounds = (c: Card) => ({ minX: -c.cx, maxX: sheetW - c.cx, minY: -c.cy, maxY: sheetH - c.cy });
@@ -417,6 +422,8 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       }
 
       const touch = e.pointerType === 'touch';
+      // A finger landing while another is already on the sheet is the second half of a pinch.
+      if (touch && canvas.pointerCount() > 0) return;
       const id = e.pointerId;
       const startX = e.clientX;
       const startY = e.clientY;
@@ -439,6 +446,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         b = bounds(c);
         r = rem();
         el.setPointerCapture(id);
+        canvas.dropPointer(id);
         lift(c);
       };
 
@@ -485,8 +493,18 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       };
 
       // A second finger means a pinch, so a press that hasn't lifted the card yet is off.
+      // The finger joins the pinch instead, and lifting it afterwards mustn't open the print.
       const other = (ev: PointerEvent) => {
-        if (ev.pointerId !== id && state === 'waiting') end();
+        if (ev.pointerId === id || state !== 'waiting') return;
+        end();
+        const lifted = (u: PointerEvent) => {
+          if (u.pointerId !== id) return;
+          swallowClickUntil = performance.now() + 100;
+          window.removeEventListener('pointerup', lifted);
+          window.removeEventListener('pointercancel', lifted);
+        };
+        window.addEventListener('pointerup', lifted);
+        window.addEventListener('pointercancel', lifted);
       };
 
       const end = () => {

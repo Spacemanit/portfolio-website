@@ -158,6 +158,8 @@ export function createDeskObject(spec: DeskObjectSpec): DeskObject {
   // The opening moves the canvas with a CSS transition, and a box read partway through it is wrong.
   canvas.addEventListener('transitionend', () => (box = null));
   window.addEventListener('resize', () => (box = null));
+  // The home page moves things once its fonts load, without a resize (FitSheet.astro).
+  window.addEventListener('home-placed', () => (box = null));
   window.addEventListener('scroll', () => (box = null), { capture: true, passive: true });
 
   let quietUntil = 0;

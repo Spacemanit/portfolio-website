@@ -51,6 +51,8 @@ import { HOME_MARGIN, HOME_OVERREACH } from '../../../config/home-layout';
       document.fonts.ready.then(function () {
         o.measure();
         o.place(o.start);
+        // The prints and 3D objects keep where they measured themselves, so tell them.
+        window.dispatchEvent(new Event('home-placed'));
       });
     }
   })();

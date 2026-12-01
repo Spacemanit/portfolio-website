@@ -618,7 +618,7 @@
   /* One-scale sizing (data-sizing="one", on the home page since 2026-12-02). Every size on the sheet is one rem value
      per composition, with no smallest size on screen, so the whole opening scales as one picture
      and each screen of a type keeps the same proportions. The smallest sizes on screen are kept by
-     the layout check (scratch/layout-check) instead, at the smallest screen of each type.
+     the layout check (scripts/check-layout.mjs, `npm run check:layout`) instead, at the smallest screen of each type.
      On laptops, tablets and narrow windows only the name, role and intro change, to about what a
      1920px screen shows on the home page. The slips, the arrows' notes and the captions keep the
      home page's sizes there: set on the sheet, they came out larger on screen than on the home

@@ -189,7 +189,10 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   );
 
   // Pointer events cover mouse, pen and touch in one go. Two fingers pan by their midpoint.
-  const pointers = new Map<number, { x: number; y: number; touch: boolean }>();
+  // A finger on a card is noted too (`onCard`) but never pans alone, since cards.ts drags the card
+  // with it. It's only there so a second finger makes a pinch: a print is two thirds of a phone's
+  // width, so a pinch often starts on one. cards.ts drops the finger here once it lifts the card.
+  const pointers = new Map<number, { x: number; y: number; touch: boolean; onCard: boolean }>();
   let samples: { t: number; dx: number; dy: number }[] = [];
 
 
@@ -201,10 +204,12 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     // A 3D object on the sheet, such as the ID card, cancels the press it takes for itself. It
     // still reaches here so the glide above stops under it.
     if (e.defaultPrevented) return;
-    // A press on a card, by finger or mouse, drags the card, so the sheet leaves it alone.
-    if ((e.target as Element).closest(CANVAS_NO_PAN)) return;
-    viewport.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' });
+    // A press on a card drags the card, so the sheet doesn't pan with it.
+    const blocker = (e.target as Element).closest(CANVAS_NO_PAN);
+    const onCard = e.pointerType === 'touch' && !!blocker?.matches('[data-card]');
+    if (blocker && !onCard) return;
+    if (!onCard) viewport.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', onCard });
     samples = [];
     viewport.classList.add('is-panning');
   });
@@ -214,6 +219,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     if (!prev) return;
 
     if (pointers.size === 1) {
+      if (prev.onCard) return;
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
@@ -368,6 +374,14 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   return {
     recentre,
+    /** How many pointers the sheet is following. A finger that lands while one is down pinches. */
+    pointerCount: () => pointers.size,
+    /** Stop following this pointer, with no glide afterwards. A card calls it when it lifts. */
+    dropPointer: (id: number) => {
+      if (!pointers.delete(id)) return;
+      samples = [];
+      if (pointers.size === 0) viewport.classList.remove('is-panning');
+    },
     remeasure: () => {
       measure();
       set(x, y);
