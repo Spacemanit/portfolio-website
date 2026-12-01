@@ -93,7 +93,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   };
 
   // The sheet stays on its own GPU layer for good, through will-change in the CSS of each page
-  // that uses this (index.astro and test.astro), so panning only moves a picture that was drawn
+  // that uses this (index.astro and test/index.astro), so panning only moves a picture that was drawn
   // once. Switching the layer off between pans, as this used to,
   // made the browser redraw the whole sheet at the start of every pan, which is what stuttered.
   // The one time it must be redrawn is after a pinch changes the scale, or the text stays blurry

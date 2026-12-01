@@ -2,7 +2,7 @@
 // in src/styles/tokens.css. Shares are of the player's width, length or thickness, or the disc's
 // size, as each comment says, so the whole thing scales with the tokens.
 
-import type { Panel } from '../scripts/interactive/desk';
+import type { Panel } from '../scripts/objects/desk';
 
 /** The camera's field of view in degrees, narrow like the ID card's, so the sheet looks flat. */
 export const PLAYER_FOV = 10;

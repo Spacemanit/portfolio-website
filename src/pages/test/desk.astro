@@ -85,8 +85,8 @@ const scales = { desktop: CANVAS_SCALE, phone: OPENING_FIT.minScale };
 </Base>
 
 <script>
-  import { createCards } from '../../scripts/interactive/cards';
-  import { createResumeView } from '../../scripts/interactive/resume';
+  import { createCards } from '../../scripts/canvas/cards';
+  import { createResumeView } from '../../scripts/canvas/resume';
   import { TRACKS } from '../../data/music';
 
   const STORE = 'desk-test-values';
@@ -172,16 +172,16 @@ const scales = { desktop: CANVAS_SCALE, phone: OPENING_FIT.minScale };
   const controls = document.querySelector<HTMLElement>('[data-player-controls]')!;
   const status = document.querySelector<HTMLElement>('[data-player-status]')!;
   const fronts = { front: card.dataset.front ?? '', strap: card.dataset.strap ?? '' };
-  import('../../scripts/interactive/figma-badge')
+  import('../../scripts/objects/figma-badge')
     .then(({ mountFigmaBadge }) => mountFigmaBadge(badge, { view, place: places.badge }))
     .catch((e) => {
       console.error(e);
       badge.hidden = true;
     });
-  import('../../scripts/interactive/id-card')
+  import('../../scripts/objects/id-card')
     .then(({ mountIdCard }) => mountIdCard(card, { ...fronts, view, place: places.card }))
     .catch(() => (card.hidden = true));
-  import('../../scripts/interactive/music-player')
+  import('../../scripts/objects/music-player')
     .then(({ mountMusicPlayer }) => mountMusicPlayer(player, { view, place: places.player, tracks: TRACKS, controls, status }))
     .catch(() => (player.hidden = true));
 </script>

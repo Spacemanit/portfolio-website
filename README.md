@@ -16,7 +16,7 @@ npm run preview   # serve dist/ locally
 npm run check     # token check, then type-check .astro and .ts files
 ```
 
-`npm run check` fails if a component has a raw hex colour or if the theme colour in `src/config/site.ts` doesn't match `--paper` in `tokens.css`.
+`npm run check` fails if a component has a raw hex colour or if the theme colour in `src/config/theme.ts` doesn't match `--paper` in `tokens.css`.
 
 ## Branches and deploying
 
@@ -40,41 +40,49 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
 ├── scripts/check-tokens.mjs       The token check in npm run check
 ├── public/
 │   ├── Eklavya-Nathani-Resume.pdf The résumé download
+│   ├── _headers, _redirects       Cloudflare caching rules and old-address redirects
 │   ├── favicon.svg
 │   └── textures/                  Paper textures kept from the old /test tuner
 └── src/
     ├── assets/
+    │   ├── fonts/                 The Homemade Apple subset
+    │   ├── objects/               Art for the 3D objects, and stills/ (their saved opening pictures)
     │   ├── projects/              Project images, one folder per project, optimised at build time
     │   ├── resume/                The résumé's pages as SVGs, made from the PDF
-    │   └── textures/              The canvas paper tile
+    │   └── textures/              The canvas paper tile and the deckle edge
     ├── components/
-    │   ├── canvas/                Home (the whole home sheet, shared with /test), HomePointers and HomeActions
-    │   │                          (on /test so far), WorkArea, WorkCard, WorkViewer (the full-screen view),
-    │   │                          ResumeSheet, ResumeView
+    │   ├── canvas/                Home (the whole home sheet, shared with /test), HomePointers, HomeActions,
+    │   │                          WorkArea, WorkCard, WorkViewer (the full-screen view), ResumeSheet, ResumeView
     │   └── shared/                RoleText (the "UI/UX Designer" line), WorkHead (the top of an opened work)
-    ├── config/
-    │   ├── canvas.ts              Canvas behaviour: the 80% scale, the touch zoom limit, momentum, card lift and springs
-    │   ├── canvas-layout.ts       The work sections, the rows of prints and their sizes
+    ├── config/                    Behaviour numbers that aren't design tokens
+    │   ├── canvas.ts              Scale, touch zoom, momentum, the opening, card lift and springs
+    │   ├── canvas-layout.ts       The work sections, the rows of prints, and the desk objects' places on /test/desk
     │   ├── home-layout.ts         The home page's composition for each type of screen
-    │   └── site.ts                The theme colour
+    │   ├── handling.ts            How a dragged or thrown thing tilts and leans
+    │   ├── desk-objects.ts        Shared settings for the 3D objects
+    │   ├── id-card.ts, coffee-mug.ts, figma-badge.ts, music-player.ts   One file per 3D object
+    │   └── theme.ts               The browser bar colour
     ├── content.config.ts          The projects collection and its fields
     ├── content/projects/          One file per project. Case studies are .mdx
     ├── data/
     │   ├── site.ts                Name, role, email, links, work area headings, credits
-    │   ├── test-fonts.json        Fonts from the old /test tuner, kept
-    │   └── test-papers.json       Paper colours and textures from the old /test tuner, kept
+    │   ├── desk-stills.json       Where each still picture sits, written by the stills tool
+    │   ├── music.ts               The player's tracks (on /test/desk)
+    │   └── test-fonts.json, test-papers.json   Kept from the old /test tuner
     ├── layouts/
     │   ├── Base.astro             The HTML shell
     │   └── CaseStudy.astro        A plain reading page for case studies, until the new layout
     ├── pages/
     │   ├── index.astro            The canvas
-    │   ├── test.astro             The home page plus whatever is being tried before it goes there. It ships with the site
+    │   ├── test/index.astro       The home page plus whatever is being tried before it goes there. It ships with the site
     │   ├── test/desk.astro        Tuning page for the desk objects, including the music player
     │   └── work/[slug].astro      One page per case study
     ├── scripts/
-    │   ├── interactive/           canvas.ts (panning, keys, pinch), cards.ts (drag and drop),
-    │   │                          spring.ts, viewer.ts (the full-screen view)
-    │   └── shared/                tokens.ts (read tokens in scripts)
+    │   ├── canvas/                The sheet and the work: panning, dragging prints, the opening, the ink,
+    │   │                          desk physics, the full-screen view and the résumé view
+    │   ├── objects/               The 3D desk objects, one file each, on a shared base (desk-object.ts)
+    │   ├── sound/                 The audio context and the music player's playback
+    │   └── shared/                Reading tokens in scripts, print sizes, the résumé pages
     └── styles/
         ├── global.css             The cascade layer order, and the page turn into case studies
         ├── tokens.css             Every colour, font, size, space and duration

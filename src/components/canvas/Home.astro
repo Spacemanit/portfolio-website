@@ -7,17 +7,17 @@
 // It's a component so /test can show exactly the same sheet. Things still being tried on /test are
 // switched on there by props, and the home page leaves them off until they're settled.
 import Base from '../../layouts/Base.astro';
-import RoleText from '../../components/shared/RoleText.astro';
+import RoleText from '../shared/RoleText.astro';
 import HomePointers from './HomePointers.astro';
 import HomeActions from './HomeActions.astro';
 import { site } from '../../data/site';
 import { CANVAS_AREAS, type AreaPlace } from '../../config/canvas-layout';
 import { HOME_LAYOUT, HOME_MARGIN, HOME_METRICS, HOME_OVERREACH, HOME_SCALE, HOME_START, type Axis } from '../../config/home-layout';
 import { CANVAS_RESTORE_KEY, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, OPENING_RELOAD_KEY, SHEET_COVER_MAX_WAIT } from '../../config/canvas';
-import WorkArea from '../../components/canvas/WorkArea.astro';
-import WorkViewer from '../../components/canvas/WorkViewer.astro';
-import ResumeSheet from '../../components/canvas/ResumeSheet.astro';
-import ResumeView from '../../components/canvas/ResumeView.astro';
+import WorkArea from './WorkArea.astro';
+import WorkViewer from './WorkViewer.astro';
+import ResumeSheet from './ResumeSheet.astro';
+import ResumeView from './ResumeView.astro';
 import cardFront from '../../assets/objects/id-card-front.webp?url';
 import cardStrap from '../../assets/objects/lanyard-print.webp?url';
 import latte from '../../assets/objects/latte-banded.webp?url';
@@ -245,7 +245,7 @@ const still = (name: keyof typeof stills) => {
     </script>
     <!--
       A fresh visit opens on the name alone, and the work is set down once it has loaded
-      (src/scripts/interactive/present.ts). This runs before the sheet is read, so the work is
+      (src/scripts/canvas/present.ts). This runs before the sheet is read, so the work is
       hidden from the very first paint. Coming back from a case study or after turning a phone, everything is already there,
       under the same rules the restore script below uses. A link to a work (#wivme) skips it too,
       since that work opens full screen straight away.
@@ -452,17 +452,17 @@ const still = (name: keyof typeof stills) => {
 </Base>
 
 <script>
-  import { createCanvas } from '../../scripts/interactive/canvas';
-  import { createCards } from '../../scripts/interactive/cards';
-  import { createViewer } from '../../scripts/interactive/viewer';
-  import { createResumeView } from '../../scripts/interactive/resume';
-  import { createInk } from '../../scripts/interactive/ink';
-  import { createPresentation } from '../../scripts/interactive/present';
-  import { createPrints } from '../../scripts/interactive/prints';
+  import { createCanvas } from '../../scripts/canvas/canvas';
+  import { createCards } from '../../scripts/canvas/cards';
+  import { createViewer } from '../../scripts/canvas/viewer';
+  import { createResumeView } from '../../scripts/canvas/resume';
+  import { createInk } from '../../scripts/canvas/ink';
+  import { createPresentation } from '../../scripts/canvas/present';
+  import { createPrints } from '../../scripts/canvas/prints';
   import { readNumber } from '../../scripts/shared/tokens';
   import { CANVAS_RESTORE_KEY, CANVAS_SCALE, OPENING_RELOAD_KEY } from '../../config/canvas';
   import { HOME_CARD_ANGLE, HOME_LAYOUT, HOME_RECOMPOSE, HOME_START } from '../../config/home-layout';
-  import { setMugPlace } from '../../scripts/interactive/physics';
+  import { setMugPlace } from '../../scripts/canvas/physics';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
   const sheet = document.querySelector<HTMLElement>('[data-sheet]')!;
@@ -591,7 +591,7 @@ const still = (name: keyof typeof stills) => {
       arrive: 'slide' as const,
       canvas: document.querySelector<HTMLCanvasElement>('[data-id-card]'),
       load: (canvas: HTMLCanvasElement) =>
-        import('../../scripts/interactive/id-card').then(({ mountIdCard }) =>
+        import('../../scripts/objects/id-card').then(({ mountIdCard }) =>
           mountIdCard(canvas, {
             front: canvas.dataset.front ?? '',
             strap: canvas.dataset.strap ?? '',
@@ -607,7 +607,7 @@ const still = (name: keyof typeof stills) => {
       arrive: 'set-down' as const,
       canvas: document.querySelector<HTMLCanvasElement>('[data-figma-badge]'),
       load: (canvas: HTMLCanvasElement) =>
-        import('../../scripts/interactive/figma-badge').then(({ mountFigmaBadge }) => mountFigmaBadge(canvas, { view, place: places.figmaBadge })),
+        import('../../scripts/objects/figma-badge').then(({ mountFigmaBadge }) => mountFigmaBadge(canvas, { view, place: places.figmaBadge })),
       also: [],
     },
     {
@@ -615,7 +615,7 @@ const still = (name: keyof typeof stills) => {
       arrive: 'set-down' as const,
       canvas: document.querySelector<HTMLCanvasElement>('[data-coffee-mug]'),
       load: (canvas: HTMLCanvasElement) =>
-        import('../../scripts/interactive/coffee-mug').then(({ mountCoffeeMug }) =>
+        import('../../scripts/objects/coffee-mug').then(({ mountCoffeeMug }) =>
           mountCoffeeMug(canvas, { view, place: places.coffeeMug, latte: canvas.dataset.latte ?? '' }),
         ),
       also: [],

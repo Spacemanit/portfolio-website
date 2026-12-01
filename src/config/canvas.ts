@@ -71,7 +71,7 @@ export const CARD_SPRING = { stiffness: 420, damping: 24 };
 export const SHEET_COVER_MAX_WAIT = 2000;
 
 /**
- * The opening on a first visit (src/scripts/interactive/present.ts). The name shows on its own
+ * The opening on a first visit (src/scripts/canvas/present.ts). The name shows on its own
  * while the prints decode and the ID card draws its first frame, then everything is set down.
  *   PRESENT_MAX_WAIT   ms to wait at most. Anything not ready by then lands on its own later.
  *   PRESENT_STAGGER    ms between one print landing and the next, from the name outwards.
@@ -123,7 +123,7 @@ export const SHEET_PRESS_ORDER = { idCard: 3, figmaBadge: 2, musicPlayer: 1, cof
 export const CANVAS_NO_PAN = 'a, button, input, select, textarea, label, summary, [data-select], [data-no-pan]';
 
 /**
- * The ink on the name, role and intro is drawn once into a picture (src/scripts/interactive/ink.ts).
+ * The ink on the name, role and intro is drawn once into a picture (src/scripts/canvas/ink.ts).
  * It gets at most this many image pixels per CSS px, which is sharp on any phone and keeps the
  * picture's memory small.
  */

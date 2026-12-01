@@ -439,7 +439,7 @@
          offset  the height × --shadow-length, away from the sun (down and a little right)
          blur    --shadow-blur, plus --shadow-soften for each px of height, so higher is softer
          colour  --shadow-color, the warm black of the text
-       Scripts get it from sunShadow() in src/scripts/interactive/desk.ts. CSS gets the lifted
+       Scripts get it from sunShadow() in src/scripts/objects/desk.ts. CSS gets the lifted
        print's below. --shadow-length is under 1 so shadows sit close, as on a lit desk, rather
        than as long as a low sun would make them. */
     --sun-x: -0.2;
@@ -587,7 +587,7 @@
     --delay-close-paper: 100ms;
 
     /* The first visit opens on the name alone, then the prints are set down on the paper
-       (src/scripts/interactive/present.ts). Each one fades in over this time as it lands. */
+       (src/scripts/canvas/present.ts). Each one fades in over this time as it lands. */
     --duration-present-fade: 180ms;
     /* The 3D objects come in last, each sliding this far, over this long, before it stops, like a
        light throw. */

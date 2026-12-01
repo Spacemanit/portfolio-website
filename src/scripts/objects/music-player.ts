@@ -16,8 +16,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Spring } from './spring';
-import { impact, mugFootprint, mugSolid, pushCircleOffCircle } from './physics';
+import { Spring } from '../canvas/spring';
+import { impact, mugFootprint, mugSolid, pushCircleOffCircle } from '../canvas/physics';
 import { createDeskObject } from './desk-object';
 import { DRAG_TILT_FADE, DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, HOVER_LEAN, THROW_WINDOW } from '../../config/handling';
 import { sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, TurningShadow, type SheetView } from './desk';

@@ -2,7 +2,7 @@
 // src/styles/tokens.css. Shares are of the mug's rim diameter or height, as each comment says, so
 // the whole mug scales with the two tokens.
 
-import type { Panel } from '../scripts/interactive/desk';
+import type { Panel } from '../scripts/objects/desk';
 
 /** The camera's field of view in degrees, narrow like the other objects', so the sheet looks flat. */
 export const MUG_FOV = 10;

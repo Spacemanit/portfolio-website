@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { createDeskObject } from './desk-object';
 import { blurredFill, loadImage, sheetCursor, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, type SheetView } from './desk';
-import type { Impact } from './physics';
+import type { Impact } from '../canvas/physics';
 import { readLength, readNumber, readValue } from '../shared/tokens';
 import { CANVAS_NO_PAN, SHEET_PRESS_ORDER } from '../../config/canvas';
 import { STUDIO_SIZE } from '../../config/desk-objects';

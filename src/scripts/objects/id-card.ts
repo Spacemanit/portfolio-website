@@ -15,12 +15,12 @@
 // down at that box.
 
 import * as THREE from 'three';
-import { Spring } from './spring';
+import { Spring } from '../canvas/spring';
 import { createDeskObject } from './desk-object';
 import { DRAG_TILT_FADE, DRAG_TILT_MAX, DRAG_TILT_PER_SPEED, HOVER_LEAN, THROW_WINDOW } from '../../config/handling';
 import { loadImage, roundedRect, sheetCursor, shadowTexture, sheetReady, studioEnvironment, sun as sunDirection, sunShadow, shadowRule, splitAlpha, TurningShadow, type Panel, type SheetView } from './desk';
 import { readLength, readNumber, readValue, type Shadow } from '../shared/tokens';
-import { impact, mugFootprint, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from './physics';
+import { impact, mugFootprint, mugSolid, pushBoxOffCircle, pushCircleOffCircle } from '../canvas/physics';
 import { CANVAS_NO_PAN, CARD_DRAG_THRESHOLD, CARD_SPRING, SHEET_PRESS_ORDER } from '../../config/canvas';
 import { STUDIO_SIZE } from '../../config/desk-objects';
 import {
