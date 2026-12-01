@@ -33,8 +33,13 @@ interface Props {
   pointers?: boolean;
   /** The Résumé and LinkedIn slips under the intro. Only on /test so far. */
   actions?: boolean;
+  /**
+   * The intro printed into the paper's grain as live text, instead of baked ink. Only on /test
+   * so far, to compare.
+   */
+  printIntro?: boolean;
 }
-const { title = `${site.name}, ${site.role}`, noindex = false, pointers = false, actions = false } = Astro.props;
+const { title = `${site.name}, ${site.role}`, noindex = false, pointers = false, actions = false, printIntro = false } = Astro.props;
 
 const start = HOME_START;
 
@@ -71,7 +76,19 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
       <div class="centre" data-name-block>
         <h1 class="t t-name"><span class="fx" data-ink-text="name">{site.name}</span></h1>
         <p class="t t-role"><span class="fx" data-ink-text="role"><RoleText /></span></p>
-        <p class="t t-intro"><span class="fx" data-ink-text="intro">{site.shortText}</span></p>
+        {
+          printIntro ? (
+            <p class="t t-intro is-print" data-print>
+              {site.shortText}
+            </p>
+          ) : (
+            <p class="t t-intro">
+              <span class="fx" data-ink-text="intro">
+                {site.shortText}
+              </span>
+            </p>
+          )
+        }
       </div>
       <LiftCover />
       {actions && <HomeActions />}
@@ -101,8 +118,9 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
   import { createInk, tuneInkFilters } from '../../scripts/canvas/ink';
   import { createPresentation } from '../../scripts/canvas/present';
   import { createPrints } from '../../scripts/canvas/prints';
-  import { CANVAS_RESTORE_KEY, CANVAS_SCALE } from '../../config/canvas';
+  import { CANVAS_RESTORE_KEY, CANVAS_SCALE, DRAG_HINT_DISMISS } from '../../config/canvas';
   import { HOME_LAYOUT, HOME_START } from '../../config/home-layout';
+  import printMask from '../../assets/textures/paper-recycled-print.webp?url';
   import { setMugPlace } from '../../scripts/canvas/physics';
   import { mountDeskObjects } from '../../scripts/canvas/desk-objects';
   import { reloadOnResize } from '../../scripts/canvas/recompose';
@@ -165,6 +183,26 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
   const ink = createInk(nameBlock, () => canvas.state().scale);
   onPan.push(ink.rescale);
 
+  // The printed intro (on /test so far) is masked by the paper's own tile, so the specks in its
+  // ink fall on the paper's own fibres. The tile repeats from the sheet's corner, so the mask is
+  // shifted back by the intro's place on the sheet. Its place only changes when the intro rewraps.
+  const print = document.querySelector<HTMLElement>('[data-print]');
+  if (print) {
+    const align = () => {
+      const p = print.getBoundingClientRect();
+      const s = sheet.getBoundingClientRect();
+      const k = s.width / sheet.offsetWidth || 1;
+      print.style.setProperty('--print-x', String((p.left - s.left) / k));
+      print.style.setProperty('--print-y', String((p.top - s.top) / k));
+    };
+    align();
+    document.fonts.ready.then(align);
+    new ResizeObserver(align).observe(nameBlock);
+    const mask = new Image();
+    mask.src = printMask;
+    mask.decode().then(() => print.classList.add('is-ready'), () => {});
+  }
+
   mountDeskObjects(presentation, { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) }, places);
 
   // The pen arrows (on /test so far) draw themselves once everything has been set down.
@@ -175,6 +213,28 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
       root.classList.add('is-drawing');
       void document.body.offsetWidth;
       root.classList.remove('is-pointing');
+    });
+  }
+
+  // The phones' drag hint goes once the visitor has panned a little way from where the sheet sat
+  // when everything landed, and stays gone for the rest of the visit.
+  const hint = document.querySelector('[data-pointer="hint"]');
+  if (hint && !document.documentElement.classList.contains('has-panned')) {
+    presentation.landed.then(() => {
+      const from = canvas.state();
+      let gone = false;
+      onPan.push(() => {
+        if (gone) return;
+        const now = canvas.state();
+        if (Math.hypot(now.x - from.x, now.y - from.y) < DRAG_HINT_DISMISS.distance) return;
+        gone = true;
+        document.documentElement.classList.add('has-panned');
+        try {
+          sessionStorage.setItem(DRAG_HINT_DISMISS.key, '1');
+        } catch {
+          // Storage can be blocked. The hint just shows again on the next page load.
+        }
+      });
     });
   }
 
@@ -346,6 +406,24 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
 
     .t-intro .fx {
       filter: url('#ink-intro');
+    }
+
+    /* The intro printed into the paper (on /test so far). Real ink at this size doesn't fray
+       visibly; what makes it belong to the paper is the paper's grain showing through it and an
+       edge a hair soft. So the text stays live, masked by a texture made from the paper tile and
+       lined up with the tile under it, and a faint shadow of its own colour softens the edge.
+       Masks and shadows are drawn on the GPU in every browser, so nothing is baked and nothing
+       goes soft after a zoom. An unloaded mask would hide the text, so the script only turns it
+       on once the mask has decoded. */
+    .t-intro.is-print {
+      text-shadow: 0 0 var(--intro-print-bleed) color-mix(in srgb, currentColor var(--intro-print-bleed-strength), transparent);
+    }
+
+    .t-intro.is-print.is-ready {
+      mask-image: var(--paper-print);
+      mask-mode: luminance;
+      mask-repeat: repeat;
+      mask-position: calc(var(--print-x, 0) * -1px) calc(var(--print-y, 0) * -1px);
     }
 
     /* Once ink.ts has drawn the ink into its picture, the live filters come off and the text goes

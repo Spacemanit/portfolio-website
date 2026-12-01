@@ -169,6 +169,10 @@
        enough that the ink-black name has real contrast on it (settled 2026-11-26). */
     --paper: #afc4dd;
     --paper-tile: url('../assets/textures/paper-recycled.webp');
+    /* The ink mask for text printed into the paper. Made from the paper tile itself (same size, so
+       it lines up): its light fibres and specks drop the ink by up to half, and a broad blur of it
+       makes the ink a little uneven. scratch/print-mask/make-print-mask.py remakes it. */
+    --paper-print: url('../assets/textures/paper-recycled-print.webp');
     --paper-slip: #fffaf0;
     --black: #000000;
 
@@ -345,6 +349,10 @@
     --intro-ink-size: 2;
     /* The arrows' notes are small, so they take a little over half the role line's texture. More
        frayed edge than that and the letters stop reading. */
+    /* The intro printed into the paper's grain (on /test so far): how far its edge softens, and
+       how strong that soft edge is. */
+    --intro-print-bleed: 0.04em;
+    --intro-print-bleed-strength: 55%;
     --note-ink-strength: 0.45;
     --note-ink-size: 3;
     --ink-rim: 0.5;
@@ -406,8 +414,10 @@
     --pointer-note-thicken: 0.012em;
     /* Homemade Apple's word space is so narrow that "Brand Design" read as one word. */
     --pointer-note-word-space: 0.25em;
-    /* The phones' "drag with your finger" line, which stands in for the arrows there. 16px on screen. */
-    --hint-size: calc(1rem / var(--opening-scale, 0.5));
+    /* The phones' "drag with your finger" line, which stands in for the arrows there. 13px on
+       screen, the smallest the site sets any text, so it's there for whoever needs it without
+       competing with the intro. */
+    --hint-size: calc(0.8125rem / var(--opening-scale, 0.5));
     --duration-pointer-stroke: 650ms;
     --duration-pointer-head: 160ms;
     --duration-pointer-note: 400ms;

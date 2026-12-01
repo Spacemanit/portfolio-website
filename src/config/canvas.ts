@@ -10,6 +10,13 @@ export const CANVAS_SCALE = 0.8;
  */
 export const CANVAS_RESTORE_KEY = 'canvas-position';
 
+/**
+ * The phones' "drag with your finger" line goes once the visitor has panned the sheet `distance`
+ * CSS px from where it opened. The sessionStorage `key` keeps it gone for the rest of the visit,
+ * coming back from a case study included.
+ */
+export const DRAG_HINT_DISMISS = { distance: 40, key: 'drag-hint-seen' };
+
 /** How quickly a flick slows down. Closer to 1 glides further. */
 export const CANVAS_MOMENTUM_DECAY = 0.92;
 
@@ -128,6 +135,13 @@ export const CANVAS_NO_PAN = 'a, button, input, select, textarea, label, summary
  * picture's memory small.
  */
 export const INK_MAX_PIXEL_RATIO = 3;
+
+/**
+ * The ink picture is drawn at this many times the screen's pixels, then shrunk to fit. At one to
+ * one the filter's rough edge and grain landed on whole pixels, and the small intro text looked
+ * jagged and thin on a laptop.
+ */
+export const INK_SUPERSAMPLE = 2;
 
 /** After a pinch, resize or font size change, the ink is drawn again once things hold still this long, in ms. */
 export const INK_REDRAW_DELAY = 200;

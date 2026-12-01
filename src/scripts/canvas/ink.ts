@@ -10,7 +10,7 @@
 // scale, or when the window or the browser font size changes. Browsers that can't run an SVG
 // filter on a canvas keep the live filters.
 
-import { INK_BAKE_PAD, INK_MAX_PIXEL_RATIO, INK_REDRAW_DELAY } from '../../config/canvas';
+import { INK_BAKE_PAD, INK_MAX_PIXEL_RATIO, INK_REDRAW_DELAY, INK_SUPERSAMPLE } from '../../config/canvas';
 import { onTokensChange, readNumber } from '../shared/tokens';
 
 /**
@@ -90,7 +90,7 @@ export function createInk(block: HTMLElement, scale: () => number) {
   const highContrast = matchMedia('(forced-colors: active)');
   let ratio = 0;
 
-  const pixelRatio = () => Math.min(devicePixelRatio * scale(), INK_MAX_PIXEL_RATIO);
+  const pixelRatio = () => Math.min(devicePixelRatio * scale() * INK_SUPERSAMPLE, INK_MAX_PIXEL_RATIO);
 
   function draw() {
     // In high contrast mode the text goes back to plain system colours, so the live text shows.

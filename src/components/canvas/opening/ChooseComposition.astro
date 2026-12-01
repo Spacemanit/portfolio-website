@@ -74,7 +74,7 @@ const { start, areas } = Astro.props;
         set(a.id + '-dx', start.x + along(c[a.id].edge, halfX) - a.edge);
         for (var r = 0; r < a.rows; r++) set(a.id + '-row-' + r, start.y + c[a.id].rows[r] + shift);
       });
-      if (k) set('hint-y', nameY - text.h / 2 - k.hint);
+      if (k) set('hint-y', nameY + text.h / 2 + text.below + k.hint);
       if (c.pointers) {
         ['product', 'brand'].forEach(function (id) {
           var p = c.pointers[id];

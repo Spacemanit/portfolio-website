@@ -9,6 +9,8 @@
 // HOME_LAYOUT. On a fresh visit they draw themselves once the work has landed (the script in
 // Home.astro).
 
+import { DRAG_HINT_DISMISS } from '../../config/canvas';
+
 type Point = [number, number];
 
 // Points along each arrow in a 200 by 80 box, from the tail to the tip. Each loop crosses itself
@@ -74,9 +76,14 @@ const notes = {
 const swipe = 'M480 -860Q392 -860 311.0 -829.0Q230 -798 164 -740H250Q263 -740 271.5 -731.5Q280 -723 280 -710Q280 -697 271.5 -688.5Q263 -680 250 -680H120Q103 -680 91.5 -691.5Q80 -703 80 -720V-850Q80 -863 88.5 -871.5Q97 -880 110 -880Q123 -880 131.5 -871.5Q140 -863 140 -850V-799Q212 -858 299.0 -889.0Q386 -920 480 -920Q574 -920 661.0 -889.0Q748 -858 820 -799V-850Q820 -863 828.5 -871.5Q837 -880 850 -880Q863 -880 871.5 -871.5Q880 -863 880 -850V-720Q880 -703 868.5 -691.5Q857 -680 840 -680H710Q697 -680 688.5 -688.5Q680 -697 680 -710Q680 -723 688.5 -731.5Q697 -740 710 -740H796Q730 -798 649.0 -829.0Q568 -860 480 -860ZM473 -80Q449 -80 427.0 -89.0Q405 -98 388 -115L212 -292Q201 -303 200.5 -319.5Q200 -336 211 -348L214 -351Q230 -367 251.5 -372.5Q273 -378 294 -372L360 -353V-680Q360 -697 371.5 -708.5Q383 -720 400 -720Q417 -720 428.5 -708.5Q440 -697 440 -680V-300Q440 -280 424.0 -268.0Q408 -256 389 -261L343 -274L445 -172Q450 -167 457.5 -163.5Q465 -160 473 -160H640Q673 -160 696.5 -183.5Q720 -207 720 -240V-400Q720 -417 731.5 -428.5Q743 -440 760 -440Q777 -440 788.5 -428.5Q800 -417 800 -400V-240Q800 -174 753.0 -127.0Q706 -80 640 -80ZM520 -560Q537 -560 548.5 -548.5Q560 -537 560 -520V-400Q560 -383 548.5 -371.5Q537 -360 520 -360Q503 -360 491.5 -371.5Q480 -383 480 -400V-520Q480 -537 491.5 -548.5Q503 -560 520 -560ZM640 -520Q657 -520 668.5 -508.5Q680 -497 680 -480V-400Q680 -383 668.5 -371.5Q657 -360 640 -360Q623 -360 611.5 -371.5Q600 -383 600 -400V-480Q600 -497 611.5 -508.5Q623 -520 640 -520ZM571 -280Q571 -280 571.0 -280.0Q571 -280 571 -280Q571 -280 571.0 -280.0Q571 -280 571 -280Q571 -280 571.0 -280.0Q571 -280 571 -280Z';
 ---
 
-<!-- On a fresh visit the arrows wait to be drawn. This runs before they're read, so they never show first. -->
-<script is:inline>
-  if (document.documentElement.classList.contains('is-presenting')) document.documentElement.classList.add('is-pointing');
+<!-- On a fresh visit the arrows wait to be drawn. This runs before they're read, so they never show
+     first. A visitor who has already panned this visit doesn't get the phone hint again. -->
+<script is:inline define:vars={{ hintKey: DRAG_HINT_DISMISS.key }}>
+  var root = document.documentElement;
+  if (root.classList.contains('is-presenting')) root.classList.add('is-pointing');
+  try {
+    if (sessionStorage.getItem(hintKey)) root.classList.add('has-panned');
+  } catch (e) {}
 </script>
 {
   (['product', 'brand'] as const).map((side) => (
@@ -100,7 +107,7 @@ const swipe = 'M480 -860Q392 -860 311.0 -829.0Q230 -798 164 -740H250Q263 -740 27
     </div>
   ))
 }
-<!-- Phones have no room for the arrows, so one line under the card says the same. -->
+<!-- Phones have no room for the arrows, so one line under the slips says the same. -->
 <p class="hint" data-pointer="hint" aria-hidden="true">
   <svg class="hint-icon" viewBox="0 -960 960 960" focusable="false"><path d={swipe} /></svg>
   drag with your finger
@@ -173,7 +180,7 @@ const swipe = 'M480 -860Q392 -860 311.0 -829.0Q230 -798 164 -740H250Q263 -740 27
       filter: url('#ink-note');
     }
 
-    /* In the role line's ink and pen, centred under the card. The icon is the text's height. */
+    /* In the role line's ink and pen, centred under the slips. The icon is the text's height. */
     .hint {
       position: absolute;
       z-index: 2;
@@ -293,6 +300,13 @@ const swipe = 'M480 -860Q392 -860 311.0 -829.0Q230 -798 164 -740H250Q263 -740 27
 
     .hint {
       --delay: 0ms;
+    }
+
+    /* Gone once the visitor has panned (Home.astro). It comes after the drawing rules so its own
+       fade, with no delay, wins. */
+    :global(html.has-panned) .hint {
+      opacity: 0;
+      transition: opacity var(--duration-pointer-note) var(--ease-out);
     }
   }
 </style>
