@@ -118,7 +118,7 @@ const scales = { desktop: CANVAS_SCALE, phone: OPENING_FIT.minScale };
   addEventListener('resize', place);
   const view = { viewport, sheet, state: () => ({ x: pan.x, y: pan.y, scale }), onChange: (f: () => void) => listeners.push(f) };
 
-  const cards = createCards(sheet, { state: () => ({ scale }), dropPointer: () => {} }, 'desk-test-cards');
+  const cards = createCards(sheet, { state: () => ({ scale }) }, 'desk-test-cards');
   createResumeView(cards);
 
   // The tuner shows each token's value now, and writes changes to the root.

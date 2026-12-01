@@ -2,9 +2,11 @@
 //
 // A card is a real link or button, so a click still opens it. What decides between a click and
 // a drag is movement:
-//   mouse or pen   press and move a few px and the card lifts. Let go without moving and it's a click.
-//   finger         hold still for CARD_HOLD_DELAY and the card lifts. A quick tap is a click, and a
-//                  swipe pans the sheet as usual.
+//   mouse or pen   press and move CARD_DRAG_THRESHOLD px and the card lifts. Let go without moving
+//                  and it's a click.
+//   finger         move TOUCH_SLOP px and the card lifts, with no hold first. A tap is a click. A
+//                  finger that starts on a card never pans the sheet, so a pan starts on the paper.
+//                  A finger is less steady than a mouse, hence the larger distance.
 // A card has a height off the paper, and the height decides everything else: a lifted card grows
 // a little, as things nearer the eye do, and casts the site's one shadow for that height. It
 // tilts with its speed while it's dragged, and settles back down on a spring when dropped. Let go
@@ -14,7 +16,6 @@
 
 import {
   CARD_DRAG_THRESHOLD,
-  CARD_HOLD_DELAY,
   CARD_SPRING,
   PRINT_EDGE_BOUNCE,
   PRINT_FRICTION,
@@ -33,7 +34,6 @@ import { Spring } from './spring';
 
 interface CanvasControl {
   state: () => { scale: number };
-  dropPointer: (id: number) => void;
 }
 
 interface Card {
@@ -391,7 +391,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
     });
 
     el.addEventListener('dragstart', (e) => e.preventDefault());
-    // Long-pressing a link opens the system menu on Android. The hold lifts the card instead.
+    // Long-pressing a link opens the system menu on Android, which would interrupt a slow drag.
     el.addEventListener('contextmenu', (e) => {
       if (el.classList.contains('is-held') || matchMedia('(pointer: coarse)').matches) e.preventDefault();
     });
@@ -425,7 +425,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
       let lastT = e.timeStamp;
       let speed = 0;
       let state: 'waiting' | 'held' | 'gone' = 'waiting';
-      let holdTimer = 0;
+      const threshold = touch ? TOUCH_SLOP : CARD_DRAG_THRESHOLD;
 
       let b = bounds(c);
       // Where the print was over the last moments, in sheet rem, for the speed of a flick.
@@ -442,28 +442,14 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         lift(c);
       };
 
-      if (touch) {
-        holdTimer = window.setTimeout(() => {
-          if (state !== 'waiting') return;
-          canvas.dropPointer(id);
-          pickUp();
-          navigator.vibrate?.(8);
-        }, CARD_HOLD_DELAY);
-      } else {
-        el.setPointerCapture(id);
-      }
+      el.setPointerCapture(id);
 
       const move = (ev: PointerEvent) => {
         if (ev.pointerId !== id) return;
         const moved = Math.hypot(ev.clientX - startX, ev.clientY - startY);
 
         if (state === 'waiting') {
-          if (touch) {
-            // The finger moved before the hold finished: this is a pan, and the canvas has it.
-            if (moved > TOUCH_SLOP) end();
-            return;
-          }
-          if (moved <= CARD_DRAG_THRESHOLD) return;
+          if (moved <= threshold) return;
           pickUp();
         }
         if (state !== 'held') return;
@@ -498,7 +484,7 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         end();
       };
 
-      // A second finger means a pinch, so a hold that hasn't lifted the card yet is off.
+      // A second finger means a pinch, so a press that hasn't lifted the card yet is off.
       const other = (ev: PointerEvent) => {
         if (ev.pointerId !== id && state === 'waiting') end();
       };
@@ -507,7 +493,6 @@ export function createCards(sheet: HTMLElement, canvas: CanvasControl, storageKe
         state = 'gone';
         // A press that only caught a sliding print keeps the click that follows from opening it.
         if (swallowClickUntil === Infinity) swallowClickUntil = performance.now() + 100;
-        clearTimeout(holdTimer);
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', up);

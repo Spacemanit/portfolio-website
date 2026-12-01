@@ -5,13 +5,13 @@
 //
 // Input:
 //   wheel / two-finger scroll   pan (Shift turns vertical wheel into horizontal)
-//   drag (mouse, pen, touch)    pan, with a little momentum on release. A finger that starts on a
-//                               work card pans too; cards.ts takes it over if the finger holds still
+//   drag (mouse, pen, touch)    pan, with a little momentum on release. A press that starts on a
+//                               work card drags the card instead (cards.ts)
 //   two-finger touch            pan, and pinch between the opening scale and CANVAS_TOUCH_MAX_SCALE
 //   arrow keys                  pan (Shift pans further)
 //   0 or Home                   back to the middle at the opening scale
 
-import { CANVAS_MOMENTUM_DECAY, CANVAS_NO_PAN, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE, TOUCH_SLOP } from '../../config/canvas';
+import { CANVAS_MOMENTUM_DECAY, CANVAS_NO_PAN, CANVAS_SCALE, CANVAS_TOUCH_MAX_SCALE } from '../../config/canvas';
 import { onTokensChange, readLength } from '../shared/tokens';
 
 export interface CanvasState {
@@ -189,10 +189,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
   );
 
   // Pointer events cover mouse, pen and touch in one go. Two fingers pan by their midpoint.
-  // `captured` is false for a finger that landed on a work card. The card needs the touch for
-  // itself if the finger is held still (a tap opens it, a hold lifts it), so the viewport only
-  // takes the pointer once the finger has clearly started to pan.
-  const pointers = new Map<number, { x: number; y: number; touch: boolean; startX: number; startY: number; captured: boolean }>();
+  const pointers = new Map<number, { x: number; y: number; touch: boolean }>();
   let samples: { t: number; dx: number; dy: number }[] = [];
 
 
@@ -204,19 +201,10 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     // A 3D object on the sheet, such as the ID card, cancels the press it takes for itself. It
     // still reaches here so the glide above stops under it.
     if (e.defaultPrevented) return;
-    // A mouse or pen on a card drags the card. A finger on a card pans, unless it holds still.
-    const blocker = (e.target as Element).closest(CANVAS_NO_PAN);
-    const fingerOnCard = e.pointerType === 'touch' && !!blocker?.matches('[data-card]');
-    if (blocker && !fingerOnCard) return;
-    if (!fingerOnCard) viewport.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, {
-      x: e.clientX,
-      y: e.clientY,
-      touch: e.pointerType === 'touch',
-      startX: e.clientX,
-      startY: e.clientY,
-      captured: !fingerOnCard,
-    });
+    // A press on a card, by finger or mouse, drags the card, so the sheet leaves it alone.
+    if ((e.target as Element).closest(CANVAS_NO_PAN)) return;
+    viewport.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' });
     samples = [];
     viewport.classList.add('is-panning');
   });
@@ -225,16 +213,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     const prev = pointers.get(e.pointerId);
     if (!prev) return;
 
-    if (!prev.captured && Math.hypot(e.clientX - prev.startX, e.clientY - prev.startY) > TOUCH_SLOP) {
-      // The finger is panning, not tapping the card, so the card shouldn't get a click at the end.
-      viewport.setPointerCapture(e.pointerId);
-      prev.captured = true;
-    }
-
     if (pointers.size === 1) {
-      // A finger on a card that hasn't moved past the slop may still be a tap or a hold, so the
-      // sheet stays put. Once it does pan, the first step catches the sheet up to the finger.
-      if (!prev.captured) return;
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
@@ -389,12 +368,6 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   return {
     recentre,
-    /** Stop panning with this pointer, with no glide afterwards. A card calls it when a held finger lifts it. */
-    dropPointer: (id: number) => {
-      if (!pointers.delete(id)) return;
-      samples = [];
-      if (pointers.size === 0) viewport.classList.remove('is-panning');
-    },
     remeasure: () => {
       measure();
       set(x, y);

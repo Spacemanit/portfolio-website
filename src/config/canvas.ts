@@ -50,16 +50,14 @@ export const PRINT_SHARPEN = { scale: 1, delay: 200, margin: 0.5 };
 export const PRINT_LATER_DELAY = { cap: 4000, idle: 1000, timer: 200 };
 
 /**
- * How far a finger may move, in CSS px, and still count as holding still. Past this the touch
- * is a pan: it can no longer tap or lift a card.
+ * How far a finger may move, in CSS px, and still count as a tap. Past this a finger on a card
+ * lifts it, and a finger on the paper pans.
  */
 export const TOUCH_SLOP = 8;
 
 /** A mouse or pen has to move this many CSS px with the button down before a card is picked up. Less is a click. */
 export const CARD_DRAG_THRESHOLD = 4;
 
-/** How long a finger holds still on a card, in ms, before the card lifts. A quicker swipe pans the sheet instead. */
-export const CARD_HOLD_DELAY = 300;
 
 /**
  * The springs a card moves on when it's picked up and dropped. With this damping the card
