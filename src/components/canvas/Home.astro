@@ -154,7 +154,8 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
   import { setMugPlace } from '../../scripts/canvas/physics';
   import { mountDeskObjects } from '../../scripts/canvas/desk-objects';
   import { reloadOnResize } from '../../scripts/canvas/recompose';
-  import { isOff } from '../../scripts/shared/trial';
+  import { isOff, onTrial } from '../../scripts/shared/trial';
+  import { hideCutCaptions } from '../../scripts/canvas/captions';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
   const sheet = document.querySelector<HTMLElement>('[data-sheet]')!;
@@ -263,6 +264,26 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
         if (Math.hypot(now.x - from.x, now.y - from.y) < DRAG_HINT_DISMISS.distance) return;
         gone = true;
         document.documentElement.classList.add('has-panned');
+      });
+    });
+  }
+
+  // On a trial page, captions the opening view cuts at the screen's edge wait for a pan to show
+  // them whole. The text is measured again once the real fonts are in and the page is placed.
+  if (onTrial()) {
+    const captions = hideCutCaptions(viewport, sheet);
+    let panned = false;
+    const mark = () => {
+      if (!panned) captions.mark();
+    };
+    mark();
+    document.fonts.ready.then(mark);
+    window.addEventListener('home-placed', mark);
+    presentation.landed.then(() => {
+      mark();
+      onPan.push(() => {
+        panned = true;
+        captions.check();
       });
     });
   }
