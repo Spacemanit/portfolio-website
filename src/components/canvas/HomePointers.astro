@@ -304,5 +304,29 @@ const swipe = 'M480 -860Q392 -860 311.0 -829.0Q230 -798 164 -740H250Q263 -740 27
       opacity: 0;
       transition: opacity var(--duration-pointer-note) var(--ease-out);
     }
+
+    /* On a trial page the hint has its own layer, so its fade during the first pan only changes
+       that layer's opacity. Inside the sheet's layer the fade made the browser run the ink filter
+       and the blend again over that patch of sheet on every frame of the pan. */
+    :global(html[data-trial]) .hint {
+      will-change: opacity;
+    }
+
+    :global(html[data-trial].has-panned) .hint {
+      visibility: hidden;
+      transition:
+        opacity var(--duration-pointer-note) var(--ease-out),
+        visibility 0s linear var(--duration-pointer-note);
+    }
+
+    /* The blackout hunt on /test: ?off=hint leaves the hint out, and ?off=filters draws the arrows,
+       notes and hint without their live ink filters. */
+    :global(html[data-off~='hint']) .hint {
+      display: none;
+    }
+
+    :global(html[data-off~='filters']) :is(.drawing, .note, .hint) {
+      filter: none;
+    }
   }
 </style>

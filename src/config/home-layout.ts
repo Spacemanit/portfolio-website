@@ -27,6 +27,13 @@ export const HOME_START = { x: 144, y: 75 };
 export const HOME_MARGIN = 16;
 
 /**
+ * The same margin on phones on a trial page (/test). A phone draws its work 1.4 times larger, so
+ * 16rem of bare paper on every side made the sheet about seven screens big, and every pan or pinch
+ * had that much more to draw (notes/perf-audit.md). 10rem is still over half a print's height.
+ */
+export const HOME_MARGIN_PHONE_TRIAL = 10;
+
+/**
  * The prints at 0.85 of PRINT_HEIGHT in canvas-layout.ts. The sheet opens at about 0.9 on a laptop
  * rather than 0.8, so on screen they come out a little under that size.
  */
