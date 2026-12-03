@@ -44,8 +44,15 @@ interface Props {
    * everything else, and phones fit the screen's width with bigger work. On the home page and /test since 2026-12-02.
    */
   oneScale?: boolean;
+  /**
+   * The fixes from the 2026-12-03 audit (notes/perf-audit.md), on /test only until Eklavya has
+   * tried them on the phone. Sets data-trial on the html element, which the scripts read through
+   * src/scripts/shared/trial.ts. On a trial page ?off= with any of hint, mask, layer, objects and
+   * filters turns suspects of the phone blackout off (data-off), so each can be tried alone on the phone.
+   */
+  trial?: boolean;
 }
-const { title = `${site.name}, ${site.role}`, noindex = false, pointers = false, actions = false, printIntro = false, oneScale = false } = Astro.props;
+const { title = `${site.name}, ${site.role}`, noindex = false, pointers = false, actions = false, printIntro = false, oneScale = false, trial = false } = Astro.props;
 
 const start = HOME_START;
 
@@ -71,6 +78,18 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
 ---
 
 <Base title={title} noindex={noindex}>
+  {
+    trial && (
+      <script is:inline slot="head">
+        (function () {
+          var root = document.documentElement;
+          root.dataset.trial = '';
+          var off = new URLSearchParams(location.search).get('off');
+          if (off) root.dataset.off = off.split(',').join(' ');
+        })();
+      </script>
+    )
+  }
   <PaperCover slot="head" />
   <main id="main" class="viewport" data-viewport>
     <InkFilters />
@@ -135,6 +154,7 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
   import { setMugPlace } from '../../scripts/canvas/physics';
   import { mountDeskObjects } from '../../scripts/canvas/desk-objects';
   import { reloadOnResize } from '../../scripts/canvas/recompose';
+  import { isOff } from '../../scripts/shared/trial';
 
   const viewport = document.querySelector<HTMLElement>('[data-viewport]')!;
   const sheet = document.querySelector<HTMLElement>('[data-sheet]')!;
@@ -209,9 +229,12 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
     align();
     document.fonts.ready.then(align);
     new ResizeObserver(align).observe(nameBlock);
-    const mask = new Image();
-    mask.src = printMask;
-    mask.decode().then(() => print.classList.add('is-ready'), () => {});
+    // ?off=mask on a trial page leaves the intro as plain live text, for the blackout hunt.
+    if (!isOff('mask')) {
+      const mask = new Image();
+      mask.src = printMask;
+      mask.decode().then(() => print.classList.add('is-ready'), () => {});
+    }
   }
 
   mountDeskObjects(presentation, { viewport, sheet, state: canvas.state, onChange: (f: () => void) => onPan.push(f) }, places);
@@ -295,6 +318,12 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
           0
         )
         scale(var(--canvas-scale));
+    }
+
+    /* The blackout hunt on /test: ?off=layer drops the sheet's permanent GPU layer, so the browser
+       decides for itself while panning. */
+    :global(html[data-off~='layer']) .sheet {
+      will-change: auto;
     }
 
     /* Plain paper colour until the tile has decoded (the script in the head). */

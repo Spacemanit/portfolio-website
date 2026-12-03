@@ -140,6 +140,14 @@ export const INK_MAX_PIXEL_RATIO = 3;
  */
 export const INK_SUPERSAMPLE = 2;
 
+/**
+ * On a trial page (/test) the ink is only supersampled on screens with fewer than this many device
+ * pixels per CSS px, the 1x laptop screens where it looked jagged. Phones have 2.5 to 3, where one
+ * canvas pixel per device pixel already looks smooth, and supersampling there quadrupled the
+ * filter's work and doubled the time until the page was ready (notes/perf-audit.md).
+ */
+export const INK_SUPERSAMPLE_BELOW_DPR = 2;
+
 /** After a pinch, resize or font size change, the ink is drawn again once things hold still this long, in ms. */
 export const INK_REDRAW_DELAY = 200;
 

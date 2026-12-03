@@ -1,3 +1,4 @@
+// Since 2026-12-03 the mug stays a still on phones, so on a phone only the card and badge are waited for.
 // Audit-only measuring script from the 2026-12-03 audit (notes/perf-audit.md). Serve a build (npx astro preview, or python3 -m http.server -d dist) and pass its URL.
 import { spawn } from 'node:child_process';
 const [url, kind='phone'] = process.argv.slice(2);
@@ -15,7 +16,7 @@ await send('Performance.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: phone?412:1440, height: phone?780:900, deviceScaleFactor: phone?2.625:1, mobile: phone });
 await send('Emulation.setCPUThrottlingRate', { rate: phone?4:1 });
 await send('Page.navigate', { url }); const t0 = Date.now(); let live = null;
-for (let i = 0; i < 120 && !live; i++) { await sleep(500); const v = (await send('Runtime.evaluate', { returnByValue: true, expression: "[...document.querySelectorAll('canvas[data-id-card],canvas[data-coffee-mug],canvas[data-figma-badge]')].every(c => c.width !== 300)" })).result.result.value; if (v) live = (Date.now() - t0) / 1000; }
+for (let i = 0; i < 120 && !live; i++) { await sleep(500); const v = (await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const c = [...document.querySelectorAll('canvas[data-id-card],canvas[data-figma-badge]${phone ? '' : ',canvas[data-coffee-mug]'}')]; return c.length > 0 && c.every((x) => x.width !== 300); })()` })).result.result.value; if (v) live = (Date.now() - t0) / 1000; }
 console.log(url, kind, 'all 3D live after', live, 's wall'); process.exit(0);
 const m = Object.fromEntries((await send('Performance.getMetrics')).result.metrics.map((x) => [x.name, x.value]));
 const gl = (await send('Runtime.evaluate', { returnByValue: true, expression: `[...document.querySelectorAll('canvas')].map(c=>c.width+'x'+c.height).join(' ')` })).result.result.value;

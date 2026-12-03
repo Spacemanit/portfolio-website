@@ -10,8 +10,9 @@
 // scale, or when the window or the browser font size changes. Browsers that can't run an SVG
 // filter on a canvas keep the live filters.
 
-import { INK_BAKE_PAD, INK_MAX_PIXEL_RATIO, INK_REDRAW_DELAY, INK_SUPERSAMPLE } from '../../config/canvas';
+import { INK_BAKE_PAD, INK_MAX_PIXEL_RATIO, INK_REDRAW_DELAY, INK_SUPERSAMPLE, INK_SUPERSAMPLE_BELOW_DPR } from '../../config/canvas';
 import { onTokensChange, readNumber } from '../shared/tokens';
+import { onTrial } from '../shared/trial';
 
 /**
  * SVG filter attributes can't read CSS variables, so the ink numbers are copied over from the
@@ -89,8 +90,13 @@ export function createInk(block: HTMLElement, scale: () => number) {
   const range = document.createRange();
   const highContrast = matchMedia('(forced-colors: active)');
   let ratio = 0;
+  const trial = onTrial();
+  // The block's size at the last drawing, so a resize that changed nothing doesn't draw it again.
+  let drawnW = 0;
+  let drawnH = 0;
 
-  const pixelRatio = () => Math.min(devicePixelRatio * scale() * INK_SUPERSAMPLE, INK_MAX_PIXEL_RATIO);
+  const supersample = () => (!trial || devicePixelRatio < INK_SUPERSAMPLE_BELOW_DPR ? INK_SUPERSAMPLE : 1);
+  const pixelRatio = () => Math.min(devicePixelRatio * scale() * supersample(), INK_MAX_PIXEL_RATIO);
 
   function draw() {
     // In high contrast mode the text goes back to plain system colours, so the live text shows.
@@ -100,6 +106,8 @@ export function createInk(block: HTMLElement, scale: () => number) {
       return;
     }
     ratio = pixelRatio();
+    drawnW = block.offsetWidth;
+    drawnH = block.offsetHeight;
     const box = block.getBoundingClientRect();
     // The scale the block is drawn at right now, measured rather than taken from the canvas
     // state, so the words still land in place if the sheet's transform hasn't caught up yet.
@@ -174,7 +182,12 @@ export function createInk(block: HTMLElement, scale: () => number) {
     draw();
     onTokensChange(later);
     // The block itself can change size without the window doing so, and the words move with it.
-    new ResizeObserver(later).observe(block);
+    // An observer reports once as soon as it starts, with the size just drawn, which drew the
+    // whole picture a second time on every load. The trial skips a report that changed nothing.
+    new ResizeObserver(() => {
+      if (trial && block.offsetWidth === drawnW && block.offsetHeight === drawnH) return;
+      later();
+    }).observe(block);
     highContrast.addEventListener('change', draw);
   });
 
