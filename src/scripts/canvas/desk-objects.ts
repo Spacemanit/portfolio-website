@@ -5,7 +5,7 @@
 import type { SheetView } from '../objects/desk';
 import type { createPresentation } from './present';
 import { HOME_CARD_ANGLE } from '../../config/home-layout';
-import { OBJECT_INTENT, STILL_ON_PHONE } from '../../config/desk-objects';
+import { OBJECT_FRUGAL_MEMORY, OBJECT_INTENT, STILL_ON_PHONE } from '../../config/desk-objects';
 import { isOff, onTrial } from '../shared/trial';
 
 type Place = { x: number; y: number };
@@ -63,8 +63,9 @@ export function mountDeskObjects(
   // A still-only object still joins the opening, so its picture is set down with the rest. Its
   // mount loads nothing and reports that nothing went live. The canvas isn't hidden, because a
   // hidden mug canvas tells the physics there's no mug to bump into (mugSolid).
-  // ?off=objects on a trial page keeps every object as its still, for the blackout hunt.
-  const stillOnly = isOff('objects') ? objects.map((o) => o.name) : document.documentElement.dataset.screen === 'phone' ? STILL_ON_PHONE : [];
+  // ?off=objects on a trial page keeps every object as its still, for the blackout hunt. So does a
+  // visitor who has asked the browser to save data, or a device with little memory, on a trial page.
+  const stillOnly = isOff('objects') || (onTrial() && frugal()) ? objects.map((o) => o.name) : document.documentElement.dataset.screen === 'phone' ? STILL_ON_PHONE : [];
   // On a trial page each object waits as its picture until someone reaches for it.
   const lazy = onTrial();
   for (const { name, arrive, canvas, load } of objects) {
@@ -86,6 +87,15 @@ export function mountDeskObjects(
       }, OBJECT_INTENT.preloadAfter),
     );
   }
+}
+
+/**
+ * Whether the visitor's browser asks for less: Save-Data is on, or the device reports
+ * OBJECT_FRUGAL_MEMORY GB of memory or less. Both are Chromium-only, so elsewhere this is false.
+ */
+function frugal() {
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+  return !!nav.connection?.saveData || (nav.deviceMemory ?? Infinity) <= OBJECT_FRUGAL_MEMORY;
 }
 
 /**

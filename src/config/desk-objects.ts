@@ -27,6 +27,13 @@ export const STILL_ON_PHONE: readonly string[] = ['coffee-mug'];
 export const OBJECT_INTENT = { reach: 48, preloadAfter: 1000 };
 
 /**
+ * On a trial page a device that reports this many GB of memory or less (navigator.deviceMemory)
+ * keeps every object as its still, as does Save-Data. Three WebGL scenes and three.js are a lot for
+ * a phone with 2 GB.
+ */
+export const OBJECT_FRUGAL_MEMORY = 2;
+
+/**
  * The still pictures (src/assets/objects/stills/) were drawn at the browser's default font size,
  * this many sheet px to a rem, at twice that many image pixels.
  */

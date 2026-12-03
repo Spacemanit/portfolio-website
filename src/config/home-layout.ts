@@ -34,6 +34,16 @@ export const HOME_MARGIN = 16;
 export const HOME_MARGIN_PHONE_TRIAL = 10;
 
 /**
+ * Where the résumé and the Figma badge go on a phone on a trial page (/test), in rem, replacing
+ * the phone composition's. They're the two things to pick up under the slips, so they sit in as a
+ * pair either side of the middle rather than at the corners: the résumé's left edge `resume.x` from
+ * the middle, the badge's middle `figmaBadge.x`. Each is placed `inset` rem up from the bottom of
+ * the part of the screen that shows, which on a phone with its address bar at the bottom ends above
+ * the bar (ChooseComposition.astro). The résumé shows about 12 of its 20rem.
+ */
+export const PHONE_TRIAL_PLACES = { resume: { x: -15, inset: 12 }, figmaBadge: { x: 7, inset: 7 } };
+
+/**
  * The prints at 0.85 of PRINT_HEIGHT in canvas-layout.ts. The sheet opens at about 0.9 on a laptop
  * rather than 0.8, so on screen they come out a little under that size.
  */
