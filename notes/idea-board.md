@@ -17,6 +17,8 @@ Last updated 2026-12-02.
 
 ### Next
 
+The 2026-12-03 performance and regressions audit, its plan and a handoff are in `notes/perf-audit.md`. Start there.
+
 1. The about and contact area. Email, LinkedIn and the texture credit showed only in simple view, so the live site has none of them until it's built.
 2. The case study layout, once it's designed.
 3. The 404 page: a paper page with a link back to the canvas.

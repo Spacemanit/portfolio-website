@@ -35,8 +35,9 @@ Cloudflare Workers hosts the site. Cloudflare watches the GitHub repo and builds
 │   └── check.yml                  Check and build on pushes to dev and on pull requests
 ├── .claude/skills/                Project skills: building the 3D desk objects, and the UI review
 ├── designs/                       Eklavya's raw Figma exports, converted into src/assets/ for the site
-├── notes/                         DESIGN.md (how the site looks and moves) and idea-board.md (the plan)
+├── notes/                         DESIGN.md (how the site looks and moves), idea-board.md (the plan) and perf-audit.md (the 2026-12-03 audit and handoff)
 ├── scratch/stills/                The tool that remakes the 3D objects' still pictures
+├── scratch/perf-audit/            The measuring scripts from the 2026-12-03 audit
 ├── .node-version                  The Node version Cloudflare builds with
 ├── wrangler.jsonc                 Cloudflare config: serve dist/ as static files
 ├── astro.config.mjs               Astro config, MDX and the fonts API
