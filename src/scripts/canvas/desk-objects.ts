@@ -5,6 +5,7 @@
 import type { SheetView } from '../objects/desk';
 import type { createPresentation } from './present';
 import { HOME_CARD_ANGLE } from '../../config/home-layout';
+import { STILL_ON_PHONE } from '../../config/desk-objects';
 
 type Place = { x: number; y: number };
 
@@ -55,7 +56,13 @@ export function mountDeskObjects(
         ),
     },
   ];
+  // A still-only object still joins the opening, so its picture is set down with the rest. Its
+  // mount loads nothing and reports that nothing went live. The canvas isn't hidden, because a
+  // hidden mug canvas tells the physics there's no mug to bump into (mugSolid).
+  const stillOnly = document.documentElement.dataset.screen === 'phone' ? STILL_ON_PHONE : [];
   for (const { name, arrive, canvas, load } of objects) {
-    if (canvas) presentation.addObject(stillOf(name), canvas, () => load(canvas).then(() => true, failed(canvas)), arrive);
+    if (!canvas) continue;
+    const mount = stillOnly.includes(name) ? () => Promise.resolve(false) : () => load(canvas).then(() => true, failed(canvas));
+    presentation.addObject(stillOf(name), canvas, mount, arrive);
   }
 }

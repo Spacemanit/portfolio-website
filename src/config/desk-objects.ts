@@ -9,6 +9,14 @@
 export const OBJECT_LOAD_DELAY = { idle: 1500, idleStep: 500, timer: 300, timerStep: 100 };
 
 /**
+ * Objects that stay as their still picture on phones (the phone composition in HOME_LAYOUT). A still
+ * mug looks the same as the live one at rest, and on a phone its only movement was a slosh on tap,
+ * which didn't justify a WebGL context, its shaders and its reflection map during the opening.
+ * It still counts as solid, so prints bump into it and rest on its rim.
+ */
+export const STILL_ON_PHONE: readonly string[] = ['coffee-mug'];
+
+/**
  * The still pictures (src/assets/objects/stills/) were drawn at the browser's default font size,
  * this many sheet px to a rem, at twice that many image pixels.
  */
