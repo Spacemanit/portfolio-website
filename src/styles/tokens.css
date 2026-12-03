@@ -264,6 +264,9 @@
     --measure: 62ch;
     --target-min: 2.75rem;
     --radius-patch: 0.75rem;
+    /* The /test?frames readout, a tuning tool, not part of the design. It sits over everything. */
+    --frame-meter-padding: 0.4em 0.7em;
+    --frame-meter-layer: 10;
     /* Work images are prints, so their corners are square everywhere: canvas,
        the full-screen view and case studies. */
     --radius-print: 0;

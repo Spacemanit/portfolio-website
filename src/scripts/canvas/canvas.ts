@@ -126,7 +126,10 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     const ns = Math.min(CANVAS_TOUCH_MAX_SCALE, Math.max(openScale, scale * factor));
     const k = ns / scale;
     scale = ns;
-    set(cx - (cx - x) * k, cy - (cy - y) * k);
+    // On a trial page the pinch works on the pull, so a sheet stretched past its edge stays
+    // stretched under the fingers instead of jumping back to the edge.
+    if (trial) follow(cx - (cx - pull.x) * k, cy - (cy - pull.y) * k);
+    else set(cx - (cx - x) * k, cy - (cy - y) * k);
     redrawSharp();
   };
 
@@ -228,6 +231,9 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
 
   /** Let go of the sheet at `vx`, `vy` px per ms: glide, snap to a spot, or spring back from the edge. */
   const releaseTrial = (vx: number, vy: number) => {
+    // Draw any move still waiting for its frame first. The snap spots are measured from the page
+    // as drawn, and they're combined with x and y, so the two must agree.
+    if (frame) render();
     const [lx, hx] = bounds(vw, sw);
     const [ly, hy] = bounds(vh, sh);
     if (reduceMotion.matches) return set(x, y);
@@ -312,6 +318,15 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
         if (!wheelTo) stopMomentum();
         return wheelGlide(dx, dy);
       }
+      // A trackpad's step while a notch is still gliding (a fast swipe can send both kinds) moves the
+      // sheet and the glide's goal alike, so the rest of the glide isn't lost.
+      if (trial && wheelTo) {
+        const [lx, hx] = bounds(vw, sw);
+        const [ly, hy] = bounds(vh, sh);
+        wheelTo = { x: Math.min(hx, Math.max(lx, wheelTo.x - dx)), y: Math.min(hy, Math.max(ly, wheelTo.y - dy)) };
+        set(x - dx, y - dy);
+        return;
+      }
       stopMomentum();
       set(x - dx, y - dy);
     },
@@ -337,19 +352,33 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
     const [ly, hy] = bounds(vh, sh);
     pull = { x: unband(x, lx, hx, vw, P.rubber), y: unband(y, ly, hy, vh, P.rubber) };
   };
+  /** Follow a pull to (nx, ny), shown through the rubber band past the edges. */
+  const follow = (nx: number, ny: number) => {
+    const [lx, hx] = bounds(vw, sw);
+    const [ly, hy] = bounds(vh, sh);
+    pull = { x: nx, y: ny };
+    x = band(nx, lx, hx, vw, P.rubber);
+    y = band(ny, ly, hy, vh, P.rubber);
+    schedule();
+  };
 
   viewport.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     // Any press stops a glide, even one on a card or a button. Otherwise the sheet keeps sliding
     // under a card that's being dragged, and the card drifts away from the pointer.
     stopMomentum();
+    // A press the sheet doesn't follow still stopped any spring back from the edge above, so on a
+    // trial page the sheet is sent back inside its edges, or it would stay over the black.
+    const notMine = () => {
+      if (trial) releaseTrial(0, 0);
+    };
     // A 3D object on the sheet, such as the ID card, cancels the press it takes for itself. It
     // still reaches here so the glide above stops under it.
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented) return notMine();
     // A press on a card drags the card, so the sheet doesn't pan with it.
     const blocker = (e.target as Element).closest(CANVAS_NO_PAN);
     const onCard = e.pointerType === 'touch' && !!blocker?.matches('[data-card]');
-    if (blocker && !onCard) return;
+    if (blocker && !onCard) return notMine();
     if (!onCard) viewport.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', onCard });
     samples = [];
@@ -368,13 +397,7 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
       const dy = e.clientY - prev.y;
       pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
       if (trial) {
-        pull.x += dx;
-        pull.y += dy;
-        const [lx, hx] = bounds(vw, sw);
-        const [ly, hy] = bounds(vh, sh);
-        x = band(pull.x, lx, hx, vw, P.rubber);
-        y = band(pull.y, ly, hy, vh, P.rubber);
-        schedule();
+        follow(pull.x + dx, pull.y + dy);
         // Browsers can merge several moves into one event. The merged ones give the fit the
         // pointer's real path, at its own timings.
         const moves = e.getCoalescedEvents?.() ?? [];
@@ -396,8 +419,8 @@ export function createCanvas(viewport: HTMLElement, sheet: HTMLElement, options:
       pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
       const [c, d] = [...pointers.values()];
       const midAfter = { x: (c.x + d.x) / 2, y: (c.y + d.y) / 2 };
-      set(x + midAfter.x - midBefore.x, y + midAfter.y - midBefore.y);
-      pull = { x, y };
+      if (trial) follow(pull.x + midAfter.x - midBefore.x, pull.y + midAfter.y - midBefore.y);
+      else set(x + midAfter.x - midBefore.x, y + midAfter.y - midBefore.y);
       // Only fingers zoom. A mouse and a pen together shouldn't.
       if (c.touch && d.touch && distBefore > 0) {
         const v = viewport.getBoundingClientRect();

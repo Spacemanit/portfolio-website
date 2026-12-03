@@ -204,6 +204,13 @@ export const OPENING_FIT = { shortSide: 40, minScale: 0.56 };
 export const OPENING_RELOAD_KEY = 'canvas-turned';
 
 /**
+ * The /test?frames meter (frame-meter.ts). It keeps timing frames for `trail` ms after the sheet's
+ * last move, so a glide counts, reports `reportAfter` ms after that, and skips a pan of fewer than
+ * `minFrames` frames.
+ */
+export const FRAME_METER = { trail: 150, reportAfter: 300, minFrames: 10 };
+
+/**
  * On a trial page the résumé on the desk is drawn from a picture made from its SVG at build time,
  * instead of the SVG itself. Inside the fold's 3D turn Firefox drew the SVG at its size on screen
  * and then resampled it, so it went soft, more so once lifted. This is the picture's height for a

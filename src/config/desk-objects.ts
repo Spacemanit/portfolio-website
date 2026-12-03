@@ -18,8 +18,7 @@ export const STILL_ON_PHONE: readonly string[] = ['coffee-mug'];
 
 /**
  * On a trial page (/test) the 3D objects stay as their still pictures until someone reaches for
- * one: a mouse within `reach` CSS px of its picture, a finger landing there, or keyboard focus on
- * it. At rest the pictures look the same as the live objects, and starting three WebGL scenes
+ * one: a mouse within `reach` CSS px of its picture, or a finger landing there. At rest the pictures look the same as the live objects, and starting three WebGL scenes
  * during the opening held up the page and the pan (notes/perf-audit.md). The 3D code itself is
  * downloaded `preloadAfter` ms after the opening, when the browser is idle, so a reach only waits
  * for the scene to build.

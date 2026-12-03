@@ -72,8 +72,10 @@ export function mountDeskObjects(
     if (!canvas) continue;
     const still = stillOf(name);
     const live = () => load(canvas).then(() => true, failed(canvas));
-    const mount = stillOnly.includes(name) ? () => Promise.resolve(false) : lazy ? () => reachFor(still ?? canvas, canvas, view.viewport).then(live) : live;
-    presentation.addObject(still, canvas, mount, arrive, lazy);
+    // Only an object with a picture can wait for a reach: the picture is what gets reached for.
+    const waits = lazy && !!still;
+    const mount = stillOnly.includes(name) ? () => Promise.resolve(false) : waits ? () => reachFor(still).then(live) : live;
+    presentation.addObject(still, canvas, mount, arrive, waits);
   }
 
   // The 3D code downloads once the opening is over and the browser has a moment, so a reach only
@@ -100,9 +102,11 @@ function frugal() {
 
 /**
  * Resolves the first time someone reaches for the object whose picture is `target`: a mouse moving
- * within OBJECT_INTENT.reach px of it, a press on it, or keyboard focus on its canvas.
+ * within OBJECT_INTENT.reach px of it, or a press on it. The objects take no keyboard input, so
+ * there's no keyboard reach.
  */
-function reachFor(target: HTMLElement, canvas: HTMLElement, viewport: HTMLElement) {
+function reachFor(target: HTMLElement) {
+  const viewport = document.querySelector<HTMLElement>('[data-viewport]') ?? document.body;
   return new Promise<void>((resolve) => {
     const near = (e: PointerEvent) => {
       const r = target.getBoundingClientRect();
@@ -116,12 +120,10 @@ function reachFor(target: HTMLElement, canvas: HTMLElement, viewport: HTMLElemen
     const done = () => {
       viewport.removeEventListener('pointermove', check);
       viewport.removeEventListener('pointerdown', check, true);
-      canvas.removeEventListener('focus', done);
       resolve();
     };
     viewport.addEventListener('pointermove', check, { passive: true });
     // Capture, so a press that the sheet or a print takes for itself still counts.
     viewport.addEventListener('pointerdown', check, true);
-    canvas.addEventListener('focus', done);
   });
 }

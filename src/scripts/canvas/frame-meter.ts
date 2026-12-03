@@ -6,6 +6,8 @@
 // reports main-thread tasks over 50 ms, which point at script or layout rather than drawing.
 // Compare a pan with and without ?off= switches, and against chrome://gpu or about:support.
 
+import { FRAME_METER } from '../../config/canvas';
+
 export function createFrameMeter() {
   const out = document.createElement('output');
   out.className = 'frame-meter';
@@ -29,7 +31,12 @@ export function createFrameMeter() {
 
   const report = () => {
     raf = 0;
-    if (gaps.length < 10) return;
+    // Too short a nudge to judge. Its frames are dropped, not added to the next pan's.
+    if (gaps.length < FRAME_METER.minFrames) {
+      gaps = [];
+      long = 0;
+      return;
+    }
     const sorted = [...gaps].sort((a, b) => a - b);
     // No screen refreshes slower than 60 times a second while something moves, so a pan where
     // every frame was slow still counts its frames as late.
@@ -47,10 +54,10 @@ export function createFrameMeter() {
     if (last) gaps.push(now - last);
     last = now;
     // Keep timing for a moment after the last move, so a glide's frames count too.
-    if (now - moving > 150) {
+    if (now - moving > FRAME_METER.trail) {
       last = 0;
       clearTimeout(idle);
-      idle = window.setTimeout(report, 300);
+      idle = window.setTimeout(report, FRAME_METER.reportAfter);
       raf = 0;
       return;
     }

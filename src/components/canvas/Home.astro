@@ -180,6 +180,15 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
     figmaBadge: placeOf('figma-badge'),
   };
   setMugPlace(places.coffeeMug);
+  // Once the real fonts are in, FitSheet places everything again (home-placed), and on a phone the
+  // stack can move the objects. They read their places when they go live, which on /test can be
+  // long after, so the places follow.
+  window.addEventListener('home-placed', () => {
+    places.idCard = placeOf('id-card');
+    places.coffeeMug = placeOf('coffee-mug');
+    places.figmaBadge = placeOf('figma-badge');
+    setMugPlace(places.coffeeMug);
+  });
 
   reloadOnResize(viewport);
   tuneInkFilters();
@@ -371,14 +380,14 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
     /* /test?frames: the frame meter's readout, out of the sheet so it doesn't move with it. */
     :global(.frame-meter) {
       position: fixed;
-      z-index: 10;
+      z-index: var(--frame-meter-layer);
       left: var(--canvas-fit-margin);
       bottom: var(--canvas-fit-margin);
-      padding: 0.4em 0.7em;
+      padding: var(--frame-meter-padding);
       border-radius: var(--radius-patch);
       background: var(--color-page);
       color: var(--color-heading);
-      font: var(--work-meta-size) / 1.3 var(--font-ui);
+      font: var(--work-meta-size) / var(--work-caption-leading) var(--font-ui);
       pointer-events: none;
     }
 

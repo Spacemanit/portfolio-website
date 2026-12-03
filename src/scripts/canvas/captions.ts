@@ -3,7 +3,8 @@
 // The opening view shows the nearest print of each section peeking in at the screen's edge, and its
 // one-line caption runs past the print, so a few stray letters showed at the edge ("ckathon").
 // DESIGN.md wants only pictures at the sides. A caption the opening view cuts stays hidden until a
-// pan brings it fully on screen or takes it fully off, and from then on it's an ordinary caption.
+// pan brings it fully on screen or takes it fully off, or its print is picked up or focused, and
+// from then on it's an ordinary caption.
 
 export function hideCutCaptions(viewport: HTMLElement, sheet: HTMLElement) {
   let cut: HTMLElement[] = [];
@@ -33,6 +34,20 @@ export function hideCutCaptions(viewport: HTMLElement, sheet: HTMLElement) {
       return false;
     });
   };
+
+  // A print can be dragged on screen without the sheet moving, so picking it up, or tabbing to it,
+  // shows its caption too.
+  const showFor = (e: Event) => {
+    const card = (e.target as Element).closest?.('[data-card]');
+    if (!card) return;
+    cut = cut.filter((c) => {
+      if (!card.contains(c)) return true;
+      delete c.dataset.cut;
+      return false;
+    });
+  };
+  sheet.addEventListener('pointerdown', showFor, true);
+  sheet.addEventListener('focusin', showFor);
 
   return { mark, check };
 }
