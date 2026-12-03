@@ -169,3 +169,12 @@ export const OPENING_FIT = { shortSide: 40, minScale: 0.56 };
  * dragging a window narrow never reloads it.
  */
 export const OPENING_RELOAD_KEY = 'canvas-turned';
+
+/**
+ * On a trial page the résumé on the desk is drawn from a picture made from its SVG at build time,
+ * instead of the SVG itself. Inside the fold's 3D turn Firefox drew the SVG at its size on screen
+ * and then resampled it, so it went soft, more so once lifted. This is the picture's height for a
+ * 1x screen, twice the page's 20rem at the default font size, so a lift stays sharp. Screens of 2x
+ * and up get one twice as tall, enough for a pinch on a 3x phone.
+ */
+export const RESUME_RASTER_HEIGHT = 640;
