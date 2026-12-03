@@ -17,6 +17,16 @@ export const OBJECT_LOAD_DELAY = { idle: 1500, idleStep: 500, timer: 300, timerS
 export const STILL_ON_PHONE: readonly string[] = ['coffee-mug'];
 
 /**
+ * On a trial page (/test) the 3D objects stay as their still pictures until someone reaches for
+ * one: a mouse within `reach` CSS px of its picture, a finger landing there, or keyboard focus on
+ * it. At rest the pictures look the same as the live objects, and starting three WebGL scenes
+ * during the opening held up the page and the pan (notes/perf-audit.md). The 3D code itself is
+ * downloaded `preloadAfter` ms after the opening, when the browser is idle, so a reach only waits
+ * for the scene to build.
+ */
+export const OBJECT_INTENT = { reach: 48, preloadAfter: 1000 };
+
+/**
  * The still pictures (src/assets/objects/stills/) were drawn at the browser's default font size,
  * this many sheet px to a rem, at twice that many image pixels.
  */

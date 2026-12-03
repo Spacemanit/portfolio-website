@@ -51,6 +51,7 @@ import {
   BADGE_MAX_BUFFER_PIXELS,
   BADGE_MAX_PIXEL_RATIO,
   BADGE_MAX_PIXEL_RATIO_TOUCH,
+  BADGE_MAX_PIXEL_RATIO_TOUCH_TRIAL,
   BADGE_MAX_SPEED,
   BADGE_METAL_ROUGHNESS,
   BADGE_MUG_BOUNCE,
@@ -66,6 +67,7 @@ import {
   BADGE_WALL,
   BADGE_WALL_SHADOW,
 } from '../../config/figma-badge';
+import { onTrial } from '../shared/trial';
 
 const rad = THREE.MathUtils.degToRad;
 const clamp = THREE.MathUtils.clamp;
@@ -102,7 +104,7 @@ export async function mountFigmaBadge(canvas: HTMLCanvasElement, options: FigmaB
     place: options.place,
     antialiasBelow: BADGE_ANTIALIAS_BELOW,
     maxRatio: BADGE_MAX_PIXEL_RATIO,
-    maxRatioTouch: BADGE_MAX_PIXEL_RATIO_TOUCH,
+    maxRatioTouch: onTrial() ? BADGE_MAX_PIXEL_RATIO_TOUCH_TRIAL : BADGE_MAX_PIXEL_RATIO_TOUCH,
     maxBufferPixels: BADGE_MAX_BUFFER_PIXELS,
     panQuiet: BADGE_PAN_QUIET,
     fit: (_ratio, { settled, force }) => box.frame(settled, force),

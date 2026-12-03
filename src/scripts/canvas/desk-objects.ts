@@ -5,8 +5,8 @@
 import type { SheetView } from '../objects/desk';
 import type { createPresentation } from './present';
 import { HOME_CARD_ANGLE } from '../../config/home-layout';
-import { STILL_ON_PHONE } from '../../config/desk-objects';
-import { isOff } from '../shared/trial';
+import { OBJECT_INTENT, STILL_ON_PHONE } from '../../config/desk-objects';
+import { isOff, onTrial } from '../shared/trial';
 
 type Place = { x: number; y: number };
 
@@ -29,6 +29,7 @@ export function mountDeskObjects(
       name: 'id-card',
       arrive: 'slide' as const,
       canvas: document.querySelector<HTMLCanvasElement>('[data-id-card]'),
+      preload: () => import('../objects/id-card'),
       load: (canvas: HTMLCanvasElement) =>
         import('../objects/id-card').then(({ mountIdCard }) =>
           mountIdCard(canvas, {
@@ -44,6 +45,7 @@ export function mountDeskObjects(
       name: 'figma-badge',
       arrive: 'set-down' as const,
       canvas: document.querySelector<HTMLCanvasElement>('[data-figma-badge]'),
+      preload: () => import('../objects/figma-badge'),
       load: (canvas: HTMLCanvasElement) =>
         import('../objects/figma-badge').then(({ mountFigmaBadge }) => mountFigmaBadge(canvas, { view, place: places.figmaBadge })),
     },
@@ -51,6 +53,7 @@ export function mountDeskObjects(
       name: 'coffee-mug',
       arrive: 'set-down' as const,
       canvas: document.querySelector<HTMLCanvasElement>('[data-coffee-mug]'),
+      preload: () => import('../objects/coffee-mug'),
       load: (canvas: HTMLCanvasElement) =>
         import('../objects/coffee-mug').then(({ mountCoffeeMug }) =>
           mountCoffeeMug(canvas, { view, place: places.coffeeMug, latte: canvas.dataset.latte ?? '' }),
@@ -62,9 +65,53 @@ export function mountDeskObjects(
   // hidden mug canvas tells the physics there's no mug to bump into (mugSolid).
   // ?off=objects on a trial page keeps every object as its still, for the blackout hunt.
   const stillOnly = isOff('objects') ? objects.map((o) => o.name) : document.documentElement.dataset.screen === 'phone' ? STILL_ON_PHONE : [];
+  // On a trial page each object waits as its picture until someone reaches for it.
+  const lazy = onTrial();
   for (const { name, arrive, canvas, load } of objects) {
     if (!canvas) continue;
-    const mount = stillOnly.includes(name) ? () => Promise.resolve(false) : () => load(canvas).then(() => true, failed(canvas));
-    presentation.addObject(stillOf(name), canvas, mount, arrive);
+    const still = stillOf(name);
+    const live = () => load(canvas).then(() => true, failed(canvas));
+    const mount = stillOnly.includes(name) ? () => Promise.resolve(false) : lazy ? () => reachFor(still ?? canvas, canvas, view.viewport).then(live) : live;
+    presentation.addObject(still, canvas, mount, arrive, lazy);
   }
+
+  // The 3D code downloads once the opening is over and the browser has a moment, so a reach only
+  // waits for the scene to build. A module that's already loading isn't fetched twice.
+  if (lazy) {
+    presentation.landed.then(() =>
+      setTimeout(() => {
+        const fetchAll = () => objects.filter((o) => !stillOnly.includes(o.name)).forEach((o) => o.preload().catch(() => {}));
+        if ('requestIdleCallback' in window) requestIdleCallback(fetchAll, { timeout: OBJECT_INTENT.preloadAfter * 2 });
+        else fetchAll();
+      }, OBJECT_INTENT.preloadAfter),
+    );
+  }
+}
+
+/**
+ * Resolves the first time someone reaches for the object whose picture is `target`: a mouse moving
+ * within OBJECT_INTENT.reach px of it, a press on it, or keyboard focus on its canvas.
+ */
+function reachFor(target: HTMLElement, canvas: HTMLElement, viewport: HTMLElement) {
+  return new Promise<void>((resolve) => {
+    const near = (e: PointerEvent) => {
+      const r = target.getBoundingClientRect();
+      const m = e.type === 'pointermove' ? OBJECT_INTENT.reach : 0;
+      return e.clientX > r.left - m && e.clientX < r.right + m && e.clientY > r.top - m && e.clientY < r.bottom + m;
+    };
+    const check = (e: PointerEvent) => {
+      if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
+      if (near(e)) done();
+    };
+    const done = () => {
+      viewport.removeEventListener('pointermove', check);
+      viewport.removeEventListener('pointerdown', check, true);
+      canvas.removeEventListener('focus', done);
+      resolve();
+    };
+    viewport.addEventListener('pointermove', check, { passive: true });
+    // Capture, so a press that the sheet or a print takes for itself still counts.
+    viewport.addEventListener('pointerdown', check, true);
+    canvas.addEventListener('focus', done);
+  });
 }
