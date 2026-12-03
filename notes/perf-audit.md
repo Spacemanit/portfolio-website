@@ -12,6 +12,7 @@ Read this first in a new session. Update it in small edits after each finished s
 - Measured on `/test` against the home page: a throttled phone has the card and badge live after 19 s instead of 46 s, the ink is drawn once instead of three times, and the sheet is 6.1 screens instead of 7.1.
 - Not built: baking the ink at build time (step 1's last part), and the native-scroll fallback (step 5), which waits on the blackout hunt.
 - Eklavya still finds panning stuttery in Chromium and Zen on the laptop (Intel and NVIDIA, Wayland, 144 Hz). The physics doesn't change how often frames arrive. To check: `/test?frames` shows the late frames per pan. Compare it with `?off=` switches, `chrome://gpu` and `about:support` (Compositing).
+- Blackout found (2026-12-03): `?off=layer` fixed it on Eklavya's phone, pinch included, so trial phones now leave the sheet's layer to the browser by default. Still to try on the laptop: `/test?off=layer`, watching for a hitch at the start of a drag and for blur after a pinch.
 - Next: Eklavya tries `/test` on the phone and the laptop. Settled items then move to the home page by dropping the trial branches.
 
 ### Guardrails Eklavya set

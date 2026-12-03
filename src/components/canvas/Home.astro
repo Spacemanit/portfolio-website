@@ -377,6 +377,15 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
       will-change: auto;
     }
 
+    /* Phones on a trial page leave the layer to the browser by default. Eklavya found on
+       2026-12-03 that ?off=layer cured the blackout while panning on the phone. As one permanent
+       layer the sheet was about 13 million device pixels, more than the phone could keep drawn, so
+       the black behind it showed until each patch was drawn. Laptops keep the layer until they've
+       been tried without it. */
+    :global(html[data-trial][data-screen='phone']) .sheet {
+      will-change: auto;
+    }
+
     /* /test?frames: the frame meter's readout, out of the sheet so it doesn't move with it. */
     :global(.frame-meter) {
       position: fixed;
