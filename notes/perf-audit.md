@@ -8,8 +8,11 @@ Read this first in a new session. Update it in small edits after each finished s
 
 ### State
 
-- Audit done. Nothing from the plan is built except step 6a (the mug stays a still on phones), which Eklavya approved on 2026-12-03.
-- Next: ask Eklavya which plan step to start. Steps 1 and 3 are the cheapest and fix measured regressions.
+- Audit done. Step 6a (the mug stays a still on phones) is on the home page. On 2026-12-03 Eklavya asked for every other step to be built on `/test` only, behind Home.astro's `trial` prop (`data-trial`, `src/scripts/shared/trial.ts`). Steps 1 to 7 are built there, then code-reviewed.
+- Measured on `/test` against the home page: a throttled phone has the card and badge live after 19 s instead of 46 s, the ink is drawn once instead of three times, and the sheet is 6.1 screens instead of 7.1.
+- Not built: baking the ink at build time (step 1's last part), and the native-scroll fallback (step 5), which waits on the blackout hunt.
+- Eklavya still finds panning stuttery in Chromium and Zen on the laptop (Intel and NVIDIA, Wayland, 144 Hz). The physics doesn't change how often frames arrive. To check: `/test?frames` shows the late frames per pan. Compare it with `?off=` switches, `chrome://gpu` and `about:support` (Compositing).
+- Next: Eklavya tries `/test` on the phone and the laptop. Settled items then move to the home page by dropping the trial branches.
 
 ### Guardrails Eklavya set
 
@@ -77,11 +80,11 @@ Feature 1, the CV and badge hidden on phones: the phone composition places them 
 
 Each step that involves a design call goes through `/grilling` or `/frontend-design` when it's built.
 
-1. **Undo the load regression.** Supersample only where `devicePixelRatio × scale` is low (the 1× laptop it was meant for), with a pixel cap. Skip the ResizeObserver's first call. Then either replace the filter's `feTurbulence` with ready-made noise tiles through `feImage`, or bake the ink at build time like the 3D stills, so it costs nothing at load (recommended). Bake the pen arrows and the hint the same way.
-2. **Find the blackout on the phone.** Put switches on `/test` (hint filter, intro mask, `will-change`, work size, sheet margin) so Eklavya can turn each suspect off on the preview. Then shrink the sheet's drawn area on phones.
-3. **Captions.** Both lines line up on one edge, chosen from the longer line, with nothing cut at the screen's edge. Fix the contradiction in DESIGN.md.
-4. **Résumé.** Use a 2× raster instead of the SVG, as the prints have. Keep it flat at rest with the fold's shading painted in, and use the 3D fold only while it's held. Add `outline: 1px solid transparent` for the edges in Firefox.
-5. **Pan physics (features 2 and 3).** Use the cards' spring (`spring.ts`) so the pan feels like picking things up.
+1. **Undo the load regression.** (On /test: adaptive supersampling and a single draw.) Supersample only where `devicePixelRatio × scale` is low (the 1× laptop it was meant for), with a pixel cap. Skip the ResizeObserver's first call. Then either replace the filter's `feTurbulence` with ready-made noise tiles through `feImage`, or bake the ink at build time like the 3D stills, so it costs nothing at load (recommended). Bake the pen arrows and the hint the same way.
+2. **Find the blackout on the phone.** (On /test: `?off=` switches, the hint fading on its own layer, a 10rem phone margin.) Put switches on `/test` (hint filter, intro mask, `will-change`, work size, sheet margin) so Eklavya can turn each suspect off on the preview. Then shrink the sheet's drawn area on phones.
+3. **Captions.** (On /test.) Both lines line up on one edge, chosen from the longer line, with nothing cut at the screen's edge. Fix the contradiction in DESIGN.md.
+4. **Résumé.** (On /test.) Use a 2× raster instead of the SVG, as the prints have. Keep it flat at rest with the fold's shading painted in, and use the 3D fold only while it's held. Add `outline: 1px solid transparent` for the edges in Firefox.
+5. **Pan physics (features 2 and 3).** (On /test, apart from the fallback.) Use the cards' spring (`spring.ts`) so the pan feels like picking things up.
    - Release speed from a least-squares fit over the last ~100 ms, with 40 ms of no movement counting as stopped, as Android's VelocityTracker does. Take samples from `getCoalescedEvents()`.
    - A longer glide on iOS's decay of 0.998 per ms, with Apple's projection for where a flick will land.
    - A rubber band at the edges with iOS's 0.55 constant, springing back with no overshoot.
@@ -90,9 +93,9 @@ Each step that involves a design call goes through `/grilling` or `/frontend-des
    - This needs a quiet main thread, which steps 1 and 6 give it. The fallback is a native scroll container, which Chrome's 2D panning guide recommends because it scrolls off the main thread. It would lose custom physics on touch, and Firefox on Android locks diagonal pans to one axis. Prototype it on `/test` only if step 2 still shows blackouts.
 6. **3D objects.**
    - a. The mug stays a still on phones. Done 2026-12-03 (`STILL_ON_PHONE`).
-   - b. Keep every object as its still until someone reaches for it. Download three.js when the page is idle, and mount an object on pointer enter or on the first touch. At rest the stills look the same as the live objects. Firefox has no `KHR_parallel_shader_compile`, so shader linking blocks the main thread, which is another reason not to mount during the opening.
-   - c. Possibly lower the phones' 3D pixel cap from 2 to 1.5 for the badge.
-7. **Phones (features 1 and 4).** Place things from the small viewport (`svh` or `visualViewport`). Redesign the phone stack so the CV and badge sit higher (`/grilling`). Use stills only under Save-Data or on low-memory devices.
+   - b. (On /test.) Keep every object as its still until someone reaches for it. Download three.js when the page is idle, and mount an object on pointer enter or on the first touch. At rest the stills look the same as the live objects. Firefox has no `KHR_parallel_shader_compile`, so shader linking blocks the main thread, which is another reason not to mount during the opening.
+   - c. (On /test.) Possibly lower the phones' 3D pixel cap from 2 to 1.5 for the badge.
+7. **Phones (features 1 and 4).** (On /test. The stack keeps its rules, and the résumé and badge moved in.) Place things from the small viewport (`svh` or `visualViewport`). Redesign the phone stack so the CV and badge sit higher (`/grilling`). Use stills only under Save-Data or on low-memory devices.
 
 ## Open questions
 
