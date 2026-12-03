@@ -178,16 +178,19 @@ export function createInk(block: HTMLElement, scale: () => number) {
     timer = window.setTimeout(draw, INK_REDRAW_DELAY);
   };
 
+  // A resize observer reports once as soon as it starts, with the size just drawn. The two below
+  // (the block's own and the one in onTokensChange) drew the whole picture twice more on every
+  // load. The trial skips a report that changed neither the block's size nor the pixel ratio.
+  const changed = () => {
+    if (trial && block.offsetWidth === drawnW && block.offsetHeight === drawnH && pixelRatio() === ratio) return;
+    later();
+  };
+
   document.fonts.ready.then(() => {
     draw();
-    onTokensChange(later);
+    onTokensChange(changed);
     // The block itself can change size without the window doing so, and the words move with it.
-    // An observer reports once as soon as it starts, with the size just drawn, which drew the
-    // whole picture a second time on every load. The trial skips a report that changed nothing.
-    new ResizeObserver(() => {
-      if (trial && block.offsetWidth === drawnW && block.offsetHeight === drawnH) return;
-      later();
-    }).observe(block);
+    new ResizeObserver(changed).observe(block);
     highContrast.addEventListener('change', draw);
   });
 
