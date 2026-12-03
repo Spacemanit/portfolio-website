@@ -193,6 +193,19 @@ const areas: AreaPlace[] = CANVAS_AREAS.map((a) => {
     restoreKey: CANVAS_RESTORE_KEY,
     restoreWhen: () => 'restore' in sheet.dataset,
     onChange: () => onPan.forEach((f) => f()),
+    // On a trial page a flick can come to rest on the name or on a section of work, the outline of
+    // its prints.
+    snapTo: onTrial()
+      ? () => [
+          nameBlock.getBoundingClientRect(),
+          ...[...sheet.querySelectorAll('.area')].map((area) => {
+            const boxes = [...area.querySelectorAll('[data-card-art]')].map((a) => a.getBoundingClientRect());
+            const left = Math.min(...boxes.map((b) => b.left));
+            const top = Math.min(...boxes.map((b) => b.top));
+            return new DOMRect(left, top, Math.max(...boxes.map((b) => b.right)) - left, Math.max(...boxes.map((b) => b.bottom)) - top);
+          }),
+        ]
+      : undefined,
   });
   // The résumé's turn depends on the composition, and cards.ts reads a print's resting turn from
   // data-rotate.

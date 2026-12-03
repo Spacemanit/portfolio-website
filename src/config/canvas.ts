@@ -20,6 +20,39 @@ export const DRAG_HINT_DISMISS = { distance: 40 };
 export const CANVAS_MOMENTUM_DECAY = 0.92;
 
 /**
+ * The pan's physics on a trial page (/test, src/scripts/canvas/pan-physics.ts). Speeds are in CSS
+ * px per ms and times in ms.
+ *
+ * - The release speed is a least-squares fit over the pointer's last `velocityWindow` ms, and a
+ *   pointer that hasn't moved for `stoppedAfter` ms before lifting doesn't glide. Both are Android's
+ *   VelocityTracker numbers. The speed is capped at `maxSpeed`.
+ * - A glide slows by `decay` every ms, iOS's normal scroll deceleration (0.998), and stops below
+ *   `stopSpeed`. A flick of 2 px/ms travels about 1000 px.
+ * - Past the sheet's edge a drag stretches like iOS's rubber band, `rubber` (0.55) being Apple's
+ *   constant, and springs back with no wobble, settling in about `bounceResponse`.
+ * - A flick that would land within `snapRadius` of the screen's shorter side from the name or a
+ *   section's middle carries on into it on a spring settling in about `snapResponse`. Only a flick
+ *   that would travel `snapMinTravel` of the shorter side snaps, so slow drags stay where they're put.
+ * - A mouse wheel's notch glides to its spot over about 3 times `wheelSmoothing` instead of
+ *   jumping. A notch is a line or page step, or a vertical step of at least `wheelNotch` px.
+ *   Trackpads send smaller steps far more often and stay one to one.
+ */
+export const PAN_PHYSICS = {
+  velocityWindow: 100,
+  stoppedAfter: 40,
+  maxSpeed: 8,
+  decay: 0.998,
+  stopSpeed: 0.02,
+  rubber: 0.55,
+  bounceResponse: 400,
+  snapRadius: 0.22,
+  snapMinTravel: 0.3,
+  snapResponse: 550,
+  wheelSmoothing: 60,
+  wheelNotch: 50,
+};
+
+/**
  * On touch screens, two fingers can pinch the canvas up to this scale and back down to the
  * opening scale. Phones and tablets have no Ctrl + plus, and the canvas blocks the browser's
  * own pinch zoom, so without this their visitors couldn't make the text bigger.
