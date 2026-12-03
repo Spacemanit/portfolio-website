@@ -319,6 +319,14 @@ const swipe = 'M480 -860Q392 -860 311.0 -829.0Q230 -798 164 -740H250Q263 -740 27
         visibility 0s linear var(--duration-pointer-note);
     }
 
+    /* On a trial page each arrow and its note share a small layer of their own. Their ink filters
+       are SVG filters, and inside the sheet's layer the browser ran them again for every patch of
+       sheet a pan redrew. The layer goes on the wrapper, not on the filtered parts: a layer that
+       carries a filter itself gets the filter applied again on every frame. */
+    :global(html[data-trial]) .pointer {
+      will-change: transform;
+    }
+
     /* The blackout hunt on /test: ?off=hint leaves the hint out, and ?off=filters draws the arrows,
        notes and hint without their live ink filters. */
     :global(html[data-off~='hint']) .hint {

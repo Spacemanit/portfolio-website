@@ -108,13 +108,21 @@ function frugal() {
 function reachFor(target: HTMLElement) {
   const viewport = document.querySelector<HTMLElement>('[data-viewport]') ?? document.body;
   return new Promise<void>((resolve) => {
+    // Measuring the picture forces the browser to finish styling the frame, which made every mouse
+    // move during a pan cost a style pass per object. So a held button skips the check (the press
+    // was already checked), and a hovering mouse reuses a measurement for OBJECT_INTENT.remeasure ms.
+    let r = target.getBoundingClientRect();
+    let measured = performance.now();
     const near = (e: PointerEvent) => {
-      const r = target.getBoundingClientRect();
+      if (e.type === 'pointermove' && e.timeStamp - measured > OBJECT_INTENT.remeasure) {
+        r = target.getBoundingClientRect();
+        measured = e.timeStamp;
+      } else if (e.type === 'pointerdown') r = target.getBoundingClientRect();
       const m = e.type === 'pointermove' ? OBJECT_INTENT.reach : 0;
       return e.clientX > r.left - m && e.clientX < r.right + m && e.clientY > r.top - m && e.clientY < r.bottom + m;
     };
     const check = (e: PointerEvent) => {
-      if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
+      if (e.type === 'pointermove' && (e.pointerType !== 'mouse' || e.buttons)) return;
       if (near(e)) done();
     };
     const done = () => {

@@ -218,3 +218,6 @@ export const FRAME_METER = { trail: 150, reportAfter: 300, minFrames: 10 };
  * and up get one twice as tall, enough for a pinch on a 3x phone.
  */
 export const RESUME_RASTER_HEIGHT = 640;
+
+/** How long the sheet stays still before a cut caption is checked again, in ms (captions.ts). */
+export const CAPTION_CHECK_AFTER = 120;

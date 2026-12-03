@@ -6,6 +6,8 @@
 // pan brings it fully on screen or takes it fully off, or its print is picked up or focused, and
 // from then on it's an ordinary caption.
 
+import { CAPTION_CHECK_AFTER } from '../../config/canvas';
+
 export function hideCutCaptions(viewport: HTMLElement, sheet: HTMLElement) {
   let cut: HTMLElement[] = [];
 
@@ -23,9 +25,18 @@ export function hideCutCaptions(viewport: HTMLElement, sheet: HTMLElement) {
     for (const c of cut) c.dataset.cut = '';
   };
 
-  /** After a pan, show the marked captions that are now wholly on screen or wholly off it. */
+  /**
+   * After a pan, show the marked captions that are now wholly on screen or wholly off it. Measuring
+   * on every frame of a pan forced a style pass per frame, so it waits until the sheet has been
+   * still for CAPTION_CHECK_AFTER ms.
+   */
+  let wait = 0;
   const check = () => {
     if (!cut.length) return;
+    clearTimeout(wait);
+    wait = window.setTimeout(measure, CAPTION_CHECK_AFTER);
+  };
+  const measure = () => {
     const v = viewport.getBoundingClientRect();
     cut = cut.filter((c) => {
       const r = c.getBoundingClientRect();

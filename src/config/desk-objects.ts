@@ -21,9 +21,10 @@ export const STILL_ON_PHONE: readonly string[] = ['coffee-mug'];
  * one: a mouse within `reach` CSS px of its picture, or a finger landing there. At rest the pictures look the same as the live objects, and starting three WebGL scenes
  * during the opening held up the page and the pan (notes/perf-audit.md). The 3D code itself is
  * downloaded `preloadAfter` ms after the opening, when the browser is idle, so a reach only waits
- * for the scene to build.
+ * for the scene to build. A hovering mouse measures each picture at most once every `remeasure`
+ * ms, which the 48 px margin covers.
  */
-export const OBJECT_INTENT = { reach: 48, preloadAfter: 1000 };
+export const OBJECT_INTENT = { reach: 48, preloadAfter: 1000, remeasure: 100 };
 
 /**
  * On a trial page a device that reports this many GB of memory or less (navigator.deviceMemory)
