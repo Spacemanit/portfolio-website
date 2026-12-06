@@ -21,7 +21,7 @@ Components use the role tokens in the right column, never raw values.
 
 - All text is the soft grey-black above. Headings are the same colour as the text. Only some sub-headings may turn blue later.
 - Stay with stationery colours: paper, grey and near-black. No accent pen and no highlighter. Colour on the canvas comes from the work images themselves.
-- Never add a terracotta, clay, brick or rust accent. See the top rule in `CLAUDE.md`.
+- Never add a terracotta, clay, brick or rust accent. See the top rule in `AGENTS.md`.
 - Check any new colour pairing against WCAG AA.
 
 ## Type

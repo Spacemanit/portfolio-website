@@ -17,7 +17,7 @@ Read this first in a new session. Update it in small edits after each finished s
 
 ### Guardrails Eklavya set
 
-These come on top of `CLAUDE.md` and `~/.claude/CLAUDE.md`, which still apply in full.
+These come on top of `AGENTS.md` and `~/.claude/CLAUDE.md`, which still apply in full.
 
 - Build nothing unless asked. The audit request said "dont make anything". Only step 6a is approved so far.
 - Every design decision during the build goes through `/grilling` or `/frontend-design:frontend-design`.
